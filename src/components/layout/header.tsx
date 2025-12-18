@@ -59,7 +59,10 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
 
   // Use studio config if provided, otherwise use defaults
   const siteName = config?.siteName || 'Premium Select Naturals';
-  const navLinks = config?.navLinks || [{ id: '1', label: 'Shop', href: '/shop' }];
+  const navLinks = config?.navLinks || [
+    { id: '1', label: 'Shop', href: '/shop' },
+    { id: '2', label: 'Community', href: '/community' },
+  ];
 
   return (
 
