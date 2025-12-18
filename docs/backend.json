@@ -1,0 +1,488 @@
+
+
+{
+  "entities": {
+    "Community": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Community",
+      "type": "object",
+      "description": "Represents a community space or group.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "coverImageUrl": { "type": "string", "format": "uri" },
+        "memberCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name"]
+    },
+    "Post": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Post",
+      "type": "object",
+      "description": "Represents a post in a community feed.",
+      "properties": {
+        "id": { "type": "string" },
+        "communityId": { "type": "string", "description": "ID of the community this post belongs to." },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorAvatarUrl": { "type": "string", "format": "uri" },
+        "authorTitle": { "type": "string", "description": "e.g., Business Expert, Farmer" },
+        "content": { "type": "string", "description": "The main body of the post." },
+        "topicId": { "type": "string", "description": "ID of the specific topic this post is related to." },
+        "topicPath": { 
+          "type": "array", 
+          "description": "An array of topic IDs representing the hierarchical path, e.g., [mainTopicId, subTopicId]. Used for efficient querying.",
+          "items": { "type": "string" }
+        },
+        "media": {
+          "type": "array",
+          "description": "An array of media objects attached to the post.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "url": { "type": "string", "format": "uri" },
+              "type": { "type": "string", "enum": ["image", "video", "pdf", "audio", "embed"] }
+            },
+            "required": ["url", "type"]
+          }
+        },
+        "likedBy": {
+            "type": "array",
+            "description": "An array of user IDs who have liked the post.",
+            "items": { "type": "string" }
+        },
+        "reactions": {
+          "type": "object",
+          "description": "A map of reaction types to an array of user IDs who made that reaction.",
+          "additionalProperties": { 
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "commentsCount": { "type": "number", "default": 0 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "communityId", "authorId", "authorName", "content", "topicId"]
+    },
+    "Comment": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "Comment",
+        "type": "object",
+        "description": "Represents a comment on a post.",
+        "properties": {
+            "id": { "type": "string" },
+            "postId": { "type": "string", "description": "ID of the post this comment belongs to." },
+            "authorId": { "type": "string" },
+            "authorName": { "type": "string" },
+            "authorAvatarUrl": { "type": "string", "format": "uri" },
+            "content": { "type": "string" },
+            "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "postId", "authorId", "authorName", "content"]
+    },
+    "Sponsor": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Sponsor",
+      "type": "object",
+      "description": "Represents a content sponsor.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "website": { "type": "string", "format": "uri" },
+        "logoUrl": { "type": "string", "format": "uri" },
+        "contactEmail": { "type": "string", "format": "email" },
+        "contactPhone": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "status"]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Represents a user profile in the AgriAssist application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the user."
+        },
+        "role": {
+          "type": "string",
+          "description": "Role of the user (e.g., admin, advisor, farmer, pending).",
+          "format": "string"
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "URL of the user's profile picture.",
+          "format": "uri"
+        },
+        "farmName": {
+          "type": "string",
+          "description": "The name of the user's farm."
+        },
+        "farmLocation": {
+          "type": "string",
+          "description": "The city or region of the user's farm."
+        },
+        "mainCrops": {
+          "type": "array",
+          "description": "An array of strings listing the primary crops grown on the farm.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assignedAdvisorId": {
+          "type": "string",
+          "description": "The ID of the advisor assigned to this user."
+        },
+        "lastContactDate": {
+          "type": "string",
+          "description": "A timestamp of the last recorded interaction with the user.",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "email", "displayName", "role"]
+    },
+    "Advisor": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Advisor",
+      "type": "object",
+      "description": "Represents an agricultural advisor in the directory.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the advisor."
+        },
+        "name": {
+            "type": "string",
+            "description": "The full name of the advisor."
+        },
+        "categories": {
+            "type": "array",
+            "description": "An array of the advisor's expertise categories.",
+            "items": {
+                "type": "string"
+            }
+        },
+        "sponsors": {
+            "type": "array",
+            "description": "An array of sponsor names for this advisor.",
+            "items": {
+                "type": "string"
+            }
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the advisor (e.g., Active, Inactive)."
+        },
+        "clients": {
+            "type": "number",
+            "description": "The number of clients this advisor has."
+        },
+        "avatarUrl": {
+            "type": "string",
+            "description": "URL for the advisor's avatar image.",
+            "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "categories",
+        "status",
+        "clients"
+      ]
+    },
+    "Content": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Content",
+      "type": "object",
+      "description": "Represents a piece of educational content or resource.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the content."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the content."
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of content (e.g., article, video, PDF)."
+        },
+        "url": {
+          "type": "string",
+          "description": "URL of the content.",
+          "format": "uri"
+        },
+        "themeIds": {
+          "type": "array",
+          "description": "References to Themes. (Relationship: Content N:N Theme)",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "type",
+        "url"
+      ]
+    },
+     "ContentCategory": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ContentCategory",
+      "type": "object",
+      "description": "Represents a manageable category for content items.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "ContentType": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ContentType",
+      "type": "object",
+      "description": "Represents a manageable type for content items.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "Theme": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Theme",
+      "type": "object",
+      "description": "Represents a category or theme for organizing content.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the theme."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the theme (e.g., Pest Control, Irrigation)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the theme."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ]
+    },
+    "PestIdentification": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "PestIdentification",
+      "type": "object",
+      "description": "Represents a pest identified by the AI tool.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the pest identification entry."
+        },
+        "scientificName": {
+          "type": "string",
+          "description": "The scientific name of the pest."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the pest (e.g., insect, fungus)."
+        },
+        "types": {
+          "type": "string",
+          "description": "Specific types of the pest (e.g., aphid, blight)."
+        }
+      },
+      "required": [
+        "id",
+        "scientificName",
+        "category",
+        "types"
+      ]
+    },
+    "Interaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Interaction",
+      "type": "object",
+      "description": "Represents a client interaction log.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the interaction."
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of interaction (e.g., 'Consultation', 'Call', 'Meeting', 'Note')."
+        },
+        "date": {
+          "type": "string",
+          "description": "Timestamp of the interaction.",
+          "format": "date-time"
+        },
+        "summary": {
+          "type": "string",
+          "description": "A text field summarizing the interaction."
+        },
+        "relatedConsultationId": {
+          "type": "string",
+          "description": "(Optional) Links the interaction to a specific entry in the /consultations collection."
+        }
+      },
+      "required": ["id", "type", "date", "summary"]
+    },
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a task assigned to an advisor.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the task."
+        },
+        "title": {
+          "type": "string",
+          "description": "A brief description of the task."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Timestamp for when the task should be completed.",
+          "format": "date-time"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "A boolean flag indicating if the task is completed."
+        },
+        "relatedUserId": {
+          "type": "string",
+          "description": "The ID of the client this task pertains to."
+        }
+      },
+      "required": ["id", "title", "dueDate", "isCompleted"]
+    },
+    "Topic": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Topic",
+      "type": "object",
+      "description": "Represents a topic for organizing agricultural content.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the topic."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the topic."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the topic."
+        },
+        "description": {
+          "type": "string",
+          "description": "A short summary of the topic."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Published"],
+          "description": "The publication status of the topic."
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL for the topic's cover image."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of when the topic was created."
+        }
+      },
+      "required": ["id", "title", "category", "status"]
+    }
+  },
+  "auth": {
+    "providers": ["anonymous", "google.com"]
+  },
+  "firestore": {
+     "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores public-facing profile information for each user."
+    },
+    "/advisors/{advisorId}": {
+      "schema": { "$ref": "#/entities/Advisor" },
+      "description": "Directory of agricultural advisors."
+    },
+    "/contents/{contentId}": {
+      "schema": { "$ref": "#/entities/Content" },
+      "description": "Collection of all educational content pieces."
+    },
+    "/themes/{themeId}": {
+      "schema": { "$ref": "#/entities/Theme" },
+      "description": "Top-level categories for organizing content."
+    },
+    "/pests/{pestId}": {
+        "schema": { "$ref": "#/entities/PestIdentification" },
+        "description": "Database of known agricultural pests."
+    },
+    "/users/{userId}/interactions/{interactionId}": {
+        "schema": { "$ref": "#/entities/Interaction" },
+        "description": "Sub-collection for logging all client interactions."
+    },
+    "/advisors/{advisorId}/tasks/{taskId}": {
+        "schema": { "$ref": "#/entities/Task" },
+        "description": "Sub-collection for an advisor's tasks."
+    },
+    "/topics/{topicId}": {
+      "schema": { "$ref": "#/entities/Topic" },
+      "description": "Main topics for the knowledge base."
+    },
+    "/content-categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/ContentCategory" },
+      "description": "Manageable categories for content."
+    },
+    "/content-types/{typeId}": {
+      "schema": { "$ref": "#/entities/ContentType" },
+      "description": "Manageable types for content."
+    },
+    "/sponsors/{sponsorId}": {
+      "schema": { "$ref": "#/entities/Sponsor" },
+      "description": "Manageable list of sponsors."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "Top-level community spaces."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Collection of all community posts."
+    },
+    "/posts/{postId}/comments/{commentId}": {
+        "schema": { "$ref": "#/entities/Comment" },
+        "description": "Sub-collection for comments on a specific post."
+    }
+  }
+}
+
+    

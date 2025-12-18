@@ -1,0 +1,58 @@
+
+{
+  "rules": {
+    "chats": {
+      "$chatId": {
+        "messages": {
+          ".read": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
+          ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
+          "$messageId": {
+            ".validate": "newData.hasChildren(['senderId', 'content', 'timestamp']) && newData.child('senderId').val() === auth.uid && newData.child('timestamp').val() <= now",
+            "readBy": {
+                // Allow a user to write to their own read status
+                "$uid": {
+                    ".write": "$uid === auth.uid && newData.isBoolean()"
+                }
+            },
+            "reactions": {
+              // Any participant can add/remove reactions
+              ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()"
+            }
+          }
+        }
+      }
+    },
+    "chatRooms": {
+      "$chatId": {
+        ".read": "data.child('participantIds').child(auth.uid).exists()",
+        ".write": "!data.exists() && newData.child('participantIds').child(auth.uid).exists() || data.child('participantIds').child(auth.uid).exists()",
+        ".indexOn": "updatedAt",
+        "unreadCounts": {
+            // Allow a participant to update their own unread count, ensuring it's a number
+             "$uid": {
+                ".write": "$uid === auth.uid && (newData.isNumber() || newData.val() === null)"
+            }
+        },
+        "typing": {
+            // Allow a participant to update their own typing status, ensuring it's a boolean
+            "$uid": {
+                ".write": "$uid === auth.uid && (newData.isBoolean() || newData.val() === null)"
+            }
+        }
+      }
+    },
+    "userChats": {
+      "$userId": {
+        ".read": "auth.uid === $userId",
+        ".write": "auth.uid === $userId"
+      }
+    },
+    "presence": {
+      ".read": "auth != null",
+      "$userId": {
+        ".write": "auth.uid === $userId",
+        ".validate": "newData.hasChildren(['isOnline', 'lastSeen']) && newData.child('isOnline').isBoolean() && newData.child('lastSeen').isNumber()"
+      }
+    }
+  }
+}

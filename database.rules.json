@@ -1,0 +1,54 @@
+{
+  "rules": {
+    // Only authenticated users can read or write data
+    ".read": "auth != null",
+    ".write": "auth != null",
+
+    "chats": {
+      "$chatId": {
+        // A user can read/write a chat's messages if they are a participant
+        "messages": {
+          ".read": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
+          ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
+          
+          "$messageId": {
+            // Validate message structure
+            ".validate": "newData.hasChildren(['senderId', 'content', 'timestamp']) && newData.child('senderId').val() === auth.uid"
+          }
+        },
+        "metadata": {
+            // A user can read a chat's metadata if they are a participant
+           ".read": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
+           ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()"
+        }
+      }
+    },
+    
+    "chatRooms": {
+        "$chatId": {
+            // A user can read/write a chat room's metadata if they are a participant
+            ".read": "data.child('participantIds').child(auth.uid).exists()",
+            // Allow creation if the user is one of the participants
+            ".write": "!data.exists() && newData.child('participantIds').child(auth.uid).exists() || data.child('participantIds').child(auth.uid).exists()"
+        }
+    },
+
+    "userChats": {
+      "$userId": {
+        // A user can only read/write their own list of chats
+        ".read": "auth.uid === $userId",
+        ".write": "auth.uid === $userId"
+      }
+    },
+
+    "presence": {
+      // Any authenticated user can read presence data
+      ".read": "auth != null",
+      "$userId": {
+        // A user can only write their own presence status
+        ".write": "auth.uid === $userId",
+        ".validate": "newData.hasChildren(['isOnline', 'lastSeen'])"
+      }
+    }
+  }
+}

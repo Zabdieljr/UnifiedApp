@@ -1,0 +1,167 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 258 80% 97%;
+    --foreground: 265 60% 25%;
+    --card: 0 0% 100%;
+    --card-foreground: 265 60% 25%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 265 60% 25%;
+    --primary: 262 83% 58%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 258 80% 90%;
+    --secondary-foreground: 265 60% 25%;
+    --muted: 258 80% 95%;
+    --muted-foreground: 258 20% 45%;
+    --accent: 252 94% 85%;
+    --accent-foreground: 265 60% 25%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 258 50% 90%;
+    --input: 258 50% 92%;
+    --ring: 262 83% 58%;
+    --chart-1: 262 83% 58%;
+    --chart-2: 258 70% 75%;
+    --chart-3: 267 92% 65%;
+    --chart-4: 252 94% 85%;
+    --chart-5: 270 50% 60%;
+    --radius: 0.5rem;
+    --sidebar-background: 258 80% 98%;
+    --sidebar-foreground: 265 60% 25%;
+    --sidebar-primary: 262 83% 58%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 258 80% 92%;
+    --sidebar-accent-foreground: 265 60% 15%;
+    --sidebar-border: 258 50% 90%;
+    --sidebar-ring: 262 83% 58%;
+  }
+
+  .dark {
+    --background: 265 60% 15%;
+    --foreground: 258 80% 95%;
+    --card: 265 60% 20%;
+    --card-foreground: 258 80% 95%;
+    --popover: 265 60% 15%;
+    --popover-foreground: 258 80% 95%;
+    --primary: 252 94% 85%;
+    --primary-foreground: 265 60% 15%;
+    --secondary: 265 60% 30%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 265 60% 25%;
+    --muted-foreground: 258 20% 75%;
+    --accent: 265 60% 30%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 265 60% 30%;
+    --input: 265 60% 30%;
+    --ring: 252 94% 85%;
+    --chart-1: 252 94% 85%;
+    --chart-2: 258 70% 75%;
+    --chart-3: 267 92% 65%;
+    --chart-4: 262 83% 58%;
+    --chart-5: 270 50% 60%;
+    --sidebar-background: 265 60% 18%;
+    --sidebar-foreground: 258 80% 95%;
+    --sidebar-primary: 252 94% 85%;
+    --sidebar-primary-foreground: 265 60% 15%;
+    --sidebar-accent: 265 60% 25%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 265 60% 25%;
+    --sidebar-ring: 252 94% 85%;
+  }
+
+  .pastel {
+    --background: 270 90% 98%;
+    --foreground: 270 20% 35%;
+    --card: 0 0% 100%;
+    --card-foreground: 270 20% 35%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 270 20% 35%;
+    --primary: 320 80% 65%; /* Magenta */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 270 80% 95%;
+    --secondary-foreground: 270 20% 35%;
+    --muted: 270 80% 97%;
+    --muted-foreground: 270 15% 55%;
+    --accent: 50 100% 88%; /* Yellow */
+    --accent-foreground: 50 30% 35%;
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 270 60% 92%;
+    --input: 270 60% 94%;
+    --ring: 320 80% 65%;
+    --chart-1: 320 80% 65%;
+    --chart-2: 270 80% 75%; /* Purple */
+    --chart-3: 50 100% 75%; /* Yellow */
+    --chart-4: 340 80% 70%;
+    --chart-5: 290 80% 70%;
+    --radius: 0.5rem;
+    --sidebar-background: 270 90% 99%;
+    --sidebar-foreground: 270 20% 35%;
+    --sidebar-primary: 320 80% 65%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 270 80% 96%;
+    --sidebar-accent-foreground: 270 20% 25%;
+    --sidebar-border: 270 60% 92%;
+    --sidebar-ring: 320 80% 65%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
+
+@layer components {
+  .lunar-calendar-container {
+    @apply w-full overflow-x-auto;
+  }
+  .lunar-calendar-container table {
+    @apply w-full border-collapse text-center;
+  }
+  .lunar-calendar-container th {
+    @apply p-2 font-medium text-muted-foreground;
+    font-family: monospace;
+  }
+  .lunar-calendar-container td {
+    @apply p-1 md:p-2 border-t border-border text-sm;
+  }
+  .lunar-calendar-container .day {
+    @apply text-foreground;
+  }
+  .lunar-calendar-container .emoji {
+    @apply text-2xl leading-none;
+  }
+  .lunar-calendar-container .today {
+    @apply ring-2 ring-primary rounded-md;
+  }
+  .lunar-calendar-container caption {
+      @apply text-lg font-semibold text-primary pb-2 text-center;
+  }
+}
+
+@layer utilities {
+  .animate-flash {
+    animation: flash 1.5s ease-out;
+  }
+
+  @keyframes flash {
+    0% {
+      background-color: hsl(var(--primary) / 0.2);
+      outline: 2px solid hsl(var(--primary));
+    }
+    100% {
+      background-color: transparent;
+      outline: 2px solid transparent;
+    }
+  }
+}

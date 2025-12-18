@@ -1,0 +1,534 @@
+
+'use client';
+
+import Image from 'next/image';
+import { formatDistanceToNow } from 'date-fns';
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Heart, MessageCircle, MoreHorizontal, Smile, ThumbsUp, Heart as HeartIcon, Laugh, Angry, ThumbsDown, Sparkles, Paperclip, FileText, Edit, Trash2, Share2, Link as LinkIcon, Eye, Repeat, ShieldAlert } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Badge } from '../ui/badge';
+import { useUser } from '@/firebase';
+import { toggleLikeAction, addOrUpdateReactionAction, incrementPostViewAction } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { useState, useOptimistic, useEffect, startTransition } from 'react';
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
+import { EditPostDialog } from './edit-post-dialog';
+import { DeletePostDialog } from './delete-post-dialog';
+import { Separator } from '../ui/separator';
+import { CommentSection } from './comment-section';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
+import { ResharePostDialog } from './reshare-post-dialog';
+import { ReportDialog } from './report-dialog';
+
+export interface MediaItem {
+  url: string;
+  type: 'image' | 'video' | 'pdf' | 'audio' | 'embed';
+}
+
+export interface Post {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  authorTitle?: string;
+  content: string;
+  topicId: string;
+  topicPath?: string[];
+  media?: MediaItem[];
+  likedBy?: string[];
+  commentsCount: number;
+  createdAt: { seconds: number, nanoseconds: number };
+  reactions?: { [key: string]: string[] };
+  communityId: string;
+  views?: number;
+  reshareCount?: number;
+}
+
+interface PostCardProps {
+  post: Post;
+  priority?: boolean;
+}
+
+const reactionEmojis: { [key: string]: React.ReactNode } = {
+  like: <ThumbsUp className="h-4 w-4 text-blue-500" />,
+  love: <HeartIcon className="h-4 w-4 text-red-500 fill-current" />,
+  haha: <Laugh className="h-4 w-4 text-yellow-500" />,
+  wow: <Sparkles className="h-4 w-4 text-orange-500" />,
+  sad: <ThumbsDown className="h-4 w-4 text-gray-500" />,
+  angry: <Angry className="h-4 w-4 text-red-700" />,
+};
+
+function getYouTubeEmbedUrl(url: string): string | null {
+  let videoId = null;
+  try {
+    const urlObj = new URL(url);
+    if (urlObj.hostname === 'www.youtube.com' || urlObj.hostname === 'youtube.com') {
+      videoId = urlObj.searchParams.get('v');
+    } else if (urlObj.hostname === 'youtu.be') {
+      videoId = urlObj.pathname.slice(1);
+    }
+  } catch (e) {
+    return null;
+  }
+  return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+}
+
+
+export function PostCard({ post, priority = false }: PostCardProps) {
+  const { user } = useUser();
+  const { toast } = useToast();
+  const [isLiking, setIsLiking] = useState(false);
+  const [isReacting, setIsReacting] = useState(false);
+  const [showComments, setShowComments] = useState(false);
+
+  useEffect(() => {
+    // This is a simple implementation. For production, you might want to avoid
+    // counting views from the same user repeatedly in a short time.
+    incrementPostViewAction(post.id);
+  }, [post.id]);
+
+  const getInitials = (name: string | null | undefined) => {
+    if (!name) return 'U';
+    const names = name.split(' ');
+    if (names.length > 1) {
+      return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+    }
+    return name.substring(0, 2).toUpperCase();
+  };
+
+  const formattedDate = post.createdAt
+    ? formatDistanceToNow(new Date(post.createdAt.seconds * 1000), { addSuffix: true })
+    : 'just now';
+
+  // Optimistic UI for likes
+  const [optimisticLikes, toggleOptimisticLikes] = useOptimistic(
+    post.likedBy || [],
+    (state, userId: string) => {
+      if (state.includes(userId)) {
+        return state.filter(id => id !== userId);
+      } else {
+        return [...state, userId];
+      }
+    }
+  );
+
+  // Optimistic UI for reactions
+  const [optimisticReactions, setOptimisticReactions] = useOptimistic(
+    post.reactions || {},
+    (state: { [key: string]: string[] }, newReaction: { userId: string, reaction: string }) => {
+      const newState = { ...state };
+      // Remove user from all reaction types (mutually exclusive)
+      Object.keys(newState).forEach(key => {
+        newState[key] = (newState[key] || []).filter(uid => uid !== newReaction.userId);
+      });
+
+      // Add to new reaction
+      // Note: Server currently does not toggle off if clicking same, so we match that.
+      // If we want toggle off, we'd check if they were already in it before filtering.
+      if (!newState[newReaction.reaction]) {
+        newState[newReaction.reaction] = [];
+      }
+      newState[newReaction.reaction].push(newReaction.userId);
+
+      return newState;
+    }
+  );
+
+  const hasLiked = user && optimisticLikes.includes(user.uid);
+  const likesCount = optimisticLikes.length;
+
+  const isAuthor = user?.uid === post.authorId;
+  const isAdmin = false; // Replace with actual role check if available
+
+  const handleLike = async () => {
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Required',
+        description: 'You must be logged in to like a post.',
+      });
+      return;
+    }
+
+    startTransition(() => {
+      toggleOptimisticLikes(user.uid);
+    });
+    setIsLiking(true);
+    const startTime = Date.now();
+
+    // Warn if taking too long (>3s)
+    const timeoutId = setTimeout(() => {
+      console.warn('[PostCard] Like action is taking longer than 3s...');
+      toast({ title: 'Slow Network', description: 'Saving your like is taking longer than usual...', variant: 'default' });
+    }, 3000);
+
+    try {
+      const result = await toggleLikeAction({ postId: post.id, userId: user.uid });
+      console.log(`[PostCard] Like saved in ${Date.now() - startTime}ms`);
+      clearTimeout(timeoutId);
+
+      if (result.error) {
+        // Revert optimistic update on error
+        startTransition(() => {
+          toggleOptimisticLikes(user.uid);
+        });
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: result.error,
+        });
+      } else {
+        toast({ title: 'Success', description: 'Like saved.', duration: 2000 });
+      }
+    } catch (error) {
+      clearTimeout(timeoutId);
+      startTransition(() => {
+        toggleOptimisticLikes(user.uid);
+      });
+      toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not save like.' });
+    }
+    setIsLiking(false);
+  }
+
+  const handleReaction = async (reaction: string) => {
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Required',
+        description: 'You must be logged in to react to a post.',
+      });
+      return;
+    }
+
+    startTransition(() => {
+      setOptimisticReactions({ userId: user.uid, reaction });
+    });
+
+    setIsReacting(true);
+    const startTime = Date.now();
+
+    // Warn if taking too long (>3s)
+    const timeoutId = setTimeout(() => {
+      console.warn('[PostCard] Reaction action is taking longer than 3s...');
+      toast({ title: 'Slow Network', description: 'Saving your reaction is taking longer than usual...', variant: 'default' });
+    }, 3000);
+
+    try {
+      const result = await addOrUpdateReactionAction({ postId: post.id, userId: user.uid, reaction });
+      console.log(`[PostCard] Reaction saved in ${Date.now() - startTime}ms`);
+      clearTimeout(timeoutId);
+
+      if (result.error) {
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: result.error,
+        });
+        // Note: We don't easily revert reactions here as complex state, relying on revalidation or next reload if failed.
+      } else {
+        toast({ title: 'Success', description: 'Reaction saved.', duration: 2000 });
+      }
+    } catch (error) {
+      clearTimeout(timeoutId);
+      toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not save reaction.' });
+    }
+    setIsReacting(false);
+  };
+
+  const handleCopyLink = () => {
+    const postUrl = `${window.location.origin}/community?post=${post.id}`;
+    navigator.clipboard.writeText(postUrl).then(() => {
+      toast({ title: 'Link Copied', description: 'Post URL has been copied to your clipboard.' });
+    }, () => {
+      toast({ variant: 'destructive', title: 'Error', description: 'Failed to copy link.' });
+    });
+  };
+
+  const visibleReactions = optimisticReactions ?
+    Object.entries(optimisticReactions)
+      .map(([emoji, users]) => ({ emoji, count: users.length, users }))
+      .filter(r => r.count > 0)
+      .sort((a, b) => b.count - a.count)
+    : [];
+
+  const renderMedia = (mediaItem: MediaItem) => {
+    switch (mediaItem.type) {
+      case 'image':
+        return (
+          <div className="relative h-48 w-full max-w-sm overflow-hidden rounded-lg border bg-muted/20">
+            <Image
+              src={mediaItem.url}
+              alt="Post image"
+              fill
+              className="object-cover"
+              data-ai-hint="user generated content"
+              sizes="(max-width: 640px) 100vw, 384px"
+              priority={priority}
+            />
+          </div>
+        );
+      case 'video':
+        return (
+          <div className="relative h-48 w-full max-w-sm overflow-hidden rounded-lg border bg-black">
+            <video src={mediaItem.url} controls className="w-full h-full object-contain">
+              Your browser does not support the video tag.
+            </video>
+          </div>
+        );
+      case 'embed':
+        const embedUrl = getYouTubeEmbedUrl(mediaItem.url);
+        if (embedUrl) {
+          return (
+            <div className="relative h-48 w-full max-w-sm overflow-hidden rounded-lg border bg-black">
+              <iframe
+                src={embedUrl}
+                className="w-full h-full"
+                title="Embedded Content"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              ></iframe>
+            </div>
+          );
+        }
+        // Fallback for non-YouTube embeds to render as an image if it's an image link
+        if (mediaItem.url.match(/\.(jpeg|jpg|gif|png)$/) || mediaItem.url.startsWith('data:image')) {
+          return (
+            <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
+              <Image src={mediaItem.url} alt="Post image" fill className="object-cover" data-ai-hint="user generated content" />
+            </div>
+          );
+        }
+        return <a href={mediaItem.url} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline">{mediaItem.url}</a>
+      case 'pdf':
+        return (
+          <a href={mediaItem.url} target="_blank" rel="noopener noreferrer" className="block w-full">
+            <Card className="hover:bg-muted h-full">
+              <CardContent className="p-4 flex flex-col items-center justify-center h-full text-center">
+                <FileText className="h-12 w-12 text-destructive" />
+                <p className="font-medium mt-4">View PDF Document</p>
+                <p className="text-xs text-muted-foreground truncate max-w-xs">{mediaItem.url.split('/').pop()}</p>
+              </CardContent>
+            </Card>
+          </a>
+        );
+      case 'audio':
+        return (
+          <div className="w-full">
+            <audio controls src={mediaItem.url} className="w-full">
+              Your browser does not support the audio element.
+            </audio>
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+
+  return (
+    <Card data-post-id={post.id}>
+      <CardHeader className="flex flex-row items-center gap-4 p-4">
+        <Avatar>
+          <AvatarImage src={post.authorAvatarUrl} alt={post.authorName} />
+          <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
+        </Avatar>
+        <div className="flex-1">
+          <p className="font-semibold">{post.authorName}</p>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {post.authorTitle && <Badge variant="secondary">{post.authorTitle}</Badge>}
+            <span>{formattedDate}</span>
+          </div>
+        </div>
+        {(isAuthor || isAdmin) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <EditPostDialog post={post}>
+                <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  <span>Edit Post</span>
+                </DropdownMenuItem>
+              </EditPostDialog>
+              <DeletePostDialog post={post}>
+                <DropdownMenuItem onSelect={e => e.preventDefault()} className="text-destructive focus:text-destructive">
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  <span>Delete Post</span>
+                </DropdownMenuItem>
+              </DeletePostDialog>
+              <DropdownMenuSeparator />
+              <ReportDialog type="post" contentId={post.id} postId={post.id} reportedUserId={post.authorId}>
+                <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                  <ShieldAlert className="mr-2 h-4 w-4" />
+                  <span>Report Post</span>
+                </DropdownMenuItem>
+              </ReportDialog>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </CardHeader>
+      <CardContent className="px-4 pb-0 space-y-4">
+        <p className="whitespace-pre-wrap text-sm">{post.content}</p>
+
+        {post.media && post.media.length > 0 && (
+          <Carousel className="w-full">
+            <CarouselContent>
+              {post.media.map((mediaItem, index) => (
+                <CarouselItem key={index} className="flex justify-center items-center">
+                  <div className="w-full">
+                    {renderMedia(mediaItem)}
+                  </div>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            {post.media.length > 1 && (
+              <>
+                <CarouselPrevious className="absolute left-2" />
+                <CarouselNext className="absolute right-2" />
+              </>
+            )}
+          </Carousel>
+        )}
+
+        <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <div className='flex items-center gap-2'>
+            {likesCount > 0 && (
+              <div className="flex items-center gap-1">
+                <Heart className="h-4 w-4 text-red-500 fill-red-500" />
+                <span>{likesCount}</span>
+              </div>
+            )}
+            {visibleReactions.length > 0 && (
+              <div className='flex items-center gap-1.5'>
+                {visibleReactions.map(({ emoji, count }) => (
+                  <div key={emoji} className="flex items-center gap-0.5">
+                    {reactionEmojis[emoji]}
+                    <span className='text-xs'>{count}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="flex items-center gap-4">
+            {(post.views ?? 0) > 0 && (
+              <div className="flex items-center gap-1" title={`${post.views} views`}>
+                <Eye className="h-4 w-4" />
+                <span>{post.views}</span>
+              </div>
+            )}
+            {(post.reshareCount ?? 0) > 0 && (
+              <div className="flex items-center gap-1" title={`${post.reshareCount} reshares`}>
+                <Repeat className="h-4 w-4" />
+                <span>{post.reshareCount}</span>
+              </div>
+            )}
+            {post.commentsCount > 0 && (
+              <button
+                onClick={() => setShowComments(!showComments)}
+                className="hover:underline flex items-center gap-1"
+              >
+                <MessageCircle className="h-4 w-4" />
+                <span>{post.commentsCount} {post.commentsCount === 1 ? 'Comment' : 'Comments'}</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </CardContent>
+      <CardFooter className="p-4 flex-col items-stretch">
+        <Separator className="my-2" />
+        <div className="flex items-center justify-around">
+          <Button variant="ghost" className="flex-1" onClick={handleLike} disabled={isLiking || !user}>
+            <Heart className={cn("mr-2 h-4 w-4", hasLiked && 'fill-red-500 text-red-500')} />
+            Like
+          </Button>
+          <Button variant="ghost" className="flex-1" onClick={() => setShowComments(!showComments)}>
+            <MessageCircle className="mr-2 h-4 w-4" />
+            Comment
+          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" className="flex-1" disabled={isReacting || !user}>
+                <Smile className="mr-2 h-4 w-4" />
+                React
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-1">
+              <div className="flex gap-1">
+                {Object.entries(reactionEmojis).map(([name, icon]) => (
+                  <Button
+                    key={name}
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 rounded-full"
+                    onClick={() => handleReaction(name)}
+                  >
+                    {icon}
+                  </Button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="flex-1">
+                <Share2 className="mr-2 h-4 w-4" />
+                Share
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <ResharePostDialog post={post}>
+                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                  <Repeat className="mr-2 h-4 w-4" />
+                  Reshare on Feed
+                </DropdownMenuItem>
+              </ResharePostDialog>
+              <DropdownMenuItem onClick={handleCopyLink}>
+                <LinkIcon className="mr-2 h-4 w-4" />
+                Copy Link
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out this post: ${post.content}`)}&url=${encodeURIComponent(`${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
+                  Share on X
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
+                  Share on Facebook
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out this post: ${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
+                  Share on WhatsApp
+                </a>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+        {showComments && (
+          <>
+            <Separator className="my-2" />
+            <CommentSection post={post} />
+          </>
+        )}
+      </CardFooter>
+    </Card>
+  );
+}
+

@@ -1,0 +1,202 @@
+
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { signOut, User } from 'firebase/auth';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  SidebarProvider,
+  Sidebar,
+  SidebarContent,
+  SidebarInset,
+  SidebarTrigger,
+} from '@/components/ui/sidebar';
+import { DashboardNav } from '@/components/dashboard-nav';
+import { Button } from '@/components/ui/button';
+import { Search, Loader2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { useEffect, useState } from 'react';
+import { updateLastSignInTimeAction } from '@/app/actions';
+import { PendingApprovalPage } from '@/components/pending-approval-page';
+import { useUser, useFirebase, useRTDB, useRole } from '@/firebase';
+import { FloatingChat } from '@/components/chat/floating-chat';
+import { ref, onValue, off, serverTimestamp, onDisconnect, set } from 'firebase/database';
+
+
+function DashboardMain({ children }: { children: React.ReactNode }) {
+    const router = useRouter();
+    const { toast } = useToast();
+    const { auth } = useFirebase();
+    const rtdb = useRTDB();
+    const { user, isUserLoading } = useUser();
+    const { userRole, isRoleLoading } = useRole();
+    const [isSignInTimeUpdated, setIsSignInTimeUpdated] = useState(false);
+
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            router.replace('/');
+        }
+    }, [isUserLoading, user, router]);
+
+    useEffect(() => {
+        if (user && !isSignInTimeUpdated) {
+            user.getIdToken().then(idToken => {
+                updateLastSignInTimeAction(idToken);
+                setIsSignInTimeUpdated(true);
+            }).catch(error => {
+                console.error("Failed to update last sign-in time:", error);
+            });
+        }
+    }, [user, isSignInTimeUpdated]);
+
+    useEffect(() => {
+        if (!user || !rtdb) return;
+
+        const userStatusDatabaseRef = ref(rtdb, '/presence/' + user.uid);
+        const infoConnectedRef = ref(rtdb, '.info/connected');
+
+        let listener = onValue(infoConnectedRef, (snapshot) => {
+            if (snapshot.val() === false) {
+                return;
+            }
+            onDisconnect(userStatusDatabaseRef).set({
+                isOnline: false,
+                lastSeen: serverTimestamp(),
+            }).then(() => {
+                set(userStatusDatabaseRef, {
+                    isOnline: true,
+                    lastSeen: serverTimestamp(),
+                });
+            });
+        });
+
+        return () => {
+            if (infoConnectedRef && listener) {
+                off(infoConnectedRef, 'value', listener);
+            }
+        };
+    }, [user, rtdb]);
+
+    const handleLogout = async () => {
+        try {
+            if (user && rtdb) {
+                const userStatusDatabaseRef = ref(rtdb, '/presence/' + user.uid);
+                await set(userStatusDatabaseRef, {
+                    isOnline: false,
+                    lastSeen: serverTimestamp(),
+                });
+            }
+            if (auth) {
+              await signOut(auth);
+            }
+            router.push('/');
+            toast({
+                title: 'Logged Out',
+                description: 'You have been successfully logged out.',
+            });
+        } catch (error) {
+            console.error('Logout Error:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Logout Failed',
+                description: 'An error occurred while logging out. Please try again.',
+            });
+        }
+    };
+
+    const getInitials = (name: string | null | undefined) => {
+        if (!name) return 'U';
+        const names = name.split(' ');
+        if (names.length > 1) {
+            return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
+        }
+        return name.substring(0, 2).toUpperCase();
+    };
+    
+    // The main loading state is now handled by the FirebaseProvider
+    if (isUserLoading || !user) {
+        return null; // or a minimal layout skeleton if you prefer
+    }
+
+    const isPending = userRole === 'pending';
+
+    return (
+         <SidebarProvider>
+            {!isPending && (
+            <Sidebar>
+                <SidebarContent>
+                    <DashboardNav userRole={userRole} />
+                </SidebarContent>
+            </Sidebar>
+            )}
+            <SidebarInset>
+            <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
+                {!isPending && <SidebarTrigger className="md:hidden" />}
+                <div className="w-full flex-1">
+                {!isPending && (
+                    <form>
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Input
+                        type="search"
+                        placeholder="Search..."
+                        className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
+                        />
+                    </div>
+                    </form>
+                )}
+                </div>
+                <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="secondary" size="icon" className="rounded-full">
+                    <Avatar>
+                        <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+                        <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
+                    </Avatar>
+                    <span className="sr-only">Toggle user menu</span>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>
+                    <div className="font-medium">{user?.displayName || "My Account"}</div>
+                    <div className="text-xs text-muted-foreground">{user?.email}</div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {!isPending && (
+                    <DropdownMenuItem asChild>
+                        <Link href="/settings">Settings</Link>
+                    </DropdownMenuItem>
+                    )}
+                    {!isPending && <DropdownMenuItem>Support</DropdownMenuItem>}
+                    {!isPending && <DropdownMenuSeparator />}
+                    <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
+                </DropdownMenuContent>
+                </DropdownMenu>
+            </header>
+            <main className="flex-1 p-4 sm:p-6 bg-background">
+                {isPending ? <PendingApprovalPage userName={user?.displayName} /> : children}
+            </main>
+            {!isPending && user && <FloatingChat />}
+            </SidebarInset>
+        </SidebarProvider>
+    );
+}
+
+
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+    return <DashboardMain>{children}</DashboardMain>;
+}
+

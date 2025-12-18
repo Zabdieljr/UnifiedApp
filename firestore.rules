@@ -1,0 +1,156 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper function to get the user's role from the /users collection
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+
+    // Helper function to check for Admin role
+    function isAdmin() {
+      return getUserRole(request.auth.uid) == 'Admin';
+    }
+    
+    // Helper function to check for Advisor role
+    function isAdvisor() {
+        return getUserRole(request.auth.uid) == 'Advisor';
+    }
+
+    // Rules for the 'posts' collection
+    match /posts/{postId} {
+        // Allow any authenticated user to list or get posts.
+        allow get, list: if request.auth != null;
+        
+        // Allow any AUTHENTICATED user to create a post.
+        allow create: if request.auth != null;
+        
+        // Allow only the author or an admin to update or delete a post.
+        allow update, delete: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.authorId);
+
+        // Rules for the 'comments' sub-collection
+        match /comments/{commentId} {
+            // Allow any authenticated user to read comments.
+            allow get, list: if request.auth != null;
+            
+            // Allow any AUTHENTICATED user to create a comment.
+            allow create: if request.auth != null;
+            
+            // Allow deletion if user is the comment author, the post author, or an admin.
+            allow delete: if request.auth != null && 
+              (isAdmin() || 
+              request.auth.uid == resource.data.authorId || 
+              request.auth.uid == get(/databases/$(database)/documents/posts/$(postId)).data.authorId);
+
+            // Allow updates for reactions.
+            allow update: if request.auth != null;
+        }
+    }
+
+
+    // Rules for the 'users' collection
+    match /users/{userId} {
+      // Admins and Advisors can list all users for CRM and User Management.
+      allow list: if isAdvisor() || isAdmin();
+      // Admins can get any user doc, other users can only get their own.
+      allow get: if isAdmin() || request.auth.uid == userId;
+      // Only Admins can write to user documents.
+      allow write: if isAdmin();
+      
+
+      // Rules for the 'activityLog' sub-collection
+      match /activityLog/{activityId} {
+          // Admins can read activity logs for analysis.
+          allow read: if isAdmin();
+          // Users can only create log entries for themselves (done via secure server actions).
+          allow write: if request.auth.uid == userId;
+      }
+      
+      // Rules for the 'interactions' sub-collection
+      match /interactions/{interactionId} {
+        // Advisors and Admins can read any user's interactions. A user can read their own.
+        allow get, list: if isAdvisor() || isAdmin() || request.auth.uid == userId;
+        // Only Advisors and Admins can create new interactions for a user.
+        allow write: if isAdvisor() || isAdmin();
+      }
+
+      // Rules for security-related sub-collections
+      match /securityLog/{logId} {
+        allow read, write: if isAdmin();
+      }
+    }
+    
+    // Rules for the 'advisors' collection
+    match /advisors/{advisorId} {
+      // Allow an advisor to read their own document (required for subcollection access).
+      // Allow any authenticated user to list all advisors for the directory.
+      allow get, list: if request.auth != null;
+      // Only Admins can write to the main advisor document
+      allow write: if isAdmin();
+
+      // Rules for the 'tasks' sub-collection
+      match /tasks/{taskId} {
+        // An advisor can read (get/list) and write (create/update/delete) tasks in their own sub-collection.
+        allow get, list, write: if request.auth.uid == advisorId;
+      }
+    }
+
+    // Rules for the 'consultations' collection
+    match /consultations/{consultationId} {
+        // Allow any authenticated user to list all consultations. The client will filter.
+        allow list: if request.auth != null;
+        // A user can read a consultation if they created it, or if they are an admin/advisor.
+        allow get: if request.auth != null && (isAdmin() || isAdvisor() || request.auth.uid == resource.data.userId);
+        // Any authenticated user can create a consultation.
+        allow create: if request.auth != null;
+        // Admins or Advisors can update consultations.
+        allow update: if request.auth != null && (isAdmin() || isAdvisor());
+        // Only Admins can delete consultations.
+        allow delete: if isAdmin();
+    }
+    
+    // Rules for the 'reports' collection
+    match /reports/{reportId} {
+      // Any authenticated user can create a report.
+      allow create: if request.auth != null;
+      // Only admins can read, update, or delete reports.
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Rules for read-only collections (public for any authenticated user)
+    match /contents/{contentId} {
+      allow get, list: if request.auth != null;
+    }
+    match /themes/{themeId} {
+       allow get, list: if request.auth != null;
+    }
+     match /pests/{pestId} {
+       allow get, list: if request.auth != null;
+    }
+     match /topics/{topicId} {
+       allow get, list: if true;
+    }
+    match /topics/{topicId}/subtopics/{subtopicId} {
+       allow get, list: if true;
+    }
+     match /content-categories/{categoryId} {
+       allow get, list: if request.auth != null;
+    }
+     match /content-types/{typeId} {
+       allow get, list: if request.auth != null;
+    }
+    match /sponsors/{sponsorId} {
+       allow get, list: if request.auth != null;
+    }
+     match /communities/{communityId} {
+        allow get, list: if true;
+    }
+
+    // Default catch-all for any other collections not explicitly defined.
+    // By default, only admins can read or write to unspecified collections.
+    match /{path=**}/documents/{document} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

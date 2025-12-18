@@ -1,0 +1,64 @@
+{
+  "placeholderImages": [
+    {
+      "id": "content-1",
+      "description": "A field of wheat under a blue sky.",
+      "imageUrl": "https://picsum.photos/seed/101/600/400",
+      "imageHint": "wheat field"
+    },
+    {
+      "id": "content-2",
+      "description": "Close-up of a tractor in a field.",
+      "imageUrl": "https://picsum.photos/seed/102/600/400",
+      "imageHint": "tractor agriculture"
+    },
+    {
+      "id": "content-3",
+      "description": "Rows of corn in a large field.",
+      "imageUrl": "https://picsum.photos/seed/103/600/400",
+      "imageHint": "corn field"
+    },
+    {
+      "id": "content-4",
+      "description": "A modern greenhouse with plants inside.",
+      "imageUrl": "https://picsum.photos/seed/104/600/400",
+      "imageHint": "greenhouse plants"
+    },
+    {
+      "id": "content-5",
+      "description": "A farmer inspecting a leaf for pests.",
+      "imageUrl": "https://picsum.photos/seed/105/600/400",
+      "imageHint": "farmer leaf"
+    },
+    {
+      "id": "content-6",
+      "description": "An automated irrigation system watering crops.",
+      "imageUrl": "https://picsum.photos/seed/106/600/400",
+      "imageHint": "irrigation system"
+    },
+    {
+      "id": "advisor-1",
+      "description": "Portrait of a smiling woman.",
+      "imageUrl": "https://picsum.photos/seed/201/100/100",
+      "imageHint": "woman portrait"
+    },
+    {
+      "id": "advisor-2",
+      "description": "Portrait of a man with glasses.",
+      "imageUrl": "https://picsum.photos/seed/202/100/100",
+      "imageHint": "man portrait"
+    },
+    {
+      "id": "advisor-3",
+      "description": "Portrait of a woman in a field.",
+      "imageUrl": "https://picsum.photos/seed/203/100/100",
+      "imageHint": "woman field"
+    },
+    {
+      "id": "advisor-4",
+      "description": "Portrait of a man in front of a barn.",
+      "imageUrl": "https://picsum.photos/seed/204/100/100",
+      "imageHint": "man barn"
+    }
+  ]
+}

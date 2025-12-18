@@ -1,0 +1,227 @@
+
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Shield, Loader2, AlertTriangle, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Skeleton } from '@/components/ui/skeleton';
+import { getRolesAction, saveRolesAction, seedRolesAction, Role, RolePermissions, DEFAULT_ROLES } from '@/app/actions/role-actions';
+import { CreateRoleDialog } from '@/components/create-role-dialog';
+
+type PermissionKey = keyof RolePermissions;
+type Action = 'view' | 'edit' | 'delete';
+
+export default function RolesPage() {
+    const [roles, setRoles] = useState<Role[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const { toast } = useToast();
+    const [isSaving, setIsSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    // Fetch roles from Firestore on mount
+    useEffect(() => {
+        fetchRoles();
+    }, []);
+
+    const fetchRoles = async () => {
+        setIsLoading(true);
+        setError(null);
+        try {
+            const result = await getRolesAction();
+            if (result.error) {
+                setError(result.error);
+                // Fallback to defaults if error
+                setRoles(DEFAULT_ROLES);
+            } else if (result.roles) {
+                setRoles(result.roles);
+            }
+        } catch (e: any) {
+            setError(e.message);
+            setRoles(DEFAULT_ROLES);
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    const handlePermissionChange = (roleName: string, permission: PermissionKey, action: Action, value: boolean) => {
+        setRoles(prevRoles =>
+            prevRoles.map(role => {
+                if (role.name === roleName) {
+                    const newPermissions = { ...role.permissions };
+                    newPermissions[permission] = { ...newPermissions[permission], [action]: value };
+                    return { ...role, permissions: newPermissions };
+                }
+                return role;
+            })
+        );
+    };
+
+    const handleSaveChanges = async () => {
+        setIsSaving(true);
+        setError(null);
+
+        try {
+            const result = await saveRolesAction(roles);
+
+            if (result.error) {
+                throw new Error(result.error);
+            }
+
+            toast({
+                title: 'Changes Saved',
+                description: 'The role permissions have been saved to the database.',
+            });
+        } catch (e: any) {
+            setError(e.message || "An unexpected error occurred.");
+            toast({
+                variant: 'destructive',
+                title: 'Save Failed',
+                description: 'Could not save the role permissions.',
+            });
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    const handleResetToDefaults = async () => {
+        if (!confirm('This will reset all roles to their default permissions. Continue?')) {
+            return;
+        }
+
+        setIsSaving(true);
+        try {
+            const result = await seedRolesAction();
+            if (result.error) {
+                throw new Error(result.error);
+            }
+            setRoles(DEFAULT_ROLES);
+            toast({
+                title: 'Roles Reset',
+                description: 'All roles have been reset to default permissions.',
+            });
+        } catch (e: any) {
+            setError(e.message);
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    return (
+        <div className="space-y-6">
+            <div className="flex items-center justify-between">
+                <div className='flex items-center gap-4'>
+                    <Link href="/users">
+                        <Button variant="outline">
+                            &larr; Back to Users
+                        </Button>
+                    </Link>
+                    <h1 className="text-2xl font-bold">Role Management</h1>
+                </div>
+                <div className="flex items-center gap-2">
+                    <CreateRoleDialog onRoleCreated={fetchRoles} />
+                    <Button variant="outline" onClick={handleResetToDefaults} disabled={isSaving || isLoading}>
+                        <RefreshCw className="mr-2 h-4 w-4" />
+                        Reset to Defaults
+                    </Button>
+                    <Button onClick={handleSaveChanges} disabled={isSaving || isLoading}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Save Changes
+                    </Button>
+                </div>
+            </div>
+            <Card>
+                <CardHeader>
+                    <div className='flex items-center gap-2'>
+                        <Shield className="h-6 w-6" />
+                        <CardTitle>System Roles & Permissions</CardTitle>
+                    </div>
+                    <CardDescription>
+                        Configure detailed permissions for each role. Changes will be applied across the application upon saving.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {error && (
+                        <Alert variant="destructive" className="mb-4">
+                            <AlertTriangle className="h-4 w-4" />
+                            <AlertTitle>Error</AlertTitle>
+                            <AlertDescription>{error}</AlertDescription>
+                        </Alert>
+                    )}
+                    {isLoading ? (
+                        <div className="space-y-4">
+                            {Array.from({ length: 4 }).map((_, i) => (
+                                <div key={i} className="space-y-2">
+                                    <Skeleton className="h-12 w-full" />
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <Accordion type="single" collapsible className="w-full">
+                            {roles.map(role => (
+                                <AccordionItem value={role.name} key={role.name}>
+                                    <AccordionTrigger className='text-lg font-semibold'>
+                                        <div className='flex flex-col items-start'>
+                                            <span>{role.name}</span>
+                                            <span className='text-sm font-normal text-muted-foreground'>{role.description}</span>
+                                        </div>
+                                    </AccordionTrigger>
+                                    <AccordionContent>
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>Feature / Menu Item</TableHead>
+                                                    <TableHead className='text-center'>View</TableHead>
+                                                    <TableHead className='text-center'>Edit</TableHead>
+                                                    <TableHead className='text-center'>Delete</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {Object.keys(role.permissions).map(key => {
+                                                    const permKey = key as PermissionKey;
+                                                    return (
+                                                        <TableRow key={permKey}>
+                                                            <TableCell className='font-medium'>{permKey}</TableCell>
+                                                            <TableCell className='text-center'>
+                                                                <Checkbox
+                                                                    checked={role.permissions[permKey].view}
+                                                                    onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'view', !!checked)}
+                                                                    disabled={role.name === 'Admin' || isSaving}
+                                                                />
+                                                            </TableCell>
+                                                            <TableCell className='text-center'>
+                                                                <Checkbox
+                                                                    checked={role.permissions[permKey].edit}
+                                                                    onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'edit', !!checked)}
+                                                                    disabled={role.name === 'Admin' || isSaving}
+                                                                />
+                                                            </TableCell>
+                                                            <TableCell className='text-center'>
+                                                                <Checkbox
+                                                                    checked={role.permissions[permKey].delete}
+                                                                    onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'delete', !!checked)}
+                                                                    disabled={role.name === 'Admin' || isSaving}
+                                                                />
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    );
+                                                })}
+                                            </TableBody>
+                                        </Table>
+                                    </AccordionContent>
+                                </AccordionItem>
+                            ))}
+                        </Accordion>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+

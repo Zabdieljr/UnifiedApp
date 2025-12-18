@@ -1,0 +1,41 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default rule: All objects are publicly readable.
+    // Write access is restricted by more specific rules below.
+    match /{allPaths=**} {
+      allow read;
+    }
+
+    // Users can only write to their own avatar directory.
+    match /avatars/{userId}/{allPaths=**} {
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Authenticated users can upload images for topics and sub-topics.
+    match /topics/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Authenticated users can upload images for main content items.
+    match /contents/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Authenticated users can upload logos for sponsors.
+    match /sponsors/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Users can only write media to their own post directory.
+    match /posts/{userId}/{allPaths=**} {
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // Allow admins/devs to use the test upload feature.
+    match /test-uploads/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+  }
+}
