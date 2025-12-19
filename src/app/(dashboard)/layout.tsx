@@ -5,19 +5,19 @@ import { useRouter } from 'next/navigation';
 import { signOut, User } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
-  SidebarProvider,
-  Sidebar,
-  SidebarContent,
-  SidebarInset,
-  SidebarTrigger,
+    SidebarProvider,
+    Sidebar,
+    SidebarContent,
+    SidebarInset,
+    SidebarTrigger,
 } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { Button } from '@/components/ui/button';
@@ -88,15 +88,21 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
 
     const handleLogout = async () => {
         try {
+            // Attempt to update presence (non-blocking - don't let this fail the logout)
             if (user && rtdb) {
-                const userStatusDatabaseRef = ref(rtdb, '/presence/' + user.uid);
-                await set(userStatusDatabaseRef, {
-                    isOnline: false,
-                    lastSeen: serverTimestamp(),
-                });
+                try {
+                    const userStatusDatabaseRef = ref(rtdb, '/presence/' + user.uid);
+                    await set(userStatusDatabaseRef, {
+                        isOnline: false,
+                        lastSeen: serverTimestamp(),
+                    });
+                } catch (presenceError) {
+                    console.warn('Failed to update presence on logout:', presenceError);
+                    // Continue with logout even if presence update fails
+                }
             }
             if (auth) {
-              await signOut(auth);
+                await signOut(auth);
             }
             router.push('/');
             toast({
@@ -121,7 +127,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
         }
         return name.substring(0, 2).toUpperCase();
     };
-    
+
     // The main loading state is now handled by the FirebaseProvider
     if (isUserLoading || !user) {
         return null; // or a minimal layout skeleton if you prefer
@@ -130,62 +136,62 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
     const isPending = userRole === 'pending';
 
     return (
-         <SidebarProvider>
+        <SidebarProvider>
             {!isPending && (
-            <Sidebar>
-                <SidebarContent>
-                    <DashboardNav userRole={userRole} />
-                </SidebarContent>
-            </Sidebar>
+                <Sidebar>
+                    <SidebarContent>
+                        <DashboardNav userRole={userRole} />
+                    </SidebarContent>
+                </Sidebar>
             )}
             <SidebarInset>
-            <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
-                {!isPending && <SidebarTrigger className="md:hidden" />}
-                <div className="w-full flex-1">
-                {!isPending && (
-                    <form>
-                    <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                        type="search"
-                        placeholder="Search..."
-                        className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
-                        />
+                <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
+                    {!isPending && <SidebarTrigger className="md:hidden" />}
+                    <div className="w-full flex-1">
+                        {!isPending && (
+                            <form>
+                                <div className="relative">
+                                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                    <Input
+                                        type="search"
+                                        placeholder="Search..."
+                                        className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
+                                    />
+                                </div>
+                            </form>
+                        )}
                     </div>
-                    </form>
-                )}
-                </div>
-                <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="secondary" size="icon" className="rounded-full">
-                    <Avatar>
-                        <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
-                        <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
-                    </Avatar>
-                    <span className="sr-only">Toggle user menu</span>
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    <DropdownMenuLabel>
-                    <div className="font-medium">{user?.displayName || "My Account"}</div>
-                    <div className="text-xs text-muted-foreground">{user?.email}</div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    {!isPending && (
-                    <DropdownMenuItem asChild>
-                        <Link href="/settings">Settings</Link>
-                    </DropdownMenuItem>
-                    )}
-                    {!isPending && <DropdownMenuItem>Support</DropdownMenuItem>}
-                    {!isPending && <DropdownMenuSeparator />}
-                    <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
-                </DropdownMenuContent>
-                </DropdownMenu>
-            </header>
-            <main className="flex-1 p-4 sm:p-6 bg-background">
-                {isPending ? <PendingApprovalPage userName={user?.displayName} /> : children}
-            </main>
-            {!isPending && user && <FloatingChat />}
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="secondary" size="icon" className="rounded-full">
+                                <Avatar>
+                                    <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+                                    <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
+                                </Avatar>
+                                <span className="sr-only">Toggle user menu</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>
+                                <div className="font-medium">{user?.displayName || "My Account"}</div>
+                                <div className="text-xs text-muted-foreground">{user?.email}</div>
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {!isPending && (
+                                <DropdownMenuItem asChild>
+                                    <Link href="/settings">Settings</Link>
+                                </DropdownMenuItem>
+                            )}
+                            {!isPending && <DropdownMenuItem>Support</DropdownMenuItem>}
+                            {!isPending && <DropdownMenuSeparator />}
+                            <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </header>
+                <main className="flex-1 p-4 sm:p-6 bg-background">
+                    {isPending ? <PendingApprovalPage userName={user?.displayName} /> : children}
+                </main>
+                {!isPending && user && <FloatingChat />}
             </SidebarInset>
         </SidebarProvider>
     );
@@ -193,9 +199,9 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
 
 
 export default function DashboardLayout({
-  children,
+    children,
 }: {
-  children: React.ReactNode;
+    children: React.ReactNode;
 }) {
     return <DashboardMain>{children}</DashboardMain>;
 }

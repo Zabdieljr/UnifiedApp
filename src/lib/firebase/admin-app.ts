@@ -19,7 +19,25 @@ if (!admin.apps.length) {
   // Determine credential type: Explicit (local dev) or ADC (App Hosting/Cloud)
   let credential;
 
-  if (clientEmail && privateKey && projectId) {
+  if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    // Support for single JSON string environment variable
+    try {
+      console.log('Attempting to initialize Firebase Admin with FIREBASE_SERVICE_ACCOUNT_JSON...');
+      const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+
+      // Fix private key newlines if needed
+      if (serviceAccount.private_key) {
+        serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+      }
+      credential = admin.credential.cert(serviceAccount);
+      console.log('Firebase Admin initialized with FIREBASE_SERVICE_ACCOUNT_JSON successfully.');
+    } catch (e) {
+      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON:', e);
+      console.error('Raw JSON length:', process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.length);
+      console.error('First 20 chars:', process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.substring(0, 20));
+      credential = admin.credential.applicationDefault();
+    }
+  } else if (clientEmail && privateKey && projectId) {
     // Local development with .env variables
     credential = admin.credential.cert({
       projectId,

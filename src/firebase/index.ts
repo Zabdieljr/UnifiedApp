@@ -9,13 +9,16 @@ import { getDatabase, get } from 'firebase/database';
 // IMPORTANT: This configuration is used for CLIENT-SIDE initialization.
 // Server-side initialization uses environment variables.
 export const firebaseConfig = {
-  apiKey: "AIzaSyC9tw-J8qWMs5aPEXqVpFLptLlb2WrRZTw",
-  authDomain: "studio-6890520057-7f8f3.firebaseapp.com",
-  projectId: "studio-6890520057-7f8f3",
-  storageBucket: "studio-6890520057-7f8f3.firebasestorage.app",
-  messagingSenderId: "510548406217",
-  appId: "1:510548406217:web:6cabbbed3194c9ea514218",
-  databaseURL: "https://studio-6890520057-7f8f3-default-rtdb.firebaseio.com/"
+  apiKey: "AIzaSyDqoBMcmFusBooWWPushikYVtQV9FxRfvw",
+  authDomain: "beza-nexus.firebaseapp.com",
+  projectId: "beza-nexus",
+  storageBucket: "beza-nexus.firebasestorage.app",
+  messagingSenderId: "300510548806",
+  appId: "1:300510548806:web:67a7c76ac724843d210b47",
+  // databaseURL might not be returned in SDK config if RTDB isn't fully ready or used,
+  // but usually it follows the pattern: https://<project-id>-default-rtdb.firebaseio.com/
+  // I will check if list_resources returned it, otherwise I'll infer it.
+  databaseURL: "https://beza-nexus-default-rtdb.firebaseio.com/"
 };
 
 let firebaseApp: FirebaseApp;
@@ -36,7 +39,7 @@ export function initializeFirebase() {
   auth = getAuth(firebaseApp);
   db = getFirestore(firebaseApp);
   rtdb = getDatabase(firebaseApp);
-  
+
   return { firebaseApp, auth, db, rtdb };
 }
 

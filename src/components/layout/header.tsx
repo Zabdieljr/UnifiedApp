@@ -41,7 +41,7 @@ interface HeaderProps {
 
 export default function Header({ studioMode = false, config }: HeaderProps) {
   const { cartItems, isLoading: isCartLoading } = useCart();
-  const { user, isUserLoading } = useUser();
+  const { user, isUserLoading, userRole } = useUser();
   const auth = useAuth();
   const router = useRouter();
   const [isMenuOpen, setMenuOpen] = useState(false);
@@ -150,41 +150,41 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
                     <p className="text-xs leading-none text-muted-foreground">
                       {user.email}
                     </p>
-                    {(user as any).role && <Badge variant="secondary" className="mt-2 w-fit">{(user as any).role}</Badge>}
+                    {userRole && <Badge variant="secondary" className="mt-2 w-fit">{userRole}</Badge>}
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => router.push('/profile')}>
+                <DropdownMenuItem onClick={() => router.push('/shop/profile')}>
                   <User className="mr-2 h-4 w-4" />
                   <span>My Account</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => router.push('/profile/orders')}>
+                <DropdownMenuItem onClick={() => router.push('/orders')}>
                   <ShoppingBag className="mr-2 h-4 w-4" />
                   <span>Order History</span>
                 </DropdownMenuItem>
-                {(user as any).role === 'affiliate' && (
+                {userRole === 'affiliate' && (
                   <DropdownMenuItem onClick={() => router.push('/profile/affiliate')}>
                     <BarChart3 className="mr-2 h-4 w-4" />
                     <span>Affiliate</span>
                   </DropdownMenuItem>
                 )}
-                {(user as any).role === 'admin' && (
+                {userRole === 'Admin' && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Admin</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => router.push('/admin')}>
+                    <DropdownMenuItem onClick={() => router.push('/shop/admin')}>
                       <LayoutDashboard className="mr-2 h-4 w-4" />
                       <span>Dashboard</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push('/admin/shop')}>
-                      <ShoppingCart className="mr-2 h-4 w-4" />
-                      <span>Manage Shop</span>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push('/admin/content')}>
+                    <DropdownMenuItem onClick={() => router.push('/shop/admin/studio')}>
                       <FileText className="mr-2 h-4 w-4" />
-                      <span>Manage Content</span>
+                      <span>Aetheria Studio</span>
                     </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => router.push('/admin/roles')}>
+                    <DropdownMenuItem onClick={() => router.push('/shop/admin/shop')}>
+                      <ShoppingCart className="mr-2 h-4 w-4" />
+                      <span>Manage Products</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => router.push('/shop/admin/roles')}>
                       <Contact className="mr-2 h-4 w-4" />
                       <span>Manage Roles</span>
                     </DropdownMenuItem>

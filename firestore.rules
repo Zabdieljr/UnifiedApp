@@ -147,6 +147,43 @@ service cloud.firestore {
         allow get, list: if true;
     }
 
+    // Shop-related collections
+    match /site_config/{configId} {
+       allow get, list: if true; // Public config for shop theming, etc.
+    }
+    match /studio_presets/{presetId} {
+       allow read, write: if isAdmin();
+    }
+    match /products/{productId} {
+       allow get, list: if true; // Anyone can browse products
+       allow write: if isAdmin();
+    }
+    match /discounts/{discountId} {
+       allow get, list: if request.auth != null; // Authenticated users can check discounts
+       allow write: if isAdmin();
+    }
+    match /orders/{orderId} {
+       // Users can read their own orders, admins can read all
+       allow get: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.userId);
+       allow list: if isAdmin();
+       // Authenticated users can create orders
+       allow create: if request.auth != null;
+       // Only admins can update/delete orders
+       allow update, delete: if isAdmin();
+    }
+    match /testimonials/{testimonialId} {
+       allow get, list: if true; // Testimonials are public
+       allow write: if isAdmin();
+    }
+    match /categories/{categoryId} {
+       allow get, list: if true; // Product categories are public
+       allow write: if isAdmin();
+    }
+    match /faqs/{faqId} {
+       allow get, list: if true; // FAQs are public
+       allow write: if isAdmin();
+    }
+
     // Default catch-all for any other collections not explicitly defined.
     // By default, only admins can read or write to unspecified collections.
     match /{path=**}/documents/{document} {

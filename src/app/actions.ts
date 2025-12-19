@@ -207,10 +207,16 @@ export async function updateLastSignInTimeAction(idToken: string) {
         const userDocRef = adminDb.collection('users').doc(uid);
         const timestamp = admin.firestore.FieldValue.serverTimestamp();
 
-        // Update last sign-in time
-        await userDocRef.update({
+        // Use set() with merge to create the document if it doesn't exist (e.g., first Google Sign-In)
+        // This ensures users who sign in with Google for the first time get a user document.
+        await userDocRef.set({
+            uid: uid,
+            email: decodedToken.email || null,
+            displayName: decodedToken.name || null,
+            photoURL: decodedToken.picture || null,
             lastSignInTime: timestamp,
-        });
+            role: 'pending', // Default role for new users
+        }, { merge: true });
 
         // Log login activity
         await userDocRef.collection('activityLog').add({
