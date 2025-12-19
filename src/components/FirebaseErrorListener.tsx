@@ -1,19 +1,19 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect } from 'react';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 
 /**
  * An invisible component that listens for globally emitted 'permission-error' events.
- * It throws any received error to be caught by Next.js's global-error.tsx.
+ * It logs any received error to the console instead of crashing the app.
  */
 export function FirebaseErrorListener() {
-  const [error, setError] = useState<FirestorePermissionError | null>(null);
-
   useEffect(() => {
     const handleError = (error: FirestorePermissionError) => {
-      setError(error);
+      // Log the error instead of throwing it to avoid crashing the app
+      console.error('[FirebaseErrorListener] Permission error:', error.message);
+      console.error('Path:', error.request.path, 'Operation:', error.request.method);
     };
 
     errorEmitter.on('permission-error', handleError);
@@ -22,17 +22,9 @@ export function FirebaseErrorListener() {
       errorEmitter.off('permission-error', handleError);
     };
   }, []);
-  
-  useEffect(() => {
-    if (error) {
-      // Throw the error in an effect to be caught by the nearest error boundary
-      // without violating React's rules about side-effects in render.
-      throw error;
-    }
-  }, [error]);
-
 
   // This component renders nothing.
   return null;
 }
+
 

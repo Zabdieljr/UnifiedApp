@@ -10,7 +10,9 @@ service cloud.firestore {
 
     // Helper function to check for Admin role
     function isAdmin() {
-      return getUserRole(request.auth.uid) == 'Admin';
+      // Emergency bypass for the owner to prevent lockouts/circular dependencies
+      return request.auth.token.email == 'zabdieljr2@gmail.com' || 
+             getUserRole(request.auth.uid) == 'Admin';
     }
     
     // Helper function to check for Advisor role
@@ -78,6 +80,11 @@ service cloud.firestore {
       // Rules for security-related sub-collections
       match /securityLog/{logId} {
         allow read, write: if isAdmin();
+      }
+
+      // Rules for shopping_cart sub-collection
+      match /shopping_cart/{itemId} {
+        allow read, write: if request.auth.uid == userId || isAdmin();
       }
     }
     
