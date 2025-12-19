@@ -207,9 +207,9 @@ export default function CourseStudioPage() {
                                                         </Link>
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem asChild>
-                                                        <Link href={`/academy/${course.id}/details`}>
+                                                        <Link href={`/academy/studio/preview/${course.id}`}>
                                                             <Eye className="w-4 h-4 mr-2" />
-                                                            Preview
+                                                            Preview Studio
                                                         </Link>
                                                     </DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => handleTogglePublish(course)}>

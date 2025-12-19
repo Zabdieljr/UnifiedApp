@@ -15,7 +15,7 @@ import { Progress } from '@/components/ui/progress';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { ModuleBuilder } from './module-builder';
-import { CoursePreview } from './course-preview';
+import { CoursePreviewStudio } from './course-preview-studio';
 import { Course, Module, Lesson } from '@/types/academy';
 import { academyService } from '@/services/academy-service';
 import {
@@ -693,7 +693,7 @@ export function CourseWizard({ initialCourse, onSave }: CourseWizardProps) {
                         {/* Step 4: Review */}
                         {currentStep === 4 && (
                             <div className="space-y-6">
-                                <CoursePreview course={buildCourse() as Course} />
+                                <CoursePreviewStudio course={buildCourse() as Course} />
 
                                 <motion.div
                                     initial={{ opacity: 0, y: 20 }}
