@@ -2,15 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
+import Link from 'next/link';
 import { CourseCard } from '@/components/academy/course-card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, Filter, Sparkles, Loader2, Database } from 'lucide-react';
+import { Search, Filter, Sparkles, Loader2, Database, Clapperboard } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Course } from '@/types/academy';
 import { academyService } from '@/services/academy-service';
 import { seedAcademyData } from '@/lib/seed-academy';
 import { useToast } from '@/hooks/use-toast';
+import { useFirebase } from '@/firebase/provider';
 
 export default function AcademyPage() {
     const [courses, setCourses] = useState<Course[]>([]);
@@ -77,13 +79,19 @@ export default function AcademyPage() {
                     <p className="text-lg text-muted-foreground leading-relaxed">
                         Unlock potential with our curated courses. From beginner basics to expert mastery, earn certificates and grow your skills.
                     </p>
-                    <div className="flex gap-4 pt-4">
+                    <div className="flex flex-wrap gap-4 pt-4">
                         <Button size="lg" className="rounded-full px-8 shadow-lg shadow-primary/20">
                             Get Started
                         </Button>
                         <Button variant="outline" size="lg" className="rounded-full px-8">
                             View My Learning
                         </Button>
+                        <Link href="/academy/studio">
+                            <Button variant="outline" size="lg" className="rounded-full px-8 gap-2 border-primary/50 text-primary hover:bg-primary/10">
+                                <Clapperboard className="w-4 h-4" />
+                                Course Studio
+                            </Button>
+                        </Link>
                     </div>
                 </div>
                 {/* Decorative pulsing gradient */}

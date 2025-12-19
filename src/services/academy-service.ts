@@ -10,8 +10,10 @@ import {
     orderBy,
     setDoc,
     updateDoc,
+    deleteDoc,
     serverTimestamp,
-    arrayUnion
+    arrayUnion,
+    addDoc
 } from 'firebase/firestore';
 import { Course, Enrollment, Lesson } from '@/types/academy';
 
@@ -35,6 +37,17 @@ export const academyService = {
         }
     },
 
+    // Fetch ALL courses (including unpublished) for studio
+    async getAllCourses(): Promise<Course[]> {
+        try {
+            const snapshot = await getDocs(collection(db, COURSES_COLLECTION));
+            return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Course));
+        } catch (error) {
+            console.error('Error fetching all courses:', error);
+            return [];
+        }
+    },
+
     // Get single course by ID
     async getCourseById(courseId: string): Promise<Course | null> {
         try {
@@ -48,6 +61,57 @@ export const academyService = {
             console.error('Error fetching course:', error);
             return null;
         }
+    },
+
+    // Create a new course
+    async createCourse(courseData: Omit<Course, 'id' | 'createdAt' | 'updatedAt'>): Promise<string | null> {
+        try {
+            const docRef = await addDoc(collection(db, COURSES_COLLECTION), {
+                ...courseData,
+                createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp()
+            });
+            return docRef.id;
+        } catch (error) {
+            console.error('Error creating course:', error);
+            return null;
+        }
+    },
+
+    // Update an existing course
+    async updateCourse(courseId: string, updates: Partial<Course>): Promise<boolean> {
+        try {
+            const docRef = doc(db, COURSES_COLLECTION, courseId);
+            await updateDoc(docRef, {
+                ...updates,
+                updatedAt: serverTimestamp()
+            });
+            return true;
+        } catch (error) {
+            console.error('Error updating course:', error);
+            return false;
+        }
+    },
+
+    // Delete a course
+    async deleteCourse(courseId: string): Promise<boolean> {
+        try {
+            await deleteDoc(doc(db, COURSES_COLLECTION, courseId));
+            return true;
+        } catch (error) {
+            console.error('Error deleting course:', error);
+            return false;
+        }
+    },
+
+    // Publish a course
+    async publishCourse(courseId: string): Promise<boolean> {
+        return this.updateCourse(courseId, { isPublished: true });
+    },
+
+    // Unpublish a course
+    async unpublishCourse(courseId: string): Promise<boolean> {
+        return this.updateCourse(courseId, { isPublished: false });
     },
 
     // Get user enrollment for a course
@@ -113,3 +177,4 @@ export const academyService = {
         }
     }
 };
+
