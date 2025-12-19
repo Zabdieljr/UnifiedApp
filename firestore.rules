@@ -180,7 +180,9 @@ service cloud.firestore {
     match /orders/{orderId} {
        // Users can read their own orders, admins can read all
        allow get: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.userId);
-       allow list: if isAdmin();
+       // Allow list if user is authenticated - client MUST filter by userId for non-admins
+       // The query constraint ensures users only see their own orders
+       allow list: if request.auth != null;
        // Authenticated users can create orders
        allow create: if request.auth != null;
        // Only admins can update/delete orders

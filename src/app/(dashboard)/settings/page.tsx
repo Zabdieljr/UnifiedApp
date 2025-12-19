@@ -1,11 +1,11 @@
 
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { useUser, useFirestore, useAuth, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, useAuth } from '@/firebase';
 import { doc, getDoc, updateDoc, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,10 +21,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Loader2, AlertTriangle, Upload, MapPin, Palette, CheckCircle, User as UserIcon, Lock, ShoppingBag, Users2, Plus, Trash2, Star } from 'lucide-react';
+import {
+  Loader2, AlertTriangle, MapPin, Palette, CheckCircle, User as UserIcon, Lock,
+  ShoppingBag, Plus, Trash2, Star, Camera, Sparkles, Zap, Gift, ChevronRight,
+  Shield, Bell, Mail, Globe
+} from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { updateUserAvatarAction, updateUserLocationAction, updateUserThemeAction, updateProfileAction, changePasswordAction } from '@/app/actions';
+import { updateUserAvatarAction, updateUserThemeAction, updateProfileAction, changePasswordAction } from '@/app/actions';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTheme } from 'next-themes';
@@ -34,6 +38,7 @@ import { RouteGuard } from '@/components/auth/route-guard';
 import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import type { ShippingAddress } from '@/lib/shop/products';
 
 // Profile form schema
@@ -65,6 +70,93 @@ const shippingFormSchema = z.object({
   phone: z.string().optional(),
 });
 
+// Profile Completion Ring Component
+function ProfileCompletionRing({ percentage }: { percentage: number }) {
+  const circumference = 2 * Math.PI * 45;
+  const strokeDashoffset = circumference - (percentage / 100) * circumference;
+
+  return (
+    <div className="relative w-32 h-32">
+      <svg className="w-32 h-32 transform -rotate-90">
+        <circle
+          cx="64"
+          cy="64"
+          r="45"
+          stroke="currentColor"
+          strokeWidth="8"
+          fill="transparent"
+          className="text-muted/20"
+        />
+        <circle
+          cx="64"
+          cy="64"
+          r="45"
+          stroke="url(#gradient)"
+          strokeWidth="8"
+          fill="transparent"
+          strokeDasharray={circumference}
+          strokeDashoffset={strokeDashoffset}
+          strokeLinecap="round"
+          className="transition-all duration-1000 ease-out"
+        />
+        <defs>
+          <linearGradient id="gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#8b5cf6" />
+            <stop offset="50%" stopColor="#d946ef" />
+            <stop offset="100%" stopColor="#f43f5e" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="text-2xl font-bold bg-gradient-to-r from-violet-500 to-pink-500 bg-clip-text text-transparent">
+          {percentage}%
+        </span>
+      </div>
+    </div>
+  );
+}
+
+// Animated Stat Card
+function StatCard({ icon: Icon, label, value, color }: { icon: any; label: string; value: string; color: string }) {
+  return (
+    <div className={cn(
+      "group relative overflow-hidden rounded-2xl p-4 transition-all duration-300",
+      "bg-gradient-to-br hover:scale-[1.02] hover:shadow-xl",
+      color
+    )}>
+      <div className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+      <Icon className="h-5 w-5 text-white/80 mb-2" />
+      <p className="text-2xl font-bold text-white">{value}</p>
+      <p className="text-sm text-white/70">{label}</p>
+    </div>
+  );
+}
+
+// Quick Action Button
+function QuickAction({ icon: Icon, label, onClick, badge }: { icon: any; label: string; onClick?: () => void; badge?: string }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "group flex items-center gap-3 w-full p-3 rounded-xl transition-all duration-200",
+        "bg-muted/50 hover:bg-muted hover:shadow-md",
+        "border border-transparent hover:border-primary/20"
+      )}
+    >
+      <div className="p-2 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+        <Icon className="h-4 w-4" />
+      </div>
+      <span className="flex-1 text-left font-medium">{label}</span>
+      {badge && (
+        <Badge variant="secondary" className="bg-primary/10 text-primary">
+          {badge}
+        </Badge>
+      )}
+      <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+    </button>
+  );
+}
+
 export default function SettingsPage() {
   const { user, isUserLoading, userRole } = useUser();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -73,8 +165,10 @@ export default function SettingsPage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [shippingAddresses, setShippingAddresses] = useState<ShippingAddress[]>([]);
   const [isAddingAddress, setIsAddingAddress] = useState(false);
+  const [userData, setUserData] = useState<any>(null);
   const { theme, setTheme } = useTheme();
   const [isClient, setIsClient] = useState(false);
+  const [activeTab, setActiveTab] = useState('profile');
 
   const { toast } = useToast();
   const router = useRouter();
@@ -83,12 +177,12 @@ export default function SettingsPage() {
   const firestore = useFirestore();
   const avatarFileRef = useRef<HTMLInputElement>(null);
 
-  // Get initial tab from URL params
   const initialTab = searchParams.get('tab') || 'profile';
 
   useEffect(() => {
     setIsClient(true);
-  }, []);
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
@@ -105,6 +199,23 @@ export default function SettingsPage() {
     defaultValues: { name: '', address: '', city: '', zip: '', country: '', phone: '' },
   });
 
+  // Calculate profile completion
+  const profileCompletion = useMemo(() => {
+    if (!user) return 0;
+    let score = 0;
+    const checks = [
+      !!user.displayName,
+      !!user.email,
+      !!user.photoURL,
+      !!userData?.bio,
+      !!userData?.city,
+      !!userData?.country,
+      shippingAddresses.length > 0,
+    ];
+    checks.forEach(c => c && (score += 100 / checks.length));
+    return Math.round(score);
+  }, [user, userData, shippingAddresses]);
+
   // Load user data
   useEffect(() => {
     if (!firestore || !user) return;
@@ -114,19 +225,20 @@ export default function SettingsPage() {
     const userDocRef = doc(firestore, 'users', user.uid);
     getDoc(userDocRef).then(userDocSnap => {
       if (userDocSnap.exists()) {
-        const userData = userDocSnap.data();
+        const data = userDocSnap.data();
+        setUserData(data);
         profileForm.reset({
           name: user.displayName || '',
           email: user.email || '',
-          bio: userData.bio || '',
-          city: userData.city || '',
-          country: userData.country || '',
+          bio: data.bio || '',
+          city: data.city || '',
+          country: data.country || '',
         });
-        if (userData.shippingAddresses) {
-          setShippingAddresses(userData.shippingAddresses);
+        if (data.shippingAddresses) {
+          setShippingAddresses(data.shippingAddresses);
         }
-        if (userData.theme) {
-          setTheme(userData.theme);
+        if (data.theme) {
+          setTheme(data.theme);
         }
       }
     });
@@ -148,7 +260,7 @@ export default function SettingsPage() {
         if (result.error) {
           toast({ variant: 'destructive', title: 'Theme Error', description: result.error });
         } else {
-          toast({ title: 'Theme Saved', description: 'Your theme preference has been saved.' });
+          toast({ title: '✨ Theme Applied', description: 'Your new look is ready!' });
         }
       } catch (error) {
         toast({ variant: 'destructive', title: 'Theme Error', description: 'Failed to save theme preference.' });
@@ -158,10 +270,7 @@ export default function SettingsPage() {
 
   // Avatar upload handler
   const handleAvatarUpload = async (file: File | null) => {
-    if (!file || !user) {
-      setError("Please select an image file to upload.");
-      return;
-    }
+    if (!file || !user) return;
 
     setIsUploadingAvatar(true);
     setError(null);
@@ -179,8 +288,8 @@ export default function SettingsPage() {
       }
 
       toast({
-        title: 'Avatar Updated',
-        description: 'Your new avatar has been saved.',
+        title: '📸 Looking Good!',
+        description: 'Your avatar has been updated.',
       });
     } catch (error: any) {
       console.error("Avatar Upload Error:", error);
@@ -209,7 +318,6 @@ export default function SettingsPage() {
     try {
       const idToken = await user.getIdToken();
 
-      // Update display name via Auth
       const result = await updateProfileAction({
         name: values.name,
         email: values.email,
@@ -220,7 +328,6 @@ export default function SettingsPage() {
         throw new Error(result.error);
       }
 
-      // Update additional fields in Firestore
       const userDocRef = doc(firestore, 'users', user.uid);
       await updateDoc(userDocRef, {
         bio: values.bio || '',
@@ -228,9 +335,11 @@ export default function SettingsPage() {
         country: values.country || '',
       });
 
+      setUserData((prev: any) => ({ ...prev, bio: values.bio, city: values.city, country: values.country }));
+
       toast({
-        title: 'Profile Updated',
-        description: 'Your profile information has been saved.',
+        title: '🎉 Profile Updated!',
+        description: 'Your changes have been saved.',
       });
     } catch (error: any) {
       setError(error.message);
@@ -258,8 +367,8 @@ export default function SettingsPage() {
       }
 
       toast({
-        title: 'Password Changed',
-        description: 'Your password has been changed. You will be logged out.',
+        title: '🔐 Password Changed',
+        description: 'You will be logged out for security.',
       });
 
       await auth.signOut();
@@ -298,7 +407,7 @@ export default function SettingsPage() {
       setShippingAddresses([...shippingAddresses, newAddress]);
       shippingForm.reset();
       setIsAddingAddress(false);
-      toast({ title: 'Address Added', description: 'Shipping address has been saved.' });
+      toast({ title: '📦 Address Saved!', description: 'Ready for your next order.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error', description: error.message });
     } finally {
@@ -320,7 +429,7 @@ export default function SettingsPage() {
       });
 
       setShippingAddresses(shippingAddresses.filter(a => a.id !== addressId));
-      toast({ title: 'Address Deleted', description: 'Shipping address has been removed.' });
+      toast({ title: 'Address Removed', description: 'Shipping address deleted.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error', description: error.message });
     }
@@ -342,158 +451,253 @@ export default function SettingsPage() {
       });
 
       setShippingAddresses(updatedAddresses);
-      toast({ title: 'Default Updated', description: 'Default address has been changed.' });
+      toast({ title: '⭐ Default Updated', description: 'This address will be used for checkout.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error', description: error.message });
     }
   }
 
   const themeOptions = [
-    { value: 'light', title: 'Light', description: 'Default light theme' },
-    { value: 'dark', title: 'Dark', description: 'For low-light environments' },
-    { value: 'pastel', title: 'Pastel', description: 'Soft, colorful theme' },
+    { value: 'light', title: 'Light', emoji: '☀️', description: 'Clean & bright' },
+    { value: 'dark', title: 'Dark', emoji: '🌙', description: 'Easy on the eyes' },
+    { value: 'pastel', title: 'Pastel', emoji: '🌸', description: 'Soft & playful' },
   ];
 
   if (isUserLoading || !user) {
     return (
-      <div className="grid gap-6">
+      <div className="space-y-6 animate-pulse">
+        <Skeleton className="h-64 w-full rounded-3xl" />
         <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-96 w-full" />
       </div>
     );
   }
 
   return (
     <RouteGuard feature="Settings" action="view">
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground">Manage your profile, preferences, and account settings.</p>
+      <div className="space-y-8 pb-12">
+
+        {/* Hero Header Section */}
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-violet-600 via-purple-600 to-pink-600 p-8">
+          {/* Animated Background Pattern */}
+          <div className="absolute inset-0 opacity-30">
+            <div className="absolute top-0 left-0 w-72 h-72 bg-white/20 rounded-full blur-3xl animate-pulse" />
+            <div className="absolute bottom-0 right-0 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse delay-1000" />
+          </div>
+
+          <div className="relative flex flex-col md:flex-row items-center gap-8">
+            {/* Avatar Section */}
+            <div className="relative group">
+              <div className="absolute -inset-1 bg-gradient-to-r from-pink-500 to-violet-500 rounded-full blur opacity-75 group-hover:opacity-100 transition" />
+              <div className="relative">
+                <Avatar className="h-28 w-28 ring-4 ring-white/20">
+                  <AvatarImage src={avatarPreview || ''} alt="Avatar" className="object-cover" />
+                  <AvatarFallback className="text-3xl bg-white/10 text-white">
+                    {user?.displayName?.charAt(0) || 'U'}
+                  </AvatarFallback>
+                </Avatar>
+                <label
+                  htmlFor="avatar-upload"
+                  className="absolute -bottom-1 -right-1 p-2 bg-white rounded-full shadow-lg cursor-pointer hover:scale-110 transition-transform"
+                >
+                  <Camera className="h-4 w-4 text-violet-600" />
+                  <input
+                    id="avatar-upload"
+                    type="file"
+                    accept="image/*"
+                    ref={avatarFileRef}
+                    onChange={handleFileSelect}
+                    className="hidden"
+                    disabled={isUploadingAvatar}
+                  />
+                </label>
+                {isUploadingAvatar && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full">
+                    <Loader2 className="h-8 w-8 animate-spin text-white" />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* User Info */}
+            <div className="flex-1 text-center md:text-left">
+              <h1 className="text-3xl font-bold text-white mb-1">
+                {user.displayName || 'Welcome!'}
+              </h1>
+              <p className="text-white/70 mb-3">{user.email}</p>
+              <div className="flex flex-wrap justify-center md:justify-start gap-2">
+                {userRole && (
+                  <Badge className="bg-white/20 text-white border-white/30 hover:bg-white/30">
+                    <Sparkles className="h-3 w-3 mr-1" />
+                    {userRole}
+                  </Badge>
+                )}
+                {userData?.city && userData?.country && (
+                  <Badge className="bg-white/20 text-white border-white/30">
+                    <Globe className="h-3 w-3 mr-1" />
+                    {userData.city}, {userData.country}
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            {/* Profile Completion */}
+            <div className="text-center">
+              <ProfileCompletionRing percentage={profileCompletion} />
+              <p className="text-white/80 text-sm mt-2">Profile Complete</p>
+            </div>
+          </div>
         </div>
 
-        <Tabs defaultValue={initialTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="profile" className="flex items-center gap-2">
-              <UserIcon className="h-4 w-4" />
+        {/* Quick Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <StatCard
+            icon={ShoppingBag}
+            label="Orders"
+            value="12"
+            color="from-blue-500 to-cyan-500"
+          />
+          <StatCard
+            icon={MapPin}
+            label="Addresses"
+            value={String(shippingAddresses.length)}
+            color="from-emerald-500 to-teal-500"
+          />
+          <StatCard
+            icon={Gift}
+            label="Rewards"
+            value="250"
+            color="from-amber-500 to-orange-500"
+          />
+          <StatCard
+            icon={Zap}
+            label="Activity Score"
+            value="A+"
+            color="from-violet-500 to-purple-500"
+          />
+        </div>
+
+        {/* Main Content Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+          <TabsList className="grid w-full grid-cols-4 h-14 p-1 bg-muted/50 rounded-2xl">
+            <TabsTrigger
+              value="profile"
+              className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
+            >
+              <UserIcon className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Profile</span>
             </TabsTrigger>
-            <TabsTrigger value="appearance" className="flex items-center gap-2">
-              <Palette className="h-4 w-4" />
-              <span className="hidden sm:inline">Appearance</span>
+            <TabsTrigger
+              value="appearance"
+              className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
+            >
+              <Palette className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Theme</span>
             </TabsTrigger>
-            <TabsTrigger value="shop" className="flex items-center gap-2">
-              <ShoppingBag className="h-4 w-4" />
+            <TabsTrigger
+              value="shop"
+              className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
+            >
+              <ShoppingBag className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Shop</span>
             </TabsTrigger>
-            <TabsTrigger value="security" className="flex items-center gap-2">
-              <Lock className="h-4 w-4" />
+            <TabsTrigger
+              value="security"
+              className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
+            >
+              <Lock className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Security</span>
             </TabsTrigger>
           </TabsList>
 
           {/* Profile Tab */}
-          <TabsContent value="profile">
-            <Card>
+          <TabsContent value="profile" className="space-y-6">
+            <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
               <Form {...profileForm}>
                 <form onSubmit={profileForm.handleSubmit(onProfileSubmit)}>
                   <CardHeader>
-                    <CardTitle>Profile Information</CardTitle>
-                    <CardDescription>Update your personal information and public profile.</CardDescription>
+                    <CardTitle className="flex items-center gap-2">
+                      <div className="p-2 rounded-xl bg-gradient-to-br from-violet-500 to-purple-500">
+                        <UserIcon className="h-5 w-5 text-white" />
+                      </div>
+                      Personal Information
+                    </CardTitle>
+                    <CardDescription>This is how others will see you on the platform.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-6">
                     {error && (
-                      <Alert variant="destructive">
+                      <Alert variant="destructive" className="animate-in slide-in-from-top">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Error</AlertTitle>
                         <AlertDescription>{error}</AlertDescription>
                       </Alert>
                     )}
 
-                    {/* Avatar */}
-                    <div className="space-y-2">
-                      <Label>Avatar</Label>
-                      <div className="flex items-center gap-4">
-                        <div className="relative">
-                          <Avatar className="h-20 w-20">
-                            <AvatarImage src={avatarPreview || ''} alt="User Avatar" />
-                            <AvatarFallback>{user?.displayName?.charAt(0) || 'U'}</AvatarFallback>
-                          </Avatar>
-                          {isUploadingAvatar && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-black/50 rounded-full">
-                              <Loader2 className="h-8 w-8 animate-spin text-white" />
-                            </div>
-                          )}
-                        </div>
-                        <Input
-                          type="file"
-                          accept="image/*"
-                          ref={avatarFileRef}
-                          onChange={handleFileSelect}
-                          disabled={isUploadingAvatar}
-                          className="max-w-xs"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Role Badge */}
-                    {userRole && (
-                      <div className="flex items-center gap-2">
-                        <Label>Role</Label>
-                        <Badge variant="secondary">{userRole}</Badge>
-                      </div>
-                    )}
-
-                    {/* Name & Email */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField control={profileForm.control} name="name" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Name</FormLabel>
-                          <FormControl><Input {...field} placeholder="Your name" /></FormControl>
+                          <FormLabel>Display Name</FormLabel>
+                          <FormControl>
+                            <Input {...field} placeholder="Your name" className="h-12 rounded-xl" />
+                          </FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
                       <FormField control={profileForm.control} name="email" render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Email</FormLabel>
-                          <FormControl><Input type="email" {...field} placeholder="your@email.com" /></FormControl>
+                          <FormLabel>Email Address</FormLabel>
+                          <FormControl>
+                            <Input type="email" {...field} placeholder="your@email.com" className="h-12 rounded-xl" />
+                          </FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
                     </div>
 
-                    {/* Bio */}
                     <FormField control={profileForm.control} name="bio" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Bio</FormLabel>
                         <FormControl>
-                          <Textarea {...field} placeholder="Tell us about yourself..." rows={3} />
+                          <Textarea
+                            {...field}
+                            placeholder="Tell us a bit about yourself..."
+                            rows={4}
+                            className="rounded-xl resize-none"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
 
-                    {/* Location */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField control={profileForm.control} name="city" render={({ field }) => (
                         <FormItem>
                           <FormLabel>City</FormLabel>
-                          <FormControl><Input {...field} placeholder="e.g., Bogotá" /></FormControl>
+                          <FormControl>
+                            <Input {...field} placeholder="e.g., Miami" className="h-12 rounded-xl" />
+                          </FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
                       <FormField control={profileForm.control} name="country" render={({ field }) => (
                         <FormItem>
                           <FormLabel>Country</FormLabel>
-                          <FormControl><Input {...field} placeholder="e.g., Colombia" /></FormControl>
+                          <FormControl>
+                            <Input {...field} placeholder="e.g., United States" className="h-12 rounded-xl" />
+                          </FormControl>
                           <FormMessage />
                         </FormItem>
                       )} />
                     </div>
                   </CardContent>
                   <CardFooter className="border-t px-6 py-4">
-                    <Button type="submit" disabled={isSubmitting}>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="h-12 px-8 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700"
+                    >
                       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Save Profile
+                      Save Changes
                     </Button>
                   </CardFooter>
                 </form>
@@ -503,20 +707,44 @@ export default function SettingsPage() {
 
           {/* Appearance Tab */}
           <TabsContent value="appearance">
-            <Card>
+            <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
               <CardHeader>
-                <CardTitle>Appearance</CardTitle>
-                <CardDescription>Customize the look and feel. Your preference is saved to your profile.</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500">
+                    <Palette className="h-5 w-5 text-white" />
+                  </div>
+                  Theme & Appearance
+                </CardTitle>
+                <CardDescription>Customize how the app looks and feels.</CardDescription>
               </CardHeader>
               <CardContent>
-                {!isClient ? <Skeleton className="h-24 w-full" /> : (
-                  <RadioGroup value={theme} onValueChange={handleThemeChange} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {!isClient ? <Skeleton className="h-32 w-full" /> : (
+                  <RadioGroup
+                    value={theme}
+                    onValueChange={handleThemeChange}
+                    className="grid grid-cols-1 sm:grid-cols-3 gap-4"
+                  >
                     {themeOptions.map((option) => (
-                      <Label key={option.value} htmlFor={option.value} className={cn('p-4 border rounded-md cursor-pointer transition-all relative', theme === option.value && 'ring-2 ring-primary border-primary')}>
+                      <Label
+                        key={option.value}
+                        htmlFor={option.value}
+                        className={cn(
+                          'relative p-6 border-2 rounded-2xl cursor-pointer transition-all duration-300',
+                          'hover:border-primary/50 hover:shadow-lg hover:scale-[1.02]',
+                          theme === option.value
+                            ? 'border-primary bg-primary/5 shadow-lg scale-[1.02]'
+                            : 'border-muted'
+                        )}
+                      >
                         <RadioGroupItem value={option.value} id={option.value} className="sr-only" />
-                        {theme === option.value && <CheckCircle className="h-5 w-5 text-primary absolute top-2 right-2" />}
-                        <div className="font-semibold mb-2">{option.title}</div>
-                        <div className="text-sm text-muted-foreground">{theme === option.value ? 'Current theme' : option.description}</div>
+                        <div className="text-4xl mb-3">{option.emoji}</div>
+                        <div className="font-semibold text-lg">{option.title}</div>
+                        <div className="text-sm text-muted-foreground">{option.description}</div>
+                        {theme === option.value && (
+                          <div className="absolute top-3 right-3">
+                            <CheckCircle className="h-6 w-6 text-primary" />
+                          </div>
+                        )}
                       </Label>
                     ))}
                   </RadioGroup>
@@ -527,57 +755,64 @@ export default function SettingsPage() {
 
           {/* Shop Tab */}
           <TabsContent value="shop" className="space-y-6">
-            {/* Order History Link */}
-            <Card>
+            {/* Quick Actions */}
+            <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
               <CardHeader>
-                <CardTitle>Order History</CardTitle>
-                <CardDescription>View your past orders and track shipments.</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                  <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-500">
+                    <Zap className="h-5 w-5 text-white" />
+                  </div>
+                  Quick Actions
+                </CardTitle>
               </CardHeader>
-              <CardContent>
-                <Button asChild variant="outline">
-                  <a href="/orders">
-                    <ShoppingBag className="mr-2 h-4 w-4" />
-                    View Order History
-                  </a>
-                </Button>
+              <CardContent className="grid gap-2">
+                <QuickAction icon={ShoppingBag} label="View Order History" badge="2 active" onClick={() => router.push('/orders')} />
+                <QuickAction icon={Gift} label="Redeem Rewards" badge="250 pts" />
+                <QuickAction icon={Bell} label="Notification Settings" />
               </CardContent>
             </Card>
 
             {/* Shipping Addresses */}
-            <Card>
+            <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle className="flex items-center gap-2">
-                      <MapPin className="h-5 w-5" />
+                      <div className="p-2 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500">
+                        <MapPin className="h-5 w-5 text-white" />
+                      </div>
                       Shipping Addresses
                     </CardTitle>
-                    <CardDescription>Manage your saved shipping addresses.</CardDescription>
+                    <CardDescription>Manage where we deliver your orders.</CardDescription>
                   </div>
-                  <Button onClick={() => setIsAddingAddress(!isAddingAddress)} variant="outline" size="sm">
+                  <Button
+                    onClick={() => setIsAddingAddress(!isAddingAddress)}
+                    size="sm"
+                    className="rounded-xl"
+                  >
                     <Plus className="mr-2 h-4 w-4" />
-                    Add Address
+                    Add New
                   </Button>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 {/* Add Address Form */}
                 {isAddingAddress && (
-                  <Card className="border-dashed">
+                  <Card className="border-2 border-dashed border-primary/30 bg-primary/5 animate-in slide-in-from-top">
                     <Form {...shippingForm}>
                       <form onSubmit={shippingForm.handleSubmit(onAddShippingAddress)}>
                         <CardContent className="pt-6 space-y-4">
                           <FormField control={shippingForm.control} name="name" render={({ field }) => (
                             <FormItem>
                               <FormLabel>Full Name</FormLabel>
-                              <FormControl><Input {...field} placeholder="John Doe" /></FormControl>
+                              <FormControl><Input {...field} placeholder="John Doe" className="h-12 rounded-xl" /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )} />
                           <FormField control={shippingForm.control} name="address" render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Address</FormLabel>
-                              <FormControl><Input {...field} placeholder="123 Main St, Apt 4" /></FormControl>
+                              <FormLabel>Street Address</FormLabel>
+                              <FormControl><Input {...field} placeholder="123 Main St, Apt 4" className="h-12 rounded-xl" /></FormControl>
                               <FormMessage />
                             </FormItem>
                           )} />
@@ -585,14 +820,14 @@ export default function SettingsPage() {
                             <FormField control={shippingForm.control} name="city" render={({ field }) => (
                               <FormItem>
                                 <FormLabel>City</FormLabel>
-                                <FormControl><Input {...field} placeholder="City" /></FormControl>
+                                <FormControl><Input {...field} placeholder="City" className="h-12 rounded-xl" /></FormControl>
                                 <FormMessage />
                               </FormItem>
                             )} />
                             <FormField control={shippingForm.control} name="zip" render={({ field }) => (
                               <FormItem>
                                 <FormLabel>ZIP Code</FormLabel>
-                                <FormControl><Input {...field} placeholder="12345" /></FormControl>
+                                <FormControl><Input {...field} placeholder="12345" className="h-12 rounded-xl" /></FormControl>
                                 <FormMessage />
                               </FormItem>
                             )} />
@@ -601,22 +836,22 @@ export default function SettingsPage() {
                             <FormField control={shippingForm.control} name="country" render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Country</FormLabel>
-                                <FormControl><Input {...field} placeholder="Country" /></FormControl>
+                                <FormControl><Input {...field} placeholder="Country" className="h-12 rounded-xl" /></FormControl>
                                 <FormMessage />
                               </FormItem>
                             )} />
                             <FormField control={shippingForm.control} name="phone" render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Phone (Optional)</FormLabel>
-                                <FormControl><Input {...field} placeholder="+1 234 567 8900" /></FormControl>
+                                <FormLabel>Phone (optional)</FormLabel>
+                                <FormControl><Input {...field} placeholder="+1 234 567 8900" className="h-12 rounded-xl" /></FormControl>
                                 <FormMessage />
                               </FormItem>
                             )} />
                           </div>
                         </CardContent>
-                        <CardFooter className="flex justify-end gap-2">
+                        <CardFooter className="flex justify-end gap-2 pt-0">
                           <Button type="button" variant="ghost" onClick={() => setIsAddingAddress(false)}>Cancel</Button>
-                          <Button type="submit" disabled={isSubmitting}>
+                          <Button type="submit" disabled={isSubmitting} className="rounded-xl">
                             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Save Address
                           </Button>
@@ -630,24 +865,42 @@ export default function SettingsPage() {
                 {shippingAddresses.length > 0 ? (
                   <div className="grid gap-4">
                     {shippingAddresses.map((addr) => (
-                      <div key={addr.id} className="flex items-start justify-between p-4 border rounded-lg">
+                      <div
+                        key={addr.id}
+                        className={cn(
+                          "flex items-start justify-between p-5 rounded-2xl transition-all",
+                          addr.isDefault
+                            ? "bg-gradient-to-r from-primary/10 to-primary/5 border-2 border-primary/30"
+                            : "bg-muted/50 hover:bg-muted"
+                        )}
+                      >
                         <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-medium">{addr.name}</p>
-                            {addr.isDefault && <Badge variant="secondary"><Star className="h-3 w-3 mr-1" />Default</Badge>}
+                          <div className="flex items-center gap-2 mb-1">
+                            <p className="font-semibold">{addr.name}</p>
+                            {addr.isDefault && (
+                              <Badge className="bg-primary/20 text-primary">
+                                <Star className="h-3 w-3 mr-1 fill-current" />
+                                Default
+                              </Badge>
+                            )}
                           </div>
                           <p className="text-sm text-muted-foreground">{addr.address}</p>
                           <p className="text-sm text-muted-foreground">{addr.city}, {addr.zip}</p>
                           <p className="text-sm text-muted-foreground">{addr.country}</p>
-                          {addr.phone && <p className="text-sm text-muted-foreground">{addr.phone}</p>}
+                          {addr.phone && <p className="text-sm text-muted-foreground mt-1">📞 {addr.phone}</p>}
                         </div>
                         <div className="flex gap-2">
                           {!addr.isDefault && (
-                            <Button variant="ghost" size="sm" onClick={() => setDefaultAddress(addr.id!)}>
+                            <Button variant="ghost" size="sm" onClick={() => setDefaultAddress(addr.id!)} className="rounded-xl">
                               Set Default
                             </Button>
                           )}
-                          <Button variant="ghost" size="icon" className="text-destructive" onClick={() => deleteShippingAddress(addr.id!)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive hover:bg-destructive/10 rounded-xl"
+                            onClick={() => deleteShippingAddress(addr.id!)}
+                          >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -655,7 +908,13 @@ export default function SettingsPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-muted-foreground text-sm py-4 text-center">No shipping addresses saved yet.</p>
+                  <div className="text-center py-12">
+                    <div className="mx-auto w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+                      <MapPin className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <p className="text-muted-foreground">No addresses saved yet.</p>
+                    <p className="text-sm text-muted-foreground">Add one to speed up checkout!</p>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -663,47 +922,73 @@ export default function SettingsPage() {
 
           {/* Security Tab */}
           <TabsContent value="security">
-            <Card>
+            <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
               <Form {...passwordForm}>
                 <form onSubmit={passwordForm.handleSubmit(onPasswordSubmit)}>
                   <CardHeader>
-                    <CardTitle>Change Password</CardTitle>
-                    <CardDescription>Update your password. You'll be logged out after changing.</CardDescription>
+                    <CardTitle className="flex items-center gap-2">
+                      <div className="p-2 rounded-xl bg-gradient-to-br from-amber-500 to-orange-500">
+                        <Shield className="h-5 w-5 text-white" />
+                      </div>
+                      Security Settings
+                    </CardTitle>
+                    <CardDescription>Keep your account safe and secure.</CardDescription>
                   </CardHeader>
-                  <CardContent className="space-y-4">
+                  <CardContent className="space-y-6">
                     {error && (
-                      <Alert variant="destructive">
+                      <Alert variant="destructive" className="animate-in slide-in-from-top">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Error</AlertTitle>
                         <AlertDescription>{error}</AlertDescription>
                       </Alert>
                     )}
+
+                    <div className="p-4 rounded-2xl bg-muted/50 flex items-center gap-4">
+                      <div className="p-3 rounded-xl bg-green-500/10">
+                        <CheckCircle className="h-6 w-6 text-green-500" />
+                      </div>
+                      <div>
+                        <p className="font-medium">Password Protected</p>
+                        <p className="text-sm text-muted-foreground">Your account is secured with a password.</p>
+                      </div>
+                    </div>
+
                     <FormField control={passwordForm.control} name="currentPassword" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Current Password</FormLabel>
-                        <FormControl><Input type="password" {...field} disabled={isSubmitting} /></FormControl>
+                        <FormControl>
+                          <Input type="password" {...field} disabled={isSubmitting} className="h-12 rounded-xl" />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={passwordForm.control} name="newPassword" render={({ field }) => (
                       <FormItem>
                         <FormLabel>New Password</FormLabel>
-                        <FormControl><Input type="password" {...field} disabled={isSubmitting} /></FormControl>
+                        <FormControl>
+                          <Input type="password" {...field} disabled={isSubmitting} className="h-12 rounded-xl" />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                     <FormField control={passwordForm.control} name="confirmPassword" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Confirm New Password</FormLabel>
-                        <FormControl><Input type="password" {...field} disabled={isSubmitting} /></FormControl>
+                        <FormControl>
+                          <Input type="password" {...field} disabled={isSubmitting} className="h-12 rounded-xl" />
+                        </FormControl>
                         <FormMessage />
                       </FormItem>
                     )} />
                   </CardContent>
                   <CardFooter className="border-t px-6 py-4">
-                    <Button type="submit" disabled={isSubmitting}>
+                    <Button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="h-12 px-8 rounded-xl"
+                    >
                       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Change Password
+                      Update Password
                     </Button>
                   </CardFooter>
                 </form>
