@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap } from 'lucide-react';
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -17,6 +17,7 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
   { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
   { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Dashboard' }, // Shop visible to all authenticated
+  { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Dashboard' }, // Academy visible to all for now
   { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Community' }, // Needs delete permission
   { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
   { href: '/ai-consultant', label: 'AI Consultant', icon: Bot, permission: 'Consultations' },

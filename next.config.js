@@ -58,7 +58,7 @@ const nextConfig = {
         port: '',
         pathname: '/**',
       },
-       {
+      {
         protocol: 'https',
         hostname: 'img.youtube.com',
         port: '',
@@ -67,6 +67,18 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'cdnwordpresstest-f0ekdgevcngegudb.z01.azurefd.net',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'github.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'avatars.githubusercontent.com',
         port: '',
         pathname: '/**',
       }

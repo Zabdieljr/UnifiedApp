@@ -18,6 +18,7 @@ import {
 import { DashboardClient } from '@/components/dashboard-client';
 import { MoonPhaseCard } from '@/components/moon-phase-card';
 import { MyTasksWidget } from '@/components/dashboard/my-tasks-widget';
+import { ContinueLearning } from '@/components/academy/continue-learning';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { useUser } from '@/firebase';
 import { useState, useEffect, useMemo } from 'react';
@@ -144,6 +145,9 @@ export default function DashboardPage() {
           <h1 className="text-3xl font-bold text-primary">Dashboard</h1>
           <p className="text-muted-foreground">Welcome to your dashboard</p>
         </div>
+
+        {/* Continue Learning Widget - shows only if user has enrolled courses */}
+        <ContinueLearning />
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <Card>
