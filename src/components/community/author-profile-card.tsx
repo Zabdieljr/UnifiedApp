@@ -27,6 +27,7 @@ import {
     Instagram,
     Facebook,
     Linkedin,
+    Youtube,
     Globe,
     Mail,
     MapPin,
@@ -40,6 +41,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
+import { getProfileUrl } from '@/lib/user-id-encoder';
 
 interface AuthorProfileCardProps {
     authorId: string;
@@ -72,6 +74,7 @@ const socialIcons: Record<string, React.ElementType> = {
     instagram: Instagram,
     facebook: Facebook,
     linkedin: Linkedin,
+    youtube: Youtube,
     website: Globe,
 };
 
@@ -318,7 +321,7 @@ export function AuthorProfileCard({
 
                             {/* Inline quick actions */}
                             {showInlineActions && !isSelf && (
-                                <div className="flex items-center gap-1 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <div className="flex items-center gap-1.5 mt-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                     <button
                                         onClick={(e) => {
                                             e.stopPropagation();
@@ -338,9 +341,10 @@ export function AuthorProfileCard({
                                             e.stopPropagation();
                                             handleChat();
                                         }}
-                                        className="p-1 rounded-full hover:bg-muted transition-colors"
+                                        className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-full bg-blue-500 text-white hover:bg-blue-600 transition-all"
                                     >
                                         <MessageCircle className="h-3 w-3" />
+                                        Message
                                     </button>
                                 </div>
                             )}
@@ -358,7 +362,7 @@ export function AuthorProfileCard({
             >
                 {/* Header with gradient */}
                 <div className="relative h-20 bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700">
-                    <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg width=\"30\" height=\"30\" viewBox=\"0 0 30 30\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"%3E%3Ccircle cx=\"15\" cy=\"15\" r=\"2\" fill=\"white\" fill-opacity=\"0.1\"/%3E%3C/svg%3E')] opacity-50" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent" />
 
                     {/* Floating sparkles */}
                     <Sparkles className="absolute top-3 right-3 h-4 w-4 text-white/50 animate-pulse" />
@@ -489,7 +493,7 @@ export function AuthorProfileCard({
 
                     {/* View profile link */}
                     <Link
-                        href={`/profile/${authorId}`}
+                        href={getProfileUrl(authorId)}
                         className="block mt-3 text-center text-xs text-primary hover:underline"
                     >
                         View full profile →

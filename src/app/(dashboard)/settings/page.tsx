@@ -24,7 +24,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Loader2, AlertTriangle, MapPin, Palette, CheckCircle, User as UserIcon, Lock,
   ShoppingBag, Plus, Trash2, Star, Camera, Sparkles, Zap, Gift, ChevronRight,
-  Shield, Bell, Mail, Globe
+  Shield, Bell, Mail, Globe, Instagram, Facebook, Youtube
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -48,6 +48,12 @@ const profileFormSchema = z.object({
   bio: z.string().max(500, 'Bio must be under 500 characters.').optional(),
   city: z.string().optional(),
   country: z.string().optional(),
+  // Social links
+  twitterUrl: z.string().url('Please enter a valid URL.').or(z.literal('')).optional(),
+  instagramUrl: z.string().url('Please enter a valid URL.').or(z.literal('')).optional(),
+  facebookUrl: z.string().url('Please enter a valid URL.').or(z.literal('')).optional(),
+  youtubeUrl: z.string().url('Please enter a valid URL.').or(z.literal('')).optional(),
+  websiteUrl: z.string().url('Please enter a valid URL.').or(z.literal('')).optional(),
 });
 
 // Password form schema
@@ -233,6 +239,11 @@ export default function SettingsPage() {
           bio: data.bio || '',
           city: data.city || '',
           country: data.country || '',
+          twitterUrl: data.socialLinks?.twitter || '',
+          instagramUrl: data.socialLinks?.instagram || '',
+          facebookUrl: data.socialLinks?.facebook || '',
+          youtubeUrl: data.socialLinks?.youtube || '',
+          websiteUrl: data.socialLinks?.website || '',
         });
         if (data.shippingAddresses) {
           setShippingAddresses(data.shippingAddresses);
@@ -333,9 +344,28 @@ export default function SettingsPage() {
         bio: values.bio || '',
         city: values.city || '',
         country: values.country || '',
+        socialLinks: {
+          twitter: values.twitterUrl || '',
+          instagram: values.instagramUrl || '',
+          facebook: values.facebookUrl || '',
+          youtube: values.youtubeUrl || '',
+          website: values.websiteUrl || '',
+        }
       });
 
-      setUserData((prev: any) => ({ ...prev, bio: values.bio, city: values.city, country: values.country }));
+      setUserData((prev: any) => ({
+        ...prev,
+        bio: values.bio,
+        city: values.city,
+        country: values.country,
+        socialLinks: {
+          twitter: values.twitterUrl || '',
+          instagram: values.instagramUrl || '',
+          facebook: values.facebookUrl || '',
+          youtube: values.youtubeUrl || '',
+          website: values.websiteUrl || '',
+        }
+      }));
 
       toast({
         title: '🎉 Profile Updated!',
@@ -688,6 +718,79 @@ export default function SettingsPage() {
                           <FormMessage />
                         </FormItem>
                       )} />
+                    </div>
+
+                    {/* Social Links Section */}
+                    <div className="space-y-4 pt-6 border-t border-muted-foreground/10">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="p-2 rounded-xl bg-gradient-to-br from-blue-500 to-cyan-500">
+                          <Globe className="h-4 w-4 text-white" />
+                        </div>
+                        <h3 className="text-lg font-semibold">Social Links</h3>
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <FormField control={profileForm.control} name="twitterUrl" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-2">
+                              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+                              X (Twitter)
+                            </FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="https://x.com/username" className="h-12 rounded-xl" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="instagramUrl" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-2">
+                              <Instagram className="h-4 w-4" />
+                              Instagram
+                            </FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="https://instagram.com/username" className="h-12 rounded-xl" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="facebookUrl" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-2">
+                              <Facebook className="h-4 w-4" />
+                              Facebook
+                            </FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="https://facebook.com/username" className="h-12 rounded-xl" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="youtubeUrl" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="flex items-center gap-2">
+                              <Youtube className="h-4 w-4" />
+                              YouTube
+                            </FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="https://youtube.com/@channel" className="h-12 rounded-xl" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                        <FormField control={profileForm.control} name="websiteUrl" render={({ field }) => (
+                          <FormItem className="md:col-span-2">
+                            <FormLabel className="flex items-center gap-2">
+                              <Globe className="h-4 w-4" />
+                              Website
+                            </FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="https://yourwebsite.com" className="h-12 rounded-xl" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )} />
+                      </div>
                     </div>
                   </CardContent>
                   <CardFooter className="border-t px-6 py-4">
