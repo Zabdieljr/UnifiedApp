@@ -154,6 +154,14 @@ service cloud.firestore {
         allow get, list: if true;
     }
 
+    // Rules for the 'roles' collection (RBAC permissions)
+    match /roles/{roleId} {
+      // Any authenticated user can read roles (needed for client-side permission checks)
+      allow get, list: if request.auth != null;
+      // Only Admins can create, update, or delete roles
+      allow write: if isAdmin();
+    }
+
     // Shop-related collections
     match /site_config/{configId} {
        allow get, list: if true; // Public config for shop theming, etc.

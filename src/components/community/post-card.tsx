@@ -30,6 +30,7 @@ import { CommentSection } from './comment-section';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { ResharePostDialog } from './reshare-post-dialog';
 import { ReportDialog } from './report-dialog';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export interface MediaItem {
   url: string;
@@ -149,7 +150,8 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   const likesCount = optimisticLikes.length;
 
   const isAuthor = user?.uid === post.authorId;
-  const isAdmin = false; // Replace with actual role check if available
+  const { hasPermission } = usePermissions();
+  const canModerate = hasPermission('Community', 'delete'); // Moderators/Admins can delete posts
 
   const handleLike = async () => {
     if (!user) {
@@ -350,7 +352,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
             <span>{formattedDate}</span>
           </div>
         </div>
-        {(isAuthor || isAdmin) && (
+        {(isAuthor || canModerate) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon">

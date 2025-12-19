@@ -12,7 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getRolesAction, saveRolesAction, seedRolesAction, Role, RolePermissions, DEFAULT_ROLES } from '@/app/actions/role-actions';
+import { getRolesAction, saveRolesAction, seedRolesAction, Role, RolePermissions } from '@/app/actions/role-actions';
+import { DEFAULT_ROLES } from '@/app/actions/role-constants';
 import { CreateRoleDialog } from '@/components/create-role-dialog';
 
 type PermissionKey = keyof RolePermissions;

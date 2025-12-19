@@ -26,6 +26,7 @@ import {
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { SearchBar } from '@/app/shop/_components/search-bar';
+import { usePermissions } from '@/hooks/use-permissions';
 
 type HeaderConfig = {
   siteName: string;
@@ -42,6 +43,7 @@ interface HeaderProps {
 export default function Header({ studioMode = false, config }: HeaderProps) {
   const { cartItems, isLoading: isCartLoading } = useCart();
   const { user, isUserLoading, userRole } = useUser();
+  const { hasPermission } = usePermissions();
   const auth = useAuth();
   const router = useRouter();
   const [isMenuOpen, setMenuOpen] = useState(false);
@@ -168,7 +170,7 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
                     <span>Affiliate</span>
                   </DropdownMenuItem>
                 )}
-                {userRole === 'Admin' && (
+                {hasPermission('Users', 'view') && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>Admin</DropdownMenuLabel>

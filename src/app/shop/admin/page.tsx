@@ -11,6 +11,7 @@ import { processKnowledgeBase } from '@/ai/flows/admin-uploads-knowledge-base';
 import { Loader2, FileText, ShoppingBag, Tag, LayoutDashboard, ArrowLeft, ShieldCheck, DollarSign } from 'lucide-react';
 
 import { useUser } from '@/firebase/auth/use-user';
+import { RouteGuard } from '@/components/auth/route-guard';
 
 const DEFAULT_KNOWLEDGE_BASE = `
 Premium Select Naturals is a family-owned American company dedicated to providing the highest quality natural products.
@@ -110,124 +111,126 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center gap-4">
-        <Button asChild variant="outline" size="icon">
-          <Link href="/shop">
-            <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only">Back to Profile</span>
-          </Link>
-        </Button>
-      </div>
+    <RouteGuard feature="Users" action="view">
+      <div className="space-y-8">
+        <div className="flex items-center gap-4">
+          <Button asChild variant="outline" size="icon">
+            <Link href="/shop">
+              <ArrowLeft className="h-4 w-4" />
+              <span className="sr-only">Back to Profile</span>
+            </Link>
+          </Button>
+        </div>
 
-      {user?.uid === "iXvua8JS8ebzijIz1WK2whrrV3m2" && (
-        <Card className="border-yellow-500 bg-yellow-500/10 mb-8">
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <ShieldCheck className="h-6 w-6 text-yellow-600" />
-              <div>
-                <h3 className="font-bold text-yellow-700 dark:text-yellow-400">Permissions Diagnostics</h3>
-                <p className="text-sm text-yellow-600/80">If you are seeing "Permission Denied" errors, your admin account claims might be missing.</p>
+        {user?.uid === "iXvua8JS8ebzijIz1WK2whrrV3m2" && (
+          <Card className="border-yellow-500 bg-yellow-500/10 mb-8">
+            <CardContent className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="h-6 w-6 text-yellow-600" />
+                <div>
+                  <h3 className="font-bold text-yellow-700 dark:text-yellow-400">Permissions Diagnostics</h3>
+                  <p className="text-sm text-yellow-600/80">If you are seeing "Permission Denied" errors, your admin account claims might be missing.</p>
+                </div>
               </div>
-            </div>
-            <Button onClick={handleRepairPermissions} disabled={isRepairing} variant="default" className="bg-yellow-600 hover:bg-yellow-700 text-white border-none">
-              {isRepairing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
-              Repair Admin Permissions
+              <Button onClick={handleRepairPermissions} disabled={isRepairing} variant="default" className="bg-yellow-600 hover:bg-yellow-700 text-white border-none">
+                {isRepairing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ShieldCheck className="mr-2 h-4 w-4" />}
+                Repair Admin Permissions
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Content Management</CardTitle>
+            <CardDescription>
+              Manage editable content across your website, such as the homepage hero section.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-4">
+            <Link href="/shop/admin/studio">
+              <Button className="bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-600 hover:to-purple-600">
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                ✨ Aetheria Studio
+              </Button>
+            </Link>
+            <Link href="/shop/admin/content">
+              <Button variant="outline">
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                Manage Homepage
+              </Button>
+            </Link>
+          </CardContent>
+
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Shop Management</CardTitle>
+            <CardDescription>
+              Manage products, categories, discounts, and other store settings.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-4">
+            <Link href="/shop/admin/orders">
+              <Button>
+                <div className="mr-2 h-4 w-4 relative">
+                  <ShoppingBag className="h-4 w-4" />
+                  <div className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+                </div>
+                Manage Orders
+              </Button>
+            </Link>
+            <Link href="/shop/admin/shop">
+              <Button variant="outline">
+                <ShoppingBag className="mr-2 h-4 w-4" />
+                Manage Products
+              </Button>
+            </Link>
+            <Link href="/shop/admin/shop/categories">
+              <Button variant="outline">
+                <FileText className="mr-2 h-4 w-4" />
+                Manage Categories
+              </Button>
+            </Link>
+            <Link href="/shop/admin/shop/discounts">
+              <Button variant="outline">
+                <Tag className="mr-2 h-4 w-4" />
+                Manage Codes & Cards
+              </Button>
+            </Link>
+            <Link href="/shop/admin/transactions">
+              <Button variant="outline">
+                <DollarSign className="mr-2 h-4 w-4" />
+                Transactions
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Chatbot Management</CardTitle>
+            <CardDescription>
+              This content is used by the AI chatbot to answer customer questions.
+              Update the text below and save your changes.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Textarea
+              value={knowledgeBase}
+              onChange={(e) => setKnowledgeBase(e.target.value)}
+              rows={10}
+              className="font-mono text-sm"
+              placeholder="Enter knowledge base content here..."
+            />
+            <Button onClick={handleSave} disabled={isLoading}>
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isLoading ? 'Saving...' : 'Save Knowledge Base'}
             </Button>
           </CardContent>
         </Card>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Content Management</CardTitle>
-          <CardDescription>
-            Manage editable content across your website, such as the homepage hero section.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-4">
-          <Link href="/shop/admin/studio">
-            <Button className="bg-gradient-to-r from-violet-500 to-purple-500 hover:from-violet-600 hover:to-purple-600">
-              <LayoutDashboard className="mr-2 h-4 w-4" />
-              ✨ Aetheria Studio
-            </Button>
-          </Link>
-          <Link href="/shop/admin/content">
-            <Button variant="outline">
-              <LayoutDashboard className="mr-2 h-4 w-4" />
-              Manage Homepage
-            </Button>
-          </Link>
-        </CardContent>
-
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Shop Management</CardTitle>
-          <CardDescription>
-            Manage products, categories, discounts, and other store settings.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-4">
-          <Link href="/shop/admin/orders">
-            <Button>
-              <div className="mr-2 h-4 w-4 relative">
-                <ShoppingBag className="h-4 w-4" />
-                <div className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-              </div>
-              Manage Orders
-            </Button>
-          </Link>
-          <Link href="/shop/admin/shop">
-            <Button variant="outline">
-              <ShoppingBag className="mr-2 h-4 w-4" />
-              Manage Products
-            </Button>
-          </Link>
-          <Link href="/shop/admin/shop/categories">
-            <Button variant="outline">
-              <FileText className="mr-2 h-4 w-4" />
-              Manage Categories
-            </Button>
-          </Link>
-          <Link href="/shop/admin/shop/discounts">
-            <Button variant="outline">
-              <Tag className="mr-2 h-4 w-4" />
-              Manage Codes & Cards
-            </Button>
-          </Link>
-          <Link href="/shop/admin/transactions">
-            <Button variant="outline">
-              <DollarSign className="mr-2 h-4 w-4" />
-              Transactions
-            </Button>
-          </Link>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Chatbot Management</CardTitle>
-          <CardDescription>
-            This content is used by the AI chatbot to answer customer questions.
-            Update the text below and save your changes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Textarea
-            value={knowledgeBase}
-            onChange={(e) => setKnowledgeBase(e.target.value)}
-            rows={10}
-            className="font-mono text-sm"
-            placeholder="Enter knowledge base content here..."
-          />
-          <Button onClick={handleSave} disabled={isLoading}>
-            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            {isLoading ? 'Saving...' : 'Save Knowledge Base'}
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+      </div>
+    </RouteGuard>
   );
 }
