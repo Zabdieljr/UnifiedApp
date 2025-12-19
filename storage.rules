@@ -32,6 +32,11 @@ service firebase.storage {
     match /posts/{userId}/{allPaths=**} {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Users can only write media to their own chat directory.
+    match /chat/{userId}/{allPaths=**} {
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
     
     // Allow admins/devs to use the test upload feature.
     match /test-uploads/{allPaths=**} {
