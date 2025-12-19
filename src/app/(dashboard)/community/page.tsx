@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { TopicBrowser } from '@/components/community/topic-browser';
 import { TrendingSidebar } from '@/components/community/trending-sidebar';
+import { FeaturedAcademySpotlight } from '@/components/academy/featured-academy-spotlight';
 import { useSearchParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -231,6 +232,9 @@ export default function CommunityPage() {
 
         {/* Topic Browser */}
         <TopicBrowser />
+
+        {/* Featured Academy Spotlight - Steve Jobs Level Innovation */}
+        <FeaturedAcademySpotlight maxCourses={5} />
 
         {/* Search and View Toggle */}
         <div className="flex flex-col sm:flex-row gap-3">
