@@ -58,17 +58,19 @@ const initialBehaviorData = [
 
 
 export default function DashboardPage() {
-  const { userRole } = useUser();
+  const { userRole, isRoleLoading } = useUser();
   const firestore = useFirestore();
   const [stats, setStats] = useState(initialStats);
   const [behaviorData, setBehaviorData] = useState(initialBehaviorData);
   const [activitiesToday, setActivitiesToday] = useState(0);
   const [activitiesLoading, setActivitiesLoading] = useState(true);
 
+  const canViewAllUsers = !isRoleLoading && (userRole === 'Admin' || userRole === 'Advisor');
+
   const usersCollectionRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !canViewAllUsers) return null;
     return collection(firestore, 'users');
-  }, [firestore]);
+  }, [firestore, canViewAllUsers]);
 
   const contentsCollectionRef = useMemoFirebase(() => {
     if (!firestore) return null;

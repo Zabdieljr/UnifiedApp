@@ -19,22 +19,22 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useToast } from "@/hooks/use-toast";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { useCollection, useFirestore, useMemoFirebase } from "@/firebase";
+import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection } from "firebase/firestore";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 
 interface User {
-  uid: string;
-  displayName: string;
+    uid: string;
+    displayName: string;
 }
 
 const formSchema = z.object({
-    category: z.string({ required_error: "Category is required."}),
+    category: z.string({ required_error: "Category is required." }),
     question: z.string().min(10, "Question must be at least 10 characters."),
     userId: z.string({ required_error: "A user must be selected." }).min(1, "A user must be selected."),
     status: z.enum(['pending', 'answered', 'closed']),
     sponsor: z.string().optional(),
-    date: z.date({ required_error: "Date is required."}),
+    date: z.date({ required_error: "Date is required." }),
     assigned: z.string().optional(),
     advisorId: z.string().optional(),
 });
@@ -45,12 +45,14 @@ export default function CreateConsultationPage() {
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    
+    const { userRole, isRoleLoading } = useUser();
+
     const firestore = useFirestore();
+    const canViewUsers = !isRoleLoading && (userRole === 'Admin' || userRole === 'Advisor');
     const usersCollectionRef = useMemoFirebase(() => {
-        if (!firestore) return null; // FIX: Wait for firestore to be available
+        if (!firestore || !canViewUsers) return null;
         return collection(firestore, 'users');
-    }, [firestore]);
+    }, [firestore, canViewUsers]);
     const { data: users, isLoading: usersLoading } = useCollection<User>(usersCollectionRef);
 
     const form = useForm<z.infer<typeof formSchema>>({
@@ -64,7 +66,7 @@ export default function CreateConsultationPage() {
     async function onSubmit(values: z.infer<typeof formSchema>) {
         setIsSubmitting(true);
         setError(null);
-        
+
         const selectedUser = users?.find(u => u.uid === values.userId);
         if (!selectedUser) {
             setError("Selected user not found.");
@@ -112,11 +114,11 @@ export default function CreateConsultationPage() {
                 </div>
 
                 {error && (
-                  <Alert variant="destructive">
-                    <AlertTriangle className="h-4 w-4" />
-                    <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>{error}</AlertDescription>
-                  </Alert>
+                    <Alert variant="destructive">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Error</AlertTitle>
+                        <AlertDescription>{error}</AlertDescription>
+                    </Alert>
                 )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -167,62 +169,62 @@ export default function CreateConsultationPage() {
                                 )}
                             />
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                               <FormField
+                                <FormField
                                     control={form.control}
                                     name="userId"
                                     render={({ field }) => (
                                         <FormItem className="flex flex-col">
                                             <FormLabel>Usuario *</FormLabel>
-                                                <Popover>
-                                                    <PopoverTrigger asChild>
-                                                        <FormControl>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
                                                         <Button
                                                             variant="outline"
                                                             role="combobox"
                                                             className={cn(
-                                                            "justify-between",
-                                                            !field.value && "text-muted-foreground"
+                                                                "justify-between",
+                                                                !field.value && "text-muted-foreground"
                                                             )}
                                                         >
                                                             {field.value
-                                                            ? users?.find(
-                                                                (user) => user.uid === field.value
-                                                              )?.displayName
-                                                            : "Select user..."}
+                                                                ? users?.find(
+                                                                    (user) => user.uid === field.value
+                                                                )?.displayName
+                                                                : "Select user..."}
                                                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                         </Button>
-                                                        </FormControl>
-                                                    </PopoverTrigger>
-                                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                        <Command>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                    <Command>
                                                         <CommandInput placeholder="Search user..." />
                                                         <CommandEmpty>No user found.</CommandEmpty>
                                                         <CommandList>
                                                             <CommandGroup>
                                                                 {users?.map((user) => (
-                                                                <CommandItem
-                                                                    value={user.displayName}
-                                                                    key={user.uid}
-                                                                    onSelect={() => {
-                                                                        form.setValue("userId", user.uid)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        user.uid === field.value
-                                                                        ? "opacity-100"
-                                                                        : "opacity-0"
-                                                                    )}
-                                                                    />
-                                                                    {user.displayName}
-                                                                </CommandItem>
+                                                                    <CommandItem
+                                                                        value={user.displayName}
+                                                                        key={user.uid}
+                                                                        onSelect={() => {
+                                                                            form.setValue("userId", user.uid)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                user.uid === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {user.displayName}
+                                                                    </CommandItem>
                                                                 ))}
                                                             </CommandGroup>
                                                         </CommandList>
-                                                        </Command>
-                                                    </PopoverContent>
-                                                </Popover>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
                                             <FormMessage />
                                         </FormItem>
                                     )}
@@ -271,7 +273,7 @@ export default function CreateConsultationPage() {
                                         <FormItem className="flex flex-col">
                                             <FormLabel>Fecha</FormLabel>
                                             <FormControl>
-                                                <Input 
+                                                <Input
                                                     type="date"
                                                     value={field.value ? format(field.value, 'yyyy-MM-dd') : ''}
                                                     onChange={(e) => field.onChange(e.target.valueAsDate)}

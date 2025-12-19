@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, MapPin, CreditCard, User, ShoppingBag, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ShipStationManager } from '@/components/admin/shipstation-manager';
+import { ShipStationManager } from '@/components/shop/admin/shipstation-manager';
 import { format } from 'date-fns';
 import { Separator } from '@/components/ui/separator';
 import { useMemo } from 'react';
@@ -15,17 +15,17 @@ import { useMemo } from 'react';
 export default function AdminOrderDetailsPage() {
     const { id } = useParams();
     const firestore = useFirestore(); // Using hook to get firestore instance
-    const { user, isUserLoading } = useUser();
+    const { user, isUserLoading, userRole } = useUser();
 
     // Fetch the order. Order ID is unique so we search for it.
     // Note: we need to cast 'id' to string if it comes as array
     const orderId = Array.isArray(id) ? id[0] : id;
 
     const orderQuery = useMemo(() => {
-        return firestore && user?.role === 'admin'
+        return firestore && userRole === 'Admin'
             ? query(collectionGroup(firestore, 'orders'), where('id', '==', orderId), limit(1))
             : null;
-    }, [firestore, user?.role, orderId]);
+    }, [firestore, userRole, orderId]);
 
     const { data: orders, isLoading: isQueryLoading } = useCollection(orderQuery);
     const order = orders?.[0];

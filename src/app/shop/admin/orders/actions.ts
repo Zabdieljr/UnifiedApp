@@ -1,7 +1,7 @@
 'use server';
 
 import { adminDb } from '@/firebase/admin';
-import { shipstation } from '@/lib/shipstation';
+import { shipstation } from '@/lib/shop/shipstation';
 import { FieldValue } from 'firebase-admin/firestore';
 
 export type RateQuote = {

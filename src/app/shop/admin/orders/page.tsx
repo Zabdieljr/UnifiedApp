@@ -13,15 +13,15 @@ import { useMemo } from 'react';
 
 export default function AdminOrdersPage() {
     const firestore = useFirestore();
-    const { user, isUserLoading } = useUser();
+    const { user, isUserLoading, userRole } = useUser();
 
     // Collection Group Query to get ALL orders
     // Only run if the user is confirmed as an admin
     const ordersQuery = useMemo(() => {
-        return firestore && (user as any)?.role === 'admin'
+        return firestore && userRole === 'Admin'
             ? query(collectionGroup(firestore, 'orders'), orderBy('orderDate', 'desc'), limit(50))
             : null;
-    }, [firestore, (user as any)?.role]);
+    }, [firestore, userRole]);
 
     const { data: orders, isLoading: isQueryLoading, error } = useCollection(ordersQuery);
 
