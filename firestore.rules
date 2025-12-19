@@ -57,8 +57,10 @@ service cloud.firestore {
       allow list: if isAdvisor() || isAdmin();
       // Admins can get any user doc, other users can only get their own.
       allow get: if isAdmin() || request.auth.uid == userId;
-      // Only Admins can write to user documents.
-      allow write: if isAdmin();
+      // Users can update their own profile, Admins can update any profile
+      allow update: if request.auth.uid == userId || isAdmin();
+      // Only Admins can create or delete user documents
+      allow create, delete: if isAdmin();
       
 
       // Rules for the 'activityLog' sub-collection
@@ -85,6 +87,12 @@ service cloud.firestore {
       // Rules for shopping_cart sub-collection
       match /shopping_cart/{itemId} {
         allow read, write: if request.auth.uid == userId || isAdmin();
+      }
+
+      // Rules for bookmarks sub-collection (saved posts)
+      match /bookmarks/{postId} {
+        // Users can only read and write their own bookmarks
+        allow read, write: if request.auth.uid == userId;
       }
     }
     

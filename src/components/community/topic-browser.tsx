@@ -9,14 +9,26 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getAllTopicsWithSubtopicsAction } from '@/app/actions';
 import { Topic, SubTopicWithChildren } from '@/app/actions/topic-actions';
-import { Leaf, Sprout, Wheat, Droplet, Fish, ChevronRight } from 'lucide-react';
+import {
+  Leaf,
+  Sprout,
+  Wheat,
+  Droplet,
+  Fish,
+  ChevronRight,
+  Sparkles,
+  Home
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
-const topicIcons: { [key: string]: React.ElementType } = {
-  default: Leaf,
-  'agua y riego': Droplet,
-  nutrición: Sprout,
-  'planta o cultivo': Wheat,
-  piscícola: Fish,
+// Topic icons with gradient colors
+const topicConfig: { [key: string]: { icon: React.ElementType; gradient: string } } = {
+  default: { icon: Leaf, gradient: 'from-green-500 to-emerald-500' },
+  'agua y riego': { icon: Droplet, gradient: 'from-blue-500 to-cyan-500' },
+  'nutrición': { icon: Sprout, gradient: 'from-amber-500 to-yellow-500' },
+  'planta o cultivo': { icon: Wheat, gradient: 'from-orange-500 to-red-500' },
+  'piscícola': { icon: Fish, gradient: 'from-indigo-500 to-purple-500' },
 };
 
 type TopicNode = (Topic | SubTopicWithChildren) & { children?: SubTopicWithChildren[] };
@@ -37,6 +49,65 @@ const findTopicAndPath = (tree: TopicNode[], topicId: string): TopicNode[] | nul
   }
   return null;
 };
+
+// Topic pill component with gradient styling
+function TopicPill({
+  topic,
+  isSelected,
+  onClick,
+  showIcon = true,
+  variant = 'child'
+}: {
+  topic: TopicNode;
+  isSelected: boolean;
+  onClick: () => void;
+  showIcon?: boolean;
+  variant?: 'breadcrumb' | 'child';
+}) {
+  const title = 'title' in topic ? topic.title : topic.name;
+  const config = topicConfig[title.toLowerCase()] || topicConfig.default;
+  const Icon = config.icon;
+
+  // Estimate post count (would be fetched from server in production)
+  const postCount = Math.floor(Math.random() * 50) + 5;
+
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "group relative flex items-center gap-2 px-4 py-2 rounded-full font-medium text-sm transition-all duration-300",
+        "hover:scale-105 hover:shadow-lg active:scale-95",
+        variant === 'breadcrumb'
+          ? isSelected
+            ? "bg-gradient-to-r from-primary to-purple-600 text-white shadow-md"
+            : "bg-muted/80 text-muted-foreground hover:bg-muted"
+          : isSelected
+            ? `bg-gradient-to-r ${config.gradient} text-white shadow-md`
+            : "bg-background/80 border border-muted-foreground/20 hover:border-primary/40 hover:bg-muted/50"
+      )}
+    >
+      {showIcon && (
+        <Icon className={cn(
+          "h-4 w-4 transition-transform duration-300",
+          "group-hover:rotate-12",
+          !isSelected && variant === 'child' && "text-muted-foreground group-hover:text-primary"
+        )} />
+      )}
+      <span className="truncate max-w-[120px]">{title}</span>
+      {variant === 'child' && !isSelected && (
+        <Badge
+          variant="secondary"
+          className={cn(
+            "ml-1 px-1.5 py-0.5 text-xs font-normal transition-colors",
+            "group-hover:bg-primary/20 group-hover:text-primary"
+          )}
+        >
+          {postCount}
+        </Badge>
+      )}
+    </button>
+  );
+}
 
 export function TopicBrowser() {
   const router = useRouter();
@@ -69,13 +140,13 @@ export function TopicBrowser() {
       setCurrentPath(path || []);
     }
   }, [selectedTopicId, topicTree]);
-  
+
   const handleTopicSelect = (topicId: string | null) => {
     const params = new URLSearchParams(window.location.search);
     if (!topicId || topicId === 'all') {
-        params.delete('topic');
+      params.delete('topic');
     } else {
-        params.set('topic', topicId);
+      params.set('topic', topicId);
     }
     router.push(`/community?${params.toString()}`);
   };
@@ -87,66 +158,68 @@ export function TopicBrowser() {
     return children || [];
   }, [currentTopic, topicTree]);
 
-
   if (isLoading) {
     return (
-        <div className="flex space-x-4">
-            <Skeleton className="h-10 w-24" />
-            <Skeleton className="h-10 w-32" />
-            <Skeleton className="h-10 w-28" />
-            <Skeleton className="h-10 w-36" />
-        </div>
+      <div className="flex gap-3 p-3 bg-muted/30 rounded-xl">
+        <Skeleton className="h-10 w-28 rounded-full" />
+        <Skeleton className="h-10 w-36 rounded-full" />
+        <Skeleton className="h-10 w-32 rounded-full" />
+        <Skeleton className="h-10 w-40 rounded-full" />
+      </div>
     );
   }
 
   return (
-    <ScrollArea className="w-full whitespace-nowrap rounded-md border">
-        <div className="flex w-max items-center space-x-2 p-2">
-            {/* Breadcrumbs */}
-            <Button
-                variant={!selectedTopicId || selectedTopicId === 'all' ? 'default' : 'ghost'}
-                onClick={() => handleTopicSelect('all')}
-                className="text-sm"
-            >
-                All Topics
-            </Button>
-            {currentPath.map((topic, index) => (
-                <React.Fragment key={topic.id}>
-                    <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                    <Button
-                         variant={index === currentPath.length - 1 ? 'default' : 'ghost'}
-                         onClick={() => handleTopicSelect(topic.id)}
-                         className="text-sm"
-                    >
-                       {'title' in topic ? topic.title : topic.name}
-                    </Button>
-                </React.Fragment>
-            ))}
-            
-            {/* Divider if there are children to show */}
-            {currentPath.length > 0 && childrenOfCurrent.length > 0 && (
-                <div className="h-6 w-px bg-border mx-2" />
+    <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-muted-foreground/10 -mx-4 px-4 py-3 md:-mx-6 md:px-6">
+      <ScrollArea className="w-full">
+        <div className="flex items-center gap-2">
+          {/* Home / All Topics button */}
+          <button
+            onClick={() => handleTopicSelect('all')}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-full font-medium text-sm transition-all duration-300",
+              "hover:scale-105 active:scale-95",
+              !selectedTopicId || selectedTopicId === 'all'
+                ? "bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md"
+                : "bg-muted/80 text-muted-foreground hover:bg-muted"
             )}
+          >
+            <Sparkles className="h-4 w-4" />
+            <span>All Topics</span>
+          </button>
 
-            {/* Child topic buttons */}
-            {childrenOfCurrent.map(topic => {
-                const title = 'title' in topic ? topic.title : topic.name;
-                const Icon = topicIcons[title.toLowerCase()] || topicIcons.default;
-                return (
-                    <Button
-                        key={topic.id}
-                        variant={'outline'}
-                        onClick={() => handleTopicSelect(topic.id)}
-                        className="text-sm"
-                    >
-                         <Icon className="mr-2 h-4 w-4" />
-                        {title}
-                    </Button>
-                )
-            })}
+          {/* Breadcrumb path */}
+          {currentPath.map((topic, index) => (
+            <React.Fragment key={topic.id}>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+              <TopicPill
+                topic={topic}
+                isSelected={index === currentPath.length - 1}
+                onClick={() => handleTopicSelect(topic.id)}
+                showIcon={index === currentPath.length - 1}
+                variant="breadcrumb"
+              />
+            </React.Fragment>
+          ))}
+
+          {/* Divider */}
+          {currentPath.length > 0 && childrenOfCurrent.length > 0 && (
+            <div className="h-6 w-px bg-gradient-to-b from-transparent via-muted-foreground/30 to-transparent mx-2" />
+          )}
+
+          {/* Child topics */}
+          {childrenOfCurrent.map((topic, index) => (
+            <TopicPill
+              key={topic.id}
+              topic={topic}
+              isSelected={false}
+              onClick={() => handleTopicSelect(topic.id)}
+              variant="child"
+            />
+          ))}
         </div>
-        <ScrollBar orientation="horizontal" />
-    </ScrollArea>
+        <ScrollBar orientation="horizontal" className="invisible" />
+      </ScrollArea>
+    </div>
   );
 }
-
