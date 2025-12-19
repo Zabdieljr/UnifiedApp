@@ -29,9 +29,7 @@ if (!getApps().length) {
     });
   } catch (error: any) {
     console.error('Firebase Admin SDK initialization failed:', error.message);
-    // In a real app, you might want to handle this more gracefully,
-    // but for now, we'll log the error. The app will likely fail on auth-gated
-    // server actions if this initialization fails.
+    throw error;
   }
 } else {
   app = getApps()[0];
