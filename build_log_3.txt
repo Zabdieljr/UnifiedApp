@@ -1,0 +1,32 @@
+
+> nextn@16.0.1 build
+> next build
+
+ΓÜá Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of C:\Users\zabga\package-lock.json as the root directory.
+ To silence this warning, set `turbopack.root` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopack#root-directory for more information.
+ Detected additional lockfiles: 
+   * C:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\package-lock.json
+
+Γû▓ Next.js 16.1.0 (Turbopack)
+- Environments: .env
+
+  Creating an optimized production build ...
+
+-----
+FATAL: An unexpected Turbopack error occurred. A panic log has been written to C:\Users\zabga\AppData\Local\Temp\next-panic-1cd34da28f6594563ff1cc0d41544954.log.
+
+To help make Turbopack better, report this error by clicking here.
+-----
+
+
+> Build error occurred
+Error [TurbopackInternalError]: create symlink to ../../../../../../.gemini/antigravity/scratch/UnifiedApp/node_modules/import-in-the-middle
+
+Caused by:
+- A required privilege is not held by the client. (os error 1314)
+    at ignore-listed frames {
+  type: 'TurbopackInternalError',
+  location: undefined
+}

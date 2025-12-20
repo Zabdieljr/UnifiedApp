@@ -2,6 +2,8 @@
 import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { getDatabase } from 'firebase-admin/database';
 
 let app: App;
 
@@ -22,12 +24,12 @@ if (!getApps().length) {
 
     app = initializeApp({
       credential: cert(serviceAccount),
+      storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+      databaseURL: `https://${process.env.FIREBASE_PROJECT_ID || 'beza-nexus'}-default-rtdb.firebaseio.com`,
     });
   } catch (error: any) {
     console.error('Firebase Admin SDK initialization failed:', error.message);
-    // In a real app, you might want to handle this more gracefully,
-    // but for now, we'll log the error. The app will likely fail on auth-gated
-    // server actions if this initialization fails.
+    throw error;
   }
 } else {
   app = getApps()[0];
@@ -35,6 +37,8 @@ if (!getApps().length) {
 
 const adminAuth = getAuth(app!);
 const adminDb = getFirestore(app!);
+const adminStorage = getStorage(app!).bucket();
+const adminRtdb = getDatabase(app!);
 
-
-export { adminAuth, adminDb };
+export { adminAuth, adminDb, adminStorage, adminRtdb };
+export default app;

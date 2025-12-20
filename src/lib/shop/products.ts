@@ -106,13 +106,14 @@ export type Affiliate = {
 };
 
 export type ShippingAddress = {
-  id: string;
+  id?: string;
   name: string;
   address: string;
   city: string;
   zip: string;
   country: string;
-  isDefault: boolean;
+  phone?: string;
+  isDefault?: boolean;
 };
 
 export type UserProfile = {

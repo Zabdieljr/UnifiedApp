@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AddUserDialog } from '@/components/add-user-dialog';
 import { UserData } from '@/components/users-table';
 import { UsersTableWithFilters } from '@/components/users-table-with-filters';
-import admin, { isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
+import { adminAuth, adminDb } from '@/firebase/admin';
 import { format } from 'date-fns';
 import { UserRecord } from 'firebase-admin/auth';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
@@ -22,7 +22,6 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
 async function getAllAuthUsers(nextPageToken?: string): Promise<UserRecord[]> {
-  const adminAuth = admin.auth();
   const listUsersResult = await adminAuth.listUsers(1000, nextPageToken);
   const users = listUsersResult.users;
   if (listUsersResult.pageToken) {
@@ -33,16 +32,12 @@ async function getAllAuthUsers(nextPageToken?: string): Promise<UserRecord[]> {
 }
 
 async function getUsers(): Promise<UserData[]> {
-  if (!isFirebaseAdminInitialized) {
-    console.error("Firebase Admin not initialized. Cannot fetch users.");
-    return [];
-  }
+
 
   try {
     const authUsers = await getAllAuthUsers();
-    const db = admin.firestore();
 
-    const usersSnapshot = await db.collection('users').get();
+    const usersSnapshot = await adminDb.collection('users').get();
     const firestoreUsers = new Map(usersSnapshot.docs.map(doc => [doc.id, doc.data()]));
 
     const users: UserData[] = authUsers.map((user: UserRecord) => {

@@ -30,6 +30,9 @@ import { CommentSection } from './comment-section';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip';
 import { ResharePostDialog } from './reshare-post-dialog';
 import { ReportDialog } from './report-dialog';
+import { usePermissions } from '@/hooks/use-permissions';
+import { BookmarkButton } from './bookmark-button';
+import { AuthorProfileCard } from './author-profile-card';
 
 export interface MediaItem {
   url: string;
@@ -149,7 +152,8 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   const likesCount = optimisticLikes.length;
 
   const isAuthor = user?.uid === post.authorId;
-  const isAdmin = false; // Replace with actual role check if available
+  const { hasPermission } = usePermissions();
+  const canModerate = hasPermission('Community', 'delete'); // Moderators/Admins can delete posts
 
   const handleLike = async () => {
     if (!user) {
@@ -305,7 +309,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         if (mediaItem.url.match(/\.(jpeg|jpg|gif|png)$/) || mediaItem.url.startsWith('data:image')) {
           return (
             <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
-              <Image src={mediaItem.url} alt="Post image" fill className="object-cover" data-ai-hint="user generated content" />
+              <Image src={mediaItem.url} alt="Post image" fill className="object-cover" data-ai-hint="user generated content" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />
             </div>
           );
         }
@@ -336,51 +340,72 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   };
 
 
+  // Calculate engagement score for visual indicator
+  const engagementScore = (optimisticLikes.length || 0) + (post.commentsCount || 0) * 2 + (post.reshareCount || 0) * 3;
+  const isHotPost = engagementScore > 10;
+
   return (
-    <Card data-post-id={post.id}>
+    <Card
+      data-post-id={post.id}
+      className={cn(
+        "overflow-hidden transition-all duration-300",
+        "bg-background/60 backdrop-blur-sm border-muted-foreground/10",
+        "hover:bg-background/80 hover:shadow-xl hover:border-primary/20",
+        "animate-fade-in-up",
+        isHotPost && "ring-2 ring-orange-500/20"
+      )}
+    >
+      {/* Hot post indicator */}
+      {isHotPost && (
+        <div className="absolute top-0 right-0 px-2 py-1 bg-gradient-to-r from-orange-500 to-red-500 text-white text-xs font-medium rounded-bl-lg">
+          🔥 Trending
+        </div>
+      )}
       <CardHeader className="flex flex-row items-center gap-4 p-4">
-        <Avatar>
-          <AvatarImage src={post.authorAvatarUrl} alt={post.authorName} />
-          <AvatarFallback>{getInitials(post.authorName)}</AvatarFallback>
-        </Avatar>
-        <div className="flex-1">
-          <p className="font-semibold">{post.authorName}</p>
+        <AuthorProfileCard
+          authorId={post.authorId}
+          authorName={post.authorName}
+          authorAvatarUrl={post.authorAvatarUrl}
+          authorTitle={post.authorTitle}
+          showInlineActions={!isAuthor}
+        >
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {post.authorTitle && <Badge variant="secondary">{post.authorTitle}</Badge>}
             <span>{formattedDate}</span>
           </div>
-        </div>
-        {(isAuthor || isAdmin) && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <EditPostDialog post={post}>
-                <DropdownMenuItem onSelect={e => e.preventDefault()}>
-                  <Edit className="mr-2 h-4 w-4" />
-                  <span>Edit Post</span>
-                </DropdownMenuItem>
-              </EditPostDialog>
-              <DeletePostDialog post={post}>
-                <DropdownMenuItem onSelect={e => e.preventDefault()} className="text-destructive focus:text-destructive">
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  <span>Delete Post</span>
-                </DropdownMenuItem>
-              </DeletePostDialog>
-              <DropdownMenuSeparator />
-              <ReportDialog type="post" contentId={post.id} postId={post.id} reportedUserId={post.authorId}>
-                <DropdownMenuItem onSelect={e => e.preventDefault()}>
-                  <ShieldAlert className="mr-2 h-4 w-4" />
-                  <span>Report Post</span>
-                </DropdownMenuItem>
-              </ReportDialog>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        </AuthorProfileCard>
+        {(isAuthor || canModerate) && (
+          <div className="ml-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <EditPostDialog post={post}>
+                  <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    <span>Edit Post</span>
+                  </DropdownMenuItem>
+                </EditPostDialog>
+                <DeletePostDialog post={post}>
+                  <DropdownMenuItem onSelect={e => e.preventDefault()} className="text-destructive focus:text-destructive">
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    <span>Delete Post</span>
+                  </DropdownMenuItem>
+                </DeletePostDialog>
+                <DropdownMenuSeparator />
+                <ReportDialog type="post" contentId={post.id} postId={post.id} reportedUserId={post.authorId}>
+                  <DropdownMenuItem onSelect={e => e.preventDefault()}>
+                    <ShieldAlert className="mr-2 h-4 w-4" />
+                    <span>Report Post</span>
+                  </DropdownMenuItem>
+                </ReportDialog>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
       </CardHeader>
       <CardContent className="px-4 pb-0 space-y-4">
@@ -520,6 +545,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <BookmarkButton postId={post.id} variant="minimal" />
         </div>
         {showComments && (
           <>

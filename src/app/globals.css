@@ -164,4 +164,99 @@
       outline: 2px solid transparent;
     }
   }
+
+  /* Premium community animations */
+  .animate-bounce-slow {
+    animation: bounce-slow 3s ease-in-out infinite;
+  }
+
+  @keyframes bounce-slow {
+    0%, 100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+
+  .animate-gradient {
+    background-size: 200% 200%;
+    animation: gradient-shift 3s ease infinite;
+  }
+
+  @keyframes gradient-shift {
+    0% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+    100% {
+      background-position: 0% 50%;
+    }
+  }
+
+  .animate-fade-in-up {
+    animation: fade-in-up 0.5s ease-out forwards;
+  }
+
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-scale-in {
+    animation: scale-in 0.3s ease-out forwards;
+  }
+
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  /* Glassmorphic card effect */
+  .glassmorphic {
+    @apply bg-background/60 backdrop-blur-md border-white/20 shadow-lg;
+  }
+
+  .glassmorphic-hover {
+    @apply hover:bg-background/80 hover:shadow-xl transition-all duration-300;
+  }
+
+  /* Engagement ring for post cards */
+  .engagement-ring {
+    @apply relative;
+  }
+
+  .engagement-ring::before {
+    content: '';
+    @apply absolute -inset-0.5 rounded-xl bg-gradient-to-r from-purple-500 via-pink-500 to-orange-500 opacity-0 transition-opacity duration-300;
+    z-index: -1;
+  }
+
+  .engagement-ring:hover::before {
+    @apply opacity-20;
+  }
+
+  /* Delay utilities */
+  .delay-1000 {
+    animation-delay: 1000ms;
+  }
+
+  .delay-2000 {
+    animation-delay: 2000ms;
+  }
 }
+

@@ -6,6 +6,7 @@ import Chatbot from '@/components/shop/chatbot';
 import { Suspense } from 'react';
 import { AffiliateRefHandler } from './_components/affiliate-ref-handler';
 import { useUser } from '@/firebase';
+import { CartProvider } from '@/lib/shop/cart-context';
 
 export default function ShopLayout({
   children,
@@ -15,14 +16,16 @@ export default function ShopLayout({
   const { user } = useUser();
 
   return (
-    <div className="flex flex-col min-h-screen bg-background text-foreground">
-      <Suspense fallback={null}>
-        <AffiliateRefHandler />
-      </Suspense>
-      <Header />
-      <main className="flex-grow">{children}</main>
-      {user && <Chatbot />}
-    </div>
+    <CartProvider>
+      <div className="flex flex-col min-h-screen bg-background text-foreground">
+        <Suspense fallback={null}>
+          <AffiliateRefHandler />
+        </Suspense>
+        <Header />
+        <main className="flex-grow">{children}</main>
+        {user && <Chatbot />}
+      </div>
+    </CartProvider>
   );
 }
 

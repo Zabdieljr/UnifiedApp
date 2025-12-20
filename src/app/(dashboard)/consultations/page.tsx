@@ -21,13 +21,14 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MessageSquare, PlusCircle } from 'lucide-react';
+import { MessageSquare, PlusCircle, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import { EditConsultationDialog } from '@/components/edit-consultation-dialog';
 import { CreateFollowUpTaskDialog } from '@/components/crm/create-follow-up-task-dialog';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { useSubscription } from '@/context/subscription-context';
 
 
 export interface Consultation {
@@ -46,6 +47,10 @@ export interface Consultation {
 export default function ConsultationsPage() {
   const firestore = useFirestore();
   const { user: currentUser, userRole, isRoleLoading, isUserLoading } = useUser();
+  const { canUseFeature } = useSubscription();
+
+  // Check subscription access for video consultations
+  const canAccessVideoConsultations = canUseFeature('video_consultations');
 
   const consultationsCollectionRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -67,11 +72,11 @@ export default function ConsultationsPage() {
     }
     return [];
   }, [allConsultations, currentUser, userRole]);
-  
+
   const formatDate = (date: { seconds: number; nanoseconds: number; } | Date) => {
     if (!date) return 'N/A';
     if (date instanceof Date) {
-        return format(date, 'PPP');
+      return format(date, 'PPP');
     }
     return format(new Date(date.seconds * 1000), 'PPP');
   };
@@ -84,7 +89,7 @@ export default function ConsultationsPage() {
       default: return 'outline';
     }
   }
-  
+
   const showCreateButton = userRole === 'Admin' || userRole === 'Advisor';
   const pageIsLoading = isUserLoading || isRoleLoading || isLoading;
 
@@ -153,10 +158,10 @@ export default function ConsultationsPage() {
                       <TableCell>{formatDate(consultation.date)}</TableCell>
                       <TableCell>{consultation.assigned || 'N/A'}</TableCell>
                       <TableCell className="text-right">
-                          <div className='flex justify-end items-center gap-1'>
-                              <CreateFollowUpTaskDialog consultation={consultation} />
-                              <EditConsultationDialog consultation={consultation} />
-                          </div>
+                        <div className='flex justify-end items-center gap-1'>
+                          <CreateFollowUpTaskDialog consultation={consultation} />
+                          <EditConsultationDialog consultation={consultation} />
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))

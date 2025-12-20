@@ -1,0 +1,202 @@
+'use client';
+
+// ============================================
+// Live Rooms Types - Audio Rooms (Clubhouse-style)
+// ============================================
+
+/**
+ * Room status
+ */
+export type RoomStatus = 'scheduled' | 'live' | 'ended' | 'cancelled';
+
+/**
+ * Participant role in room
+ */
+export type ParticipantRole = 'host' | 'speaker' | 'listener';
+
+/**
+ * Room visibility
+ */
+export type RoomVisibility = 'public' | 'members' | 'private';
+
+/**
+ * Room category/topic
+ */
+export interface RoomCategory {
+    id: string;
+    name: string;
+    emoji: string;
+    color: string;
+}
+
+/**
+ * Room participant
+ */
+export interface RoomParticipant {
+    userId: string;
+    displayName: string;
+    photoURL?: string;
+    role: ParticipantRole;
+    isMuted: boolean;
+    isSpeaking: boolean;
+    speakingIntensity: number; // 0-1 for audio visualization
+    hasRaisedHand: boolean;
+    handRaisedAt?: Date;
+    joinedAt: Date;
+    isHost: boolean;
+    badges?: string[];
+}
+
+/**
+ * Live room
+ */
+export interface LiveRoom {
+    id: string;
+    title: string;
+    description?: string;
+    category?: RoomCategory;
+    status: RoomStatus;
+    visibility: RoomVisibility;
+    hostId: string;
+    hostName: string;
+    hostPhotoURL?: string;
+    coHosts: string[];
+    speakers: RoomParticipant[];
+    listeners: RoomParticipant[];
+    totalParticipants: number;
+    maxParticipants?: number;
+    scheduledFor?: Date;
+    startedAt?: Date;
+    endedAt?: Date;
+    createdAt: Date;
+    isRecording: boolean;
+    tags: string[];
+    // Engagement metrics
+    peakParticipants: number;
+    handsRaisedCount: number;
+    reactionsCount: number;
+}
+
+/**
+ * Room reaction type
+ */
+export interface RoomReaction {
+    id: string;
+    userId: string;
+    emoji: string;
+    timestamp: Date;
+}
+
+/**
+ * Hand raise request
+ */
+export interface HandRaise {
+    userId: string;
+    displayName: string;
+    photoURL?: string;
+    raisedAt: Date;
+    topic?: string; // What they want to speak about
+}
+
+/**
+ * Room creation form data
+ */
+export interface CreateRoomData {
+    title: string;
+    description?: string;
+    categoryId?: string;
+    visibility: RoomVisibility;
+    scheduledFor?: Date;
+    maxParticipants?: number;
+    tags: string[];
+    allowRecording: boolean;
+}
+
+/**
+ * Room controls state
+ */
+export interface RoomControlsState {
+    isMuted: boolean;
+    isDeafened: boolean;
+    isHandRaised: boolean;
+    isRecording: boolean;
+    showReactions: boolean;
+    showParticipants: boolean;
+    showChat: boolean;
+}
+
+// ============================================
+// Room Categories/Topics
+// ============================================
+
+export const ROOM_CATEGORIES: RoomCategory[] = [
+    { id: 'general', name: 'General', emoji: '💬', color: '#6366F1' },
+    { id: 'ama', name: 'AMA', emoji: '❓', color: '#8B5CF6' },
+    { id: 'workshop', name: 'Workshop', emoji: '🎓', color: '#06B6D4' },
+    { id: 'networking', name: 'Networking', emoji: '🤝', color: '#10B981' },
+    { id: 'discussion', name: 'Discussion', emoji: '🗣️', color: '#F59E0B' },
+    { id: 'celebration', name: 'Celebration', emoji: '🎉', color: '#EC4899' },
+    { id: 'support', name: 'Support', emoji: '💪', color: '#EF4444' },
+    { id: 'learning', name: 'Learning', emoji: '📚', color: '#3B82F6' },
+];
+
+// ============================================
+// Reaction Emojis
+// ============================================
+
+export const ROOM_REACTIONS = [
+    { emoji: '👏', label: 'Clap' },
+    { emoji: '🔥', label: 'Fire' },
+    { emoji: '❤️', label: 'Love' },
+    { emoji: '💯', label: '100' },
+    { emoji: '🎉', label: 'Party' },
+    { emoji: '🤔', label: 'Think' },
+    { emoji: '👍', label: 'Thumbs Up' },
+    { emoji: '✨', label: 'Sparkle' },
+];
+
+// ============================================
+// Default Room Settings
+// ============================================
+
+export const DEFAULT_ROOM_SETTINGS: Partial<CreateRoomData> = {
+    visibility: 'public',
+    maxParticipants: 100,
+    tags: [],
+    allowRecording: false,
+};
+
+// ============================================
+// Helper Functions
+// ============================================
+
+export function getRoomStatusLabel(status: RoomStatus): string {
+    switch (status) {
+        case 'scheduled': return 'Scheduled';
+        case 'live': return 'Live Now';
+        case 'ended': return 'Ended';
+        case 'cancelled': return 'Cancelled';
+        default: return status;
+    }
+}
+
+export function getRoomStatusColor(status: RoomStatus): string {
+    switch (status) {
+        case 'scheduled': return '#F59E0B';
+        case 'live': return '#10B981';
+        case 'ended': return '#6B7280';
+        case 'cancelled': return '#EF4444';
+        default: return '#6B7280';
+    }
+}
+
+export function formatDuration(startedAt: Date): string {
+    const now = new Date();
+    const diff = Math.floor((now.getTime() - startedAt.getTime()) / 1000);
+
+    if (diff < 60) return `${diff}s`;
+    if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+    const hours = Math.floor(diff / 3600);
+    const mins = Math.floor((diff % 3600) / 60);
+    return `${hours}h ${mins}m`;
+}

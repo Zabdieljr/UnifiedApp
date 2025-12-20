@@ -1,0 +1,244 @@
+
+'use client';
+
+import { useEffect, useState, useMemo } from 'react';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, orderBy, query, limit } from 'firebase/firestore';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+    TrendingUp,
+    MessageSquare,
+    Heart,
+    Eye,
+    Flame,
+    Users,
+    Clock
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import Link from 'next/link';
+import { formatDistanceToNow } from 'date-fns';
+import type { Post } from './post-card';
+
+interface TrendingPost {
+    id: string;
+    authorName: string;
+    authorAvatarUrl?: string;
+    content: string;
+    engagementScore: number;
+    likesCount: number;
+    commentsCount: number;
+    views?: number;
+}
+
+function TrendingPostItem({ post, rank }: { post: TrendingPost; rank: number }) {
+    const getInitials = (name: string) => {
+        const parts = name.split(' ');
+        return parts.length > 1
+            ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+            : name.substring(0, 2).toUpperCase();
+    };
+
+    const rankColors = [
+        'from-amber-500 to-yellow-500', // 1st
+        'from-slate-400 to-slate-500',  // 2nd
+        'from-orange-600 to-orange-700', // 3rd
+        'from-muted-foreground/50 to-muted-foreground/70', // 4+
+    ];
+
+    return (
+        <Link
+            href={`/community?post=${post.id}`}
+            className="group flex gap-3 p-3 rounded-lg transition-all duration-300 hover:bg-muted/50"
+        >
+            {/* Rank badge */}
+            <div className={cn(
+                "shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold text-white",
+                "bg-gradient-to-br",
+                rankColors[rank] || rankColors[3]
+            )}>
+                {rank + 1}
+            </div>
+
+            {/* Content */}
+            <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                    <Avatar className="h-5 w-5">
+                        <AvatarImage src={post.authorAvatarUrl} alt={post.authorName} />
+                        <AvatarFallback className="text-[10px]">{getInitials(post.authorName)}</AvatarFallback>
+                    </Avatar>
+                    <span className="text-xs text-muted-foreground truncate">{post.authorName}</span>
+                </div>
+                <p className="text-sm line-clamp-2 group-hover:text-primary transition-colors">
+                    {post.content}
+                </p>
+                <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                        <Heart className="h-3 w-3" />
+                        {post.likesCount}
+                    </span>
+                    <span className="flex items-center gap-1">
+                        <MessageSquare className="h-3 w-3" />
+                        {post.commentsCount}
+                    </span>
+                    {post.views && (
+                        <span className="flex items-center gap-1">
+                            <Eye className="h-3 w-3" />
+                            {post.views}
+                        </span>
+                    )}
+                </div>
+            </div>
+        </Link>
+    );
+}
+
+export function TrendingSidebar() {
+    const firestore = useFirestore();
+
+    // Fetch recent posts for trending calculation
+    const postsQuery = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return query(
+            collection(firestore, 'posts'),
+            orderBy('createdAt', 'desc'),
+            limit(50) // Get last 50 posts for trending calculation
+        );
+    }, [firestore]);
+
+    const { data: posts, isLoading } = useCollection<Post>(postsQuery);
+
+    // Calculate trending posts based on engagement
+    const trendingPosts = useMemo(() => {
+        if (!posts) return [];
+
+        return [...posts]
+            .map(post => ({
+                id: post.id,
+                authorName: post.authorName,
+                authorAvatarUrl: post.authorAvatarUrl,
+                content: post.content,
+                likesCount: post.likedBy?.length || 0,
+                commentsCount: post.commentsCount || 0,
+                views: post.views || 0,
+                engagementScore:
+                    (post.likedBy?.length || 0) * 1 +
+                    (post.commentsCount || 0) * 3 +
+                    (post.reshareCount || 0) * 5 +
+                    (post.views || 0) * 0.1
+            }))
+            .sort((a, b) => b.engagementScore - a.engagementScore)
+            .slice(0, 5);
+    }, [posts]);
+
+    // Mock active users (would come from presence system in production)
+    const activeUsers = [
+        { name: 'María García', avatar: '', online: true },
+        { name: 'Juan López', avatar: '', online: true },
+        { name: 'Ana Martínez', avatar: '', online: false },
+    ];
+
+    if (isLoading) {
+        return (
+            <div className="space-y-4">
+                <Card className="bg-background/60 backdrop-blur-sm">
+                    <CardHeader className="pb-3">
+                        <Skeleton className="h-5 w-32" />
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                        {Array.from({ length: 3 }).map((_, i) => (
+                            <div key={i} className="flex gap-3">
+                                <Skeleton className="h-6 w-6 rounded-full" />
+                                <div className="flex-1 space-y-2">
+                                    <Skeleton className="h-4 w-full" />
+                                    <Skeleton className="h-3 w-3/4" />
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
+
+    return (
+        <div className="space-y-4">
+            {/* Trending Posts */}
+            <Card className="overflow-hidden bg-background/60 backdrop-blur-sm border-muted-foreground/10">
+                <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                        <div className="p-1.5 rounded-lg bg-gradient-to-br from-orange-500 to-red-500">
+                            <Flame className="h-4 w-4 text-white" />
+                        </div>
+                        Trending Now
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="p-0">
+                    {trendingPosts.length > 0 ? (
+                        <div className="divide-y divide-muted-foreground/10">
+                            {trendingPosts.map((post, index) => (
+                                <TrendingPostItem key={post.id} post={post} rank={index} />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className="p-4 text-center text-sm text-muted-foreground">
+                            No trending posts yet
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Active Users */}
+            <Card className="overflow-hidden bg-background/60 backdrop-blur-sm border-muted-foreground/10">
+                <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                        <div className="p-1.5 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500">
+                            <Users className="h-4 w-4 text-white" />
+                        </div>
+                        Active Now
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex flex-wrap gap-2">
+                        {activeUsers.map((user, index) => (
+                            <div
+                                key={index}
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/50 text-sm"
+                            >
+                                <div className="relative">
+                                    <Avatar className="h-5 w-5">
+                                        <AvatarImage src={user.avatar} alt={user.name} />
+                                        <AvatarFallback className="text-[10px]">
+                                            {user.name.split(' ').map(n => n[0]).join('')}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    {user.online && (
+                                        <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full border border-background" />
+                                    )}
+                                </div>
+                                <span className="truncate max-w-[80px]">{user.name.split(' ')[0]}</span>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Quick Stats */}
+            <Card className="overflow-hidden bg-gradient-to-br from-purple-500/10 to-indigo-500/10 border-purple-500/20">
+                <CardContent className="p-4">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 rounded-lg bg-purple-500/20">
+                            <Clock className="h-5 w-5 text-purple-500" />
+                        </div>
+                        <div>
+                            <p className="text-2xl font-bold">{posts?.length || 0}</p>
+                            <p className="text-xs text-muted-foreground">Posts this week</p>
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}

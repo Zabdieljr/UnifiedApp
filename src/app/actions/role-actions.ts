@@ -3,170 +3,20 @@
 import admin, { adminDb, isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { Role, RolePermissions, Permission, DEFAULT_ROLES } from './role-constants';
 
-// Permission types
-export interface Permission {
-    view: boolean;
-    edit: boolean;
-    delete: boolean;
+// Re-export types for convenience (types are stripped at runtime, so this is allowed)
+export type { Role, RolePermissions, Permission };
+// NOTE: DEFAULT_ROLES cannot be re-exported from 'use server' files - import directly from './role-constants'
+
+// Helper to serialize Firebase Timestamps to plain objects
+function serializeRole(role: any): Role {
+    return {
+        ...role,
+        createdAt: role.createdAt?.toDate?.() ? role.createdAt.toDate().toISOString() : role.createdAt,
+        updatedAt: role.updatedAt?.toDate?.() ? role.updatedAt.toDate().toISOString() : role.updatedAt,
+    };
 }
-
-export interface RolePermissions {
-    Dashboard: Permission;
-    CRM: Permission;
-    Contents: Permission;
-    Topics: Permission;
-    'Moon Phase': Permission;
-    Pests: Permission;
-    'Pest ID': Permission;
-    Consultations: Permission;
-    Advisors: Permission;
-    Sponsors: Permission;
-    Media: Permission;
-    Users: Permission;
-    Settings: Permission;
-    Community: Permission;
-}
-
-export interface Role {
-    id?: string;
-    name: string;
-    description: string;
-    permissions: RolePermissions;
-    isSystem?: boolean; // System roles cannot be deleted
-    createdAt?: any;
-    updatedAt?: any;
-}
-
-// Default roles configuration
-export const DEFAULT_ROLES: Role[] = [
-    {
-        name: 'Admin',
-        description: 'Has unrestricted access to all features, including user management and system settings.',
-        isSystem: true,
-        permissions: {
-            Dashboard: { view: true, edit: true, delete: true },
-            CRM: { view: true, edit: true, delete: true },
-            Contents: { view: true, edit: true, delete: true },
-            Topics: { view: true, edit: true, delete: true },
-            'Moon Phase': { view: true, edit: true, delete: true },
-            Pests: { view: true, edit: true, delete: true },
-            'Pest ID': { view: true, edit: true, delete: true },
-            Consultations: { view: true, edit: true, delete: true },
-            Advisors: { view: true, edit: true, delete: true },
-            Sponsors: { view: true, edit: true, delete: true },
-            Media: { view: true, edit: true, delete: true },
-            Users: { view: true, edit: true, delete: true },
-            Settings: { view: true, edit: true, delete: true },
-            Community: { view: true, edit: true, delete: true },
-        },
-    },
-    {
-        name: 'Advisor',
-        description: 'Can manage CRM, consultations, and the content library. Cannot manage users or system-level settings.',
-        isSystem: true,
-        permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: true, edit: true, delete: false },
-            Contents: { view: true, edit: true, delete: true },
-            Topics: { view: true, edit: true, delete: true },
-            'Moon Phase': { view: true, edit: false, delete: false },
-            Pests: { view: true, edit: true, delete: true },
-            'Pest ID': { view: true, edit: false, delete: false },
-            Consultations: { view: true, edit: true, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: true, delete: true },
-        },
-    },
-    {
-        name: 'Moderator',
-        description: 'Can manage and moderate content like Topics and Contents. Cannot manage users or CRM.',
-        isSystem: true,
-        permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: true, edit: true, delete: true },
-            Topics: { view: true, edit: true, delete: true },
-            'Moon Phase': { view: true, edit: false, delete: false },
-            Pests: { view: true, edit: true, delete: true },
-            'Pest ID': { view: true, edit: false, delete: false },
-            Consultations: { view: true, edit: true, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: true, edit: true, delete: true },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: true, delete: true },
-        },
-    },
-    {
-        name: 'Farmer',
-        description: 'Can view the library, submit consultations, and manage their own profile and settings.',
-        isSystem: true,
-        permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: false, edit: false, delete: false },
-            Topics: { view: false, edit: false, delete: false },
-            'Moon Phase': { view: true, edit: false, delete: false },
-            Pests: { view: false, edit: false, delete: false },
-            'Pest ID': { view: true, edit: false, delete: false },
-            Consultations: { view: true, edit: true, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: true, delete: false },
-        },
-    },
-    {
-        name: 'Sponsor',
-        description: 'Can view dashboard analytics and manage sponsor information.',
-        isSystem: true,
-        permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: false, edit: false, delete: false },
-            Topics: { view: false, edit: false, delete: false },
-            'Moon Phase': { view: false, edit: false, delete: false },
-            Pests: { view: false, edit: false, delete: false },
-            'Pest ID': { view: false, edit: false, delete: false },
-            Consultations: { view: false, edit: false, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: true, edit: true, delete: true },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: false, delete: false },
-        },
-    },
-    {
-        name: 'pending',
-        description: 'Default role for new users. No access until an admin assigns a role.',
-        isSystem: true,
-        permissions: {
-            Dashboard: { view: false, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: false, edit: false, delete: false },
-            Topics: { view: false, edit: false, delete: false },
-            'Moon Phase': { view: false, edit: false, delete: false },
-            Pests: { view: false, edit: false, delete: false },
-            'Pest ID': { view: false, edit: false, delete: false },
-            Consultations: { view: false, edit: false, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: false, edit: false, delete: false },
-            Community: { view: false, edit: false, delete: false },
-        },
-    },
-];
 
 // Get all roles from Firestore
 export async function getRolesAction(): Promise<{ roles?: Role[]; error?: string }> {
@@ -183,10 +33,10 @@ export async function getRolesAction(): Promise<{ roles?: Role[]; error?: string
             return { roles: DEFAULT_ROLES };
         }
 
-        const roles: Role[] = rolesSnapshot.docs.map(doc => ({
+        const roles: Role[] = rolesSnapshot.docs.map(doc => serializeRole({
             id: doc.id,
             ...doc.data(),
-        } as Role));
+        }));
 
         return { roles };
     } catch (error: any) {
