@@ -7,10 +7,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { adminDb } from '@/firebase/admin';
 
-// Initialize Stripe
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-    apiVersion: '2025-12-15.clover',
-});
+// Initialize Stripe Helper
+const getStripe = () => {
+    const key = process.env.STRIPE_SECRET_KEY;
+    if (!key) return null;
+    return new Stripe(key, {
+        apiVersion: '2025-12-15.clover',
+    });
+};
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
 
@@ -116,6 +120,9 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
 async function handleInvoicePaid(invoice: Stripe.Invoice) {
     if (!(invoice as any).subscription) return;
 
+    const stripe = getStripe();
+    if (!stripe) return;
+
     const db = adminDb;
     const now = new Date();
 
@@ -145,6 +152,9 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
 
 async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
     if (!(invoice as any).subscription) return;
+
+    const stripe = getStripe();
+    if (!stripe) return;
 
     const db = adminDb;
     const now = new Date();
@@ -203,6 +213,12 @@ function getTierName(tierId: string): string {
 
 // POST handler
 export async function POST(request: NextRequest) {
+    const stripe = getStripe();
+    if (!stripe || !webhookSecret) {
+        console.warn('Stripe not configured (missing key or webhook secret), skipping event processing');
+        return NextResponse.json({ status: 'skipped', reason: 'Stripe not configured' });
+    }
+
     const body = await request.text();
     const signature = request.headers.get('stripe-signature');
 
