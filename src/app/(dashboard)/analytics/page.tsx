@@ -12,6 +12,7 @@ import {
     TimeSeriesDataPoint,
     ANALYTICS_COLORS,
 } from '@/types/analytics';
+import { getAnalyticsDataAction, AnalyticsData } from '@/app/actions/analytics-actions';
 import { HealthScoreRing } from '@/components/analytics/health-score-ring';
 import { ActivityHeatmap, generateMockHeatmapData } from '@/components/analytics/activity-heatmap';
 import { TopContributors, generateMockContributors } from '@/components/analytics/top-contributors';
@@ -21,7 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { RoleBasedGuard } from '@/components/rbac/role-based-guard';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import {
     BarChart3,
     Users,
@@ -168,15 +169,29 @@ export default function AnalyticsDashboardPage() {
     const [period, setPeriod] = useState<AnalyticsPeriod>('30d');
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
-    const [data, setData] = useState<ReturnType<typeof generateMockDashboardData> | null>(null);
+    const [data, setData] = useState<AnalyticsData | null>(null);
+    const [useMockData, setUseMockData] = useState(false);
 
     // Load data
     useEffect(() => {
         const loadData = async () => {
             setIsLoading(true);
-            // Simulate API call
-            await new Promise(resolve => setTimeout(resolve, 1000));
-            setData(generateMockDashboardData());
+            try {
+                const result = await getAnalyticsDataAction(period);
+                if (result.data) {
+                    setData(result.data);
+                    setUseMockData(false);
+                } else {
+                    // Fall back to mock data if real data fails
+                    console.log('Using mock data due to error:', result.error);
+                    setData(generateMockDashboardData());
+                    setUseMockData(true);
+                }
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+                setData(generateMockDashboardData());
+                setUseMockData(true);
+            }
             setIsLoading(false);
         };
         loadData();
@@ -184,8 +199,15 @@ export default function AnalyticsDashboardPage() {
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        setData(generateMockDashboardData());
+        try {
+            const result = await getAnalyticsDataAction(period);
+            if (result.data) {
+                setData(result.data);
+                setUseMockData(false);
+            }
+        } catch (error) {
+            console.error('Error refreshing analytics:', error);
+        }
         setIsRefreshing(false);
     };
 
@@ -262,28 +284,28 @@ export default function AnalyticsDashboardPage() {
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
                             <StatCard
                                 title="Total Members"
-                                value={data.growth.totalMembers}
-                                change={data.growth.memberGrowthRate}
+                                value={data.totalMembers}
+                                change={data.memberGrowthRate}
                                 changeLabel="this month"
                                 icon={Users}
                                 color={ANALYTICS_COLORS.primary}
-                                sparklineData={data.growth.memberGrowthTrend.map(d => d.value)}
+                                sparklineData={data.memberGrowthTrend?.map(d => d.value)}
                                 delay={0}
                             />
                             <StatCard
                                 title="Total Posts"
-                                value={data.engagement.totalPosts}
-                                change={12}
+                                value={data.totalPosts}
+                                change={data.postsGrowthRate}
                                 changeLabel="vs last period"
                                 icon={MessageSquare}
                                 color={ANALYTICS_COLORS.secondary}
-                                sparklineData={data.engagementTrend.map(d => d.value)}
+                                sparklineData={data.engagementTrend?.map(d => d.value)}
                                 delay={0.1}
                             />
                             <StatCard
                                 title="Total Reactions"
-                                value={data.engagement.totalReactions}
-                                change={24}
+                                value={data.totalReactions}
+                                change={data.reactionsGrowthRate}
                                 changeLabel="vs last period"
                                 icon={Heart}
                                 color={ANALYTICS_COLORS.accent}
@@ -291,7 +313,7 @@ export default function AnalyticsDashboardPage() {
                             />
                             <StatCard
                                 title="Retention Rate"
-                                value={`${data.growth.retentionRate}%`}
+                                value={`${data.retentionRate}%`}
                                 change={1.2}
                                 changeLabel="improvement"
                                 icon={TrendingUp}
