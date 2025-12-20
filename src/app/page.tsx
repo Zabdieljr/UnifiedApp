@@ -33,7 +33,7 @@ export default function LoginPage() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
-        router.replace('/dashboard');
+        router.replace('/community');
       } else {
         setIsLoading(false);
       }
@@ -51,7 +51,7 @@ export default function LoginPage() {
         title: 'Login Successful',
         description: "Welcome back!",
       });
-      router.push('/dashboard');
+      router.push('/community');
     } catch (error: any) {
       setError(error.message);
       toast({
@@ -73,7 +73,7 @@ export default function LoginPage() {
         title: 'Login Successful',
         description: "Welcome!",
       });
-      router.push('/dashboard');
+      router.push('/community');
     } catch (error: any) {
       setError(error.message);
       toast({
