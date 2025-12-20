@@ -4,6 +4,7 @@
 import { z } from 'zod';
 import admin, { adminAuth, adminDb, adminStorage, isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
+import { createNotificationAction } from '@/app/actions/notification-actions';
 
 // import { Pest } from '@/app/(dashboard)/pests/page'; // Removed circular dependency
 export interface Pest {
@@ -1658,6 +1659,27 @@ export async function toggleLikeAction(values: z.infer<typeof toggleLikeSchema>)
         });
 
         revalidatePath('/community');
+
+        // Send notification to post author (if it's a new like, not unlike)
+        const postDoc = await postRef.get();
+        const postData = postDoc.data();
+        if (postData?.authorId && postData.authorId !== userId && postData.likedBy?.includes(userId)) {
+            // Get liker's info
+            const likerDoc = await adminDb.collection('users').doc(userId).get();
+            const likerData = likerDoc.data();
+            createNotificationAction({
+                userId: postData.authorId,
+                type: 'like',
+                priority: 'low',
+                title: 'New like on your post',
+                message: `${likerData?.displayName || 'Someone'} liked your post.`,
+                actorId: userId,
+                actorName: likerData?.displayName,
+                actorPhotoURL: likerData?.photoURL,
+                actionUrl: `/community`,
+            }).catch(console.error); // Fire and forget
+        }
+
         return { success: true };
     } catch (error: any) {
         console.error(`Error toggling like for post ${postId}:`, error);
@@ -1706,6 +1728,26 @@ export async function addOrUpdateReactionAction(values: z.infer<typeof reactionS
         });
 
         revalidatePath('/community');
+
+        // Send notification to post author for reaction
+        const postDoc = await postRef.get();
+        const postData = postDoc.data();
+        if (postData?.authorId && postData.authorId !== userId) {
+            const reactorDoc = await adminDb.collection('users').doc(userId).get();
+            const reactorData = reactorDoc.data();
+            createNotificationAction({
+                userId: postData.authorId,
+                type: 'like',
+                priority: 'low',
+                title: 'New reaction on your post',
+                message: `${reactorData?.displayName || 'Someone'} reacted ${reaction} to your post.`,
+                actorId: userId,
+                actorName: reactorData?.displayName,
+                actorPhotoURL: reactorData?.photoURL,
+                actionUrl: `/community`,
+            }).catch(console.error);
+        }
+
         return { success: true };
     } catch (error: any) {
         console.error(`Error adding reaction to post ${postId}:`, error);
@@ -1845,6 +1887,24 @@ export async function createCommentAction(values: z.infer<typeof createCommentSc
         await postRef.update({ commentsCount: admin.firestore.FieldValue.increment(1) });
 
         revalidatePath('/community');
+
+        // Send notification to post author for new comment
+        const postDoc = await postRef.get();
+        const postData = postDoc.data();
+        if (postData?.authorId && postData.authorId !== user.uid) {
+            createNotificationAction({
+                userId: postData.authorId,
+                type: 'comment',
+                priority: 'medium',
+                title: 'New comment on your post',
+                message: `${user.displayName || 'Someone'} commented: "${content.substring(0, 50)}${content.length > 50 ? '...' : ''}"`,
+                actorId: user.uid,
+                actorName: user.displayName || 'Someone',
+                actorPhotoURL: user.photoURL || undefined,
+                actionUrl: `/community`,
+            }).catch(console.error);
+        }
+
         return { success: true };
     } catch (error: any) {
         console.error('Error creating comment:', error);

@@ -6,13 +6,15 @@ import Link from 'next/link';
 import { CourseCard } from '@/components/academy/course-card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, Filter, Sparkles, Loader2, Database, Clapperboard } from 'lucide-react';
+import { Search, Filter, Sparkles, Loader2, Database, Clapperboard, Lock } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Course } from '@/types/academy';
 import { academyService } from '@/services/academy-service';
 import { seedAcademyData } from '@/lib/seed-academy';
 import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase/provider';
+import { useSubscription } from '@/context/subscription-context';
+import { Badge } from '@/components/ui/badge';
 
 export default function AcademyPage() {
     const [courses, setCourses] = useState<Course[]>([]);
@@ -21,6 +23,10 @@ export default function AcademyPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('all');
     const { toast } = useToast();
+    const { canUseFeature } = useSubscription();
+
+    // Check subscription access for premium courses
+    const canAccessPremiumCourses = canUseFeature('premium_courses');
 
     const fetchCourses = async () => {
         setLoading(true);

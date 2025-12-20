@@ -25,9 +25,11 @@ import {
     Filter,
     Video,
     Plus,
+    Lock,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { useSubscription } from '@/context/subscription-context';
 
 // Mock live streams
 function generateMockStreams(): LiveStream[] {
@@ -241,6 +243,10 @@ export default function LivePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedCategory, setSelectedCategory] = useState<StreamCategory | null>(null);
+    const { canUseFeature } = useSubscription();
+
+    // Check subscription access for live studio
+    const canAccessLiveStudio = canUseFeature('live_studio');
 
     useEffect(() => {
         const loadStreams = async () => {
@@ -268,6 +274,10 @@ export default function LivePage() {
     };
 
     const handleGoLive = () => {
+        if (!canAccessLiveStudio) {
+            router.push('/pricing');
+            return;
+        }
         router.push('/live/studio');
     };
 

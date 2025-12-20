@@ -1,19 +1,25 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useUser } from '@/firebase';
 import {
-    Notification,
     NotificationType,
     getNotificationConfig,
     formatNotificationTime,
-    getUnreadCount,
     NOTIFICATION_CONFIG,
 } from '@/types/notifications';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import type { NotificationDoc } from '@/app/actions/notification-actions';
+import {
+    getNotificationsAction,
+    markNotificationReadAction,
+    markAllNotificationsReadAction,
+    archiveNotificationAction,
+    clearAllNotificationsAction,
+    createTestNotificationAction,
+} from '@/app/actions/notification-actions';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
@@ -23,53 +29,25 @@ import {
     CheckCheck,
     Settings,
     Trash2,
-    Archive,
     Filter,
-    Search,
     BellOff,
-    Mail,
-    Smartphone,
+    Plus,
+    Loader2,
+    RefreshCw,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-
-// Generate mock notifications
-function generateMockNotifications(): Notification[] {
-    const now = new Date();
-    const types: NotificationType[] = [
-        'stream_live', 'consultation_booked', 'credit_earned', 'achievement',
-        'follow', 'comment', 'like', 'course_complete', 'message', 'system', 'badge_earned',
-    ];
-
-    return Array.from({ length: 20 }, (_, i) => {
-        const type = types[i % types.length];
-        const config = NOTIFICATION_CONFIG[type];
-        const daysAgo = Math.floor(i / 3);
-        const hoursAgo = (i % 3) * 4;
-
-        return {
-            id: `notif-${i}`,
-            type,
-            priority: i < 3 ? 'high' : i < 8 ? 'medium' : 'low',
-            title: config.defaultTitle,
-            message: `This is a ${type.replace(/_/g, ' ')} notification message #${i + 1}`,
-            timestamp: new Date(now.getTime() - (daysAgo * 24 + hoursAgo) * 60 * 60 * 1000),
-            isRead: i > 4,
-            isArchived: false,
-            actorName: i % 2 === 0 ? `User ${i}` : undefined,
-            actionUrl: i % 3 === 0 ? '/dashboard' : undefined,
-        };
-    });
-}
+import { useToast } from '@/hooks/use-toast';
 
 // Group notifications by date
-function groupByDate(notifications: Notification[]): Record<string, Notification[]> {
-    const groups: Record<string, Notification[]> = {};
+function groupByDate(notifications: NotificationDoc[]): Record<string, NotificationDoc[]> {
+    const groups: Record<string, NotificationDoc[]> = {};
     const now = new Date();
 
     notifications.forEach(n => {
-        const diff = now.getTime() - n.timestamp.getTime();
+        const timestamp = n.timestamp instanceof Date ? n.timestamp : new Date(n.timestamp);
+        const diff = now.getTime() - timestamp.getTime();
         const days = Math.floor(diff / (24 * 60 * 60 * 1000));
 
         let key: string;
@@ -87,37 +65,108 @@ function groupByDate(notifications: Notification[]): Record<string, Notification
 }
 
 export default function NotificationsPage() {
-    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const { user } = useUser();
+    const [notifications, setNotifications] = useState<NotificationDoc[]>([]);
     const [selectedType, setSelectedType] = useState<NotificationType | 'all'>('all');
     const [showUnreadOnly, setShowUnreadOnly] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isActionLoading, setIsActionLoading] = useState(false);
+    const { toast } = useToast();
 
+    // Fetch notifications on mount and when user changes
     useEffect(() => {
-        setNotifications(generateMockNotifications());
-    }, []);
+        if (user?.uid) {
+            fetchNotifications();
+        } else {
+            setIsLoading(false);
+        }
+    }, [user?.uid]);
 
-    const unreadCount = getUnreadCount(notifications);
+    const fetchNotifications = async () => {
+        if (!user?.uid) return;
+        setIsLoading(true);
+        const result = await getNotificationsAction(user.uid, 100);
+        if (result.notifications) {
+            setNotifications(result.notifications);
+        } else if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
+        setIsLoading(false);
+    };
 
-    const handleMarkRead = (id: string) => {
+    const unreadCount = notifications.filter(n => !n.isRead).length;
+
+    const handleMarkRead = async (id: string) => {
+        if (!user?.uid) return;
+        // Optimistic update
         setNotifications(prev => prev.map(n =>
             n.id === id ? { ...n, isRead: true } : n
         ));
+        const result = await markNotificationReadAction(user.uid, id);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            fetchNotifications(); // Revert on error
+        }
     };
 
-    const handleMarkAllRead = () => {
+    const handleMarkAllRead = async () => {
+        if (!user?.uid || unreadCount === 0) return;
+        setIsActionLoading(true);
+        // Optimistic update
         setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+        const result = await markAllNotificationsReadAction(user.uid);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            fetchNotifications();
+        } else {
+            toast({ title: 'Success', description: `Marked ${result.count} notifications as read.` });
+        }
+        setIsActionLoading(false);
     };
 
-    const handleArchive = (id: string) => {
+    const handleArchive = async (id: string) => {
+        if (!user?.uid) return;
+        // Optimistic update
         setNotifications(prev => prev.filter(n => n.id !== id));
+        const result = await archiveNotificationAction(user.uid, id);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            fetchNotifications();
+        }
     };
 
-    const handleClearAll = () => {
+    const handleClearAll = async () => {
+        if (!user?.uid || notifications.length === 0) return;
+        setIsActionLoading(true);
+        const count = notifications.length;
         setNotifications([]);
+        const result = await clearAllNotificationsAction(user.uid);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            fetchNotifications();
+        } else {
+            toast({ title: 'Cleared', description: `Archived ${count} notifications.` });
+        }
+        setIsActionLoading(false);
+    };
+
+    const handleCreateTest = async () => {
+        if (!user?.uid) return;
+        setIsActionLoading(true);
+        const types: NotificationType[] = ['follow', 'comment', 'like', 'message', 'achievement', 'credit_earned'];
+        const randomType = types[Math.floor(Math.random() * types.length)];
+        const result = await createTestNotificationAction(user.uid, randomType);
+        if (result.error) {
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        } else {
+            toast({ title: 'Created', description: `Test ${randomType} notification created.` });
+            fetchNotifications();
+        }
+        setIsActionLoading(false);
     };
 
     // Filter notifications
     const filteredNotifications = notifications.filter(n => {
-        if (n.isArchived) return false;
         if (showUnreadOnly && n.isRead) return false;
         if (selectedType !== 'all' && n.type !== selectedType) return false;
         return true;
@@ -127,6 +176,16 @@ export default function NotificationsPage() {
 
     // Get unique notification types for filter
     const uniqueTypes = [...new Set(notifications.map(n => n.type))];
+
+    if (!user) {
+        return (
+            <Card className="py-16 text-center">
+                <BellOff className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
+                <h3 className="text-lg font-medium mb-2">Sign in required</h3>
+                <p className="text-muted-foreground">Please sign in to view your notifications.</p>
+            </Card>
+        );
+    }
 
     return (
         <div className="space-y-6">
@@ -144,14 +203,22 @@ export default function NotificationsPage() {
                     </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <Button variant="outline" onClick={fetchNotifications} disabled={isLoading} className="gap-2">
+                        <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
+                        Refresh
+                    </Button>
+                    <Button variant="outline" onClick={handleCreateTest} disabled={isActionLoading} className="gap-2">
+                        <Plus className="h-4 w-4" />
+                        Test
+                    </Button>
                     {unreadCount > 0 && (
-                        <Button variant="outline" onClick={handleMarkAllRead} className="gap-2">
+                        <Button variant="outline" onClick={handleMarkAllRead} disabled={isActionLoading} className="gap-2">
                             <CheckCheck className="h-4 w-4" />
                             Mark all as read
                         </Button>
                     )}
-                    <Button variant="outline" onClick={handleClearAll} className="gap-2">
+                    <Button variant="outline" onClick={handleClearAll} disabled={isActionLoading || notifications.length === 0} className="gap-2">
                         <Trash2 className="h-4 w-4" />
                         Clear all
                     </Button>
@@ -216,7 +283,12 @@ export default function NotificationsPage() {
 
                 {/* Notifications list */}
                 <div className="lg:col-span-3 space-y-6">
-                    {Object.keys(groupedNotifications).length > 0 ? (
+                    {isLoading ? (
+                        <Card className="py-16 text-center">
+                            <Loader2 className="h-8 w-8 mx-auto mb-4 animate-spin text-muted-foreground" />
+                            <p className="text-muted-foreground">Loading notifications...</p>
+                        </Card>
+                    ) : Object.keys(groupedNotifications).length > 0 ? (
                         Object.entries(groupedNotifications).map(([dateGroup, notifs]) => (
                             <div key={dateGroup}>
                                 <h3 className="text-sm font-medium text-muted-foreground mb-3">{dateGroup}</h3>
@@ -225,6 +297,9 @@ export default function NotificationsPage() {
                                         <AnimatePresence>
                                             {notifs.map((notification, i) => {
                                                 const config = getNotificationConfig(notification.type);
+                                                const timestamp = notification.timestamp instanceof Date
+                                                    ? notification.timestamp
+                                                    : new Date(notification.timestamp);
                                                 return (
                                                     <motion.div
                                                         key={notification.id}
@@ -269,7 +344,7 @@ export default function NotificationsPage() {
                                                                     </p>
                                                                 </div>
                                                                 <span className="text-xs text-muted-foreground shrink-0">
-                                                                    {formatNotificationTime(notification.timestamp)}
+                                                                    {formatNotificationTime(timestamp)}
                                                                 </span>
                                                             </div>
 
@@ -323,9 +398,13 @@ export default function NotificationsPage() {
                         <Card className="py-16 text-center">
                             <BellOff className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
                             <h3 className="text-lg font-medium mb-2">No notifications</h3>
-                            <p className="text-muted-foreground">
+                            <p className="text-muted-foreground mb-4">
                                 {showUnreadOnly ? "No unread notifications" : "You're all caught up!"}
                             </p>
+                            <Button variant="outline" onClick={handleCreateTest} className="gap-2">
+                                <Plus className="h-4 w-4" />
+                                Create Test Notification
+                            </Button>
                         </Card>
                     )}
                 </div>

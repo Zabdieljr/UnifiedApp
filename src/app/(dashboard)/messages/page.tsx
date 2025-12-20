@@ -72,7 +72,7 @@ export default function MessagesPage() {
 
                 {/* Real conversation list from Firebase */}
                 <div className="flex-1 overflow-y-auto">
-                    <ConversationList />
+                    <ConversationList searchQuery={searchQuery} />
                 </div>
             </div>
 

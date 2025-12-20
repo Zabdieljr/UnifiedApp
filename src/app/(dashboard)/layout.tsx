@@ -21,11 +21,13 @@ import {
 } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { Button } from '@/components/ui/button';
-import { Search, Loader2 } from 'lucide-react';
+import { Search, Loader2, Bell } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState } from 'react';
 import { updateLastSignInTimeAction } from '@/app/actions';
+import { getUnreadNotificationCountAction } from '@/app/actions/notification-actions';
 import { PendingApprovalPage } from '@/components/pending-approval-page';
 import { useUser, useFirebase, useRTDB, useRole } from '@/firebase';
 import { FloatingChat } from '@/components/chat/floating-chat';
@@ -41,6 +43,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
     const { user, isUserLoading } = useUser();
     const { userRole, isRoleLoading } = useRole();
     const [isSignInTimeUpdated, setIsSignInTimeUpdated] = useState(false);
+    const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
     useEffect(() => {
         if (!isUserLoading && !user) {
@@ -58,6 +61,21 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
             });
         }
     }, [user, isSignInTimeUpdated]);
+
+    // Fetch unread notification count
+    useEffect(() => {
+        if (!user) return;
+
+        const fetchCount = async () => {
+            const result = await getUnreadNotificationCountAction(user.uid);
+            setUnreadNotificationCount(result.count || 0);
+        };
+
+        fetchCount();
+        // Poll every 30 seconds
+        const interval = setInterval(fetchCount, 30000);
+        return () => clearInterval(interval);
+    }, [user]);
 
     useEffect(() => {
         if (!user || !rtdb) return;
@@ -162,6 +180,22 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                             </form>
                         )}
                     </div>
+                    {/* Notification Bell */}
+                    {!isPending && (
+                        <Link href="/notifications">
+                            <Button variant="ghost" size="icon" className="relative">
+                                <Bell className="h-5 w-5" />
+                                {unreadNotificationCount > 0 && (
+                                    <Badge
+                                        variant="destructive"
+                                        className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full p-0 text-xs"
+                                    >
+                                        {unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}
+                                    </Badge>
+                                )}
+                            </Button>
+                        </Link>
+                    )}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="secondary" size="icon" className="rounded-full">
