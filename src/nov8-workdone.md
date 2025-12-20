@@ -1,7 +1,7 @@
 
 # Work Done Report - November 8th
 
-This document tracks the tasks completed and the plan for upcoming work on the MYKYWA application.
+This document tracks the tasks completed and the plan for upcoming work on the BEZA UnifiedAPP application.
 
 ---
 

@@ -1,7 +1,7 @@
 
 # Progress Report: November 18 - 26
 
-This document tracks all completed tasks, new features, critical bug fixes, and general improvements made to the MYKYWA application during this period. Each entry will correspond to a set of changes applied to the codebase.
+This document tracks all completed tasks, new features, critical bug fixes, and general improvements made to the BEZA UnifiedAPP application during this period. Each entry will correspond to a set of changes applied to the codebase.
 
 ---
 

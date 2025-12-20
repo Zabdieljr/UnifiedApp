@@ -15,7 +15,7 @@
 ## Style Guidelines:
 
 - Background Gradient: Purple to Light Purple (#8B5CF6 to #D8B4FE linear gradient from top-left to bottom-right) for full-screen depth and immersion.
-- App Logo/Title: Vibrant Purple (#A855F7) "MYKYWA" text for branding emphasis.
+- App Logo/Title: Vibrant Purple (#A855F7) "BEZA UnifiedAPP" text for branding emphasis.
 - Form Card: Pure White (#FFFFFF) container for login fields, providing high contrast against the gradient.
 - Field Labels & Placeholders: Medium Gray (#9CA3AF) subtle text like "Email", "Enter your email", and "Remember me" for hierarchy.
 - Primary Button (Sign In): Solid Purple (#7C3AED) call-to-action button with white text overlay.
@@ -26,7 +26,7 @@
 - A modern and intuitive layout with a focus on usability and easy navigation. Prioritize important information and provide a clear hierarchy.
 - Subtle transitions and animations to enhance user experience and guide user interactions.
 - Background Gradient: Purple to Light Purple (#8B5CF6 to #D8B4FE linear gradient from top-left to bottom-right) for full-screen depth and immersion.
-- App Logo/Title: Vibrant Purple (#A855F7) "MYKYWA" text for branding emphasis.
+- App Logo/Title: Vibrant Purple (#A855F7) "BEZA UnifiedAPP" text for branding emphasis.
 - Form Card: Pure White (#FFFFFF) container for login fields, providing high contrast against the gradient.
 - Field Labels & Placeholders: Medium Gray (#9CA3AF) subtle text like "Email", "Enter your email", and "Remember me" for hierarchy.
 - Primary Button (Sign In): Solid Purple (#7C3AED) call-to-action button with white text overlay.

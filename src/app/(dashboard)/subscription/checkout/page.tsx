@@ -113,12 +113,12 @@ function CheckoutContent() {
                                                 <div>
                                                     <h3 className="font-semibold flex items-center gap-2">
                                                         {tier.name}
-                                                        {tier.popular && (
-                                                            <Badge className="bg-amber-500 text-black">Popular</Badge>
+                                                        {tier.badge && (
+                                                            <Badge className="bg-amber-500 text-black">{tier.badge}</Badge>
                                                         )}
                                                     </h3>
                                                     <p className="text-sm text-muted-foreground">
-                                                        {tier.description}
+                                                        {tier.tagline}
                                                     </p>
                                                 </div>
                                             </div>

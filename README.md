@@ -1,6 +1,6 @@
-# MYKYWA - Smart Farming Companion
+# BEZA UnifiedAPP - Smart Farming Companion
 
-Am Zabdiel Welcome to MYKYWA, a comprehensive web application designed to be a smart companion for modern farmers and agricultural professionals. It provides a suite of tools to manage farm operations, identify pests, consult with experts, and access a library of agricultural knowledge.
+Am Zabdiel Welcome to BEZA UnifiedAPP, a comprehensive web application designed to be a smart companion for modern farmers and agricultural professionals. It provides a suite of tools to manage farm operations, identify pests, consult with experts, and access a library of agricultural knowledge.
 
 ## About The Project
 
