@@ -194,7 +194,7 @@ function ConsultantCard({ consultant, onBook }: { consultant: ConsultantProfile;
     );
 }
 
-import { getExpertsAction, getUserConsultationsAction, bookConsultationAction } from '@/app/actions/consultation-actions';
+import { getExpertsAction, getUserConsultationsAction, bookConsultationAction, getUserCreditsAction } from '@/app/actions/consultation-actions';
 
 // ... imports ...
 
@@ -204,6 +204,7 @@ export default function VideoConsultationsPage() {
     const { toast } = useToast();
     const [consultants, setConsultants] = useState<ConsultantProfile[]>([]);
     const [consultations, setConsultations] = useState<Consultation[]>([]);
+    const [userCredits, setUserCredits] = useState<number>(0);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedConsultant, setSelectedConsultant] = useState<ConsultantProfile | null>(null);
@@ -213,13 +214,15 @@ export default function VideoConsultationsPage() {
         setIsLoading(true);
 
         try {
-            const [expertsRes, consultationsRes] = await Promise.all([
+            const [expertsRes, consultationsRes, creditsRes] = await Promise.all([
                 getExpertsAction(),
-                getUserConsultationsAction(user.uid)
+                getUserConsultationsAction(user.uid),
+                getUserCreditsAction(user.uid)
             ]);
 
             if (expertsRes.experts) setConsultants(expertsRes.experts);
             if (consultationsRes.consultations) setConsultations(consultationsRes.consultations);
+            setUserCredits(creditsRes.credits);
 
         } catch (error) {
             console.error(error);
@@ -371,7 +374,12 @@ export default function VideoConsultationsPage() {
             </div>
 
             {selectedConsultant && (
-                <ConsultationBooking consultant={selectedConsultant} onBook={handleBook} onClose={() => setSelectedConsultant(null)} />
+                <ConsultationBooking
+                    consultant={selectedConsultant}
+                    onBook={handleBook}
+                    onClose={() => setSelectedConsultant(null)}
+                    userCredits={userCredits}
+                />
             )}
         </div>
     );

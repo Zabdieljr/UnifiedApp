@@ -121,17 +121,23 @@ service cloud.firestore {
       }
     }
 
-    // Rules for the 'consultations' collection
+    // Rules for the 'consultations' collection (video consultations)
     match /consultations/{consultationId} {
         // Allow any authenticated user to list all consultations. The client will filter.
         allow list: if request.auth != null;
-        // A user can read a consultation if they created it, or if they are an admin/advisor.
-        allow get: if request.auth != null && (isAdmin() || isAdvisor() || request.auth.uid == resource.data.userId);
-        // Any authenticated user can create a consultation.
+        // A user can read a consultation if they are a participant (client or consultant), admin, or advisor
+        allow get: if request.auth != null && 
+          (isAdmin() || isAdvisor() || 
+           request.auth.uid == resource.data.clientId || 
+           request.auth.uid == resource.data.consultantId);
+        // Any authenticated user can create a consultation (booking)
         allow create: if request.auth != null;
-        // Admins or Advisors can update consultations.
-        allow update: if request.auth != null && (isAdmin() || isAdvisor());
-        // Only Admins can delete consultations.
+        // Participants, Admins, or Advisors can update consultations (e.g., change status to in-progress)
+        allow update: if request.auth != null && 
+          (isAdmin() || isAdvisor() || 
+           request.auth.uid == resource.data.clientId || 
+           request.auth.uid == resource.data.consultantId);
+        // Only Admins can delete consultations
         allow delete: if isAdmin();
     }
     

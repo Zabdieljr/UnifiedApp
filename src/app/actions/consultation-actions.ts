@@ -72,12 +72,29 @@ export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[]
     }
 }
 
+export async function getUserCreditsAction(userId: string): Promise<{ credits: number, error?: string }> {
+    try {
+        const userDoc = await adminDb.collection('users').doc(userId).get();
+        if (!userDoc.exists) {
+            return { credits: 0 };
+        }
+        const credits = userDoc.data()?.credits || 0;
+        return { credits };
+    } catch (error: any) {
+        console.error('Error fetching user credits:', error);
+        return { credits: 0, error: error.message };
+    }
+}
+
 export async function getUserConsultationsAction(userId: string): Promise<{ consultations: Consultation[], error?: string }> {
+    console.log('[getUserConsultationsAction] Fetching for userId:', userId);
     try {
         const snapshot = await adminDb.collection('consultations')
             .where('clientId', '==', userId)
             .orderBy('scheduledAt', 'desc')
             .get();
+
+        console.log('[getUserConsultationsAction] Found', snapshot.docs.length, 'consultations');
 
         const consultations = snapshot.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => ({
             id: doc.id,

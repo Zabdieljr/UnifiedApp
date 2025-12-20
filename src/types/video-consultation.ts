@@ -112,6 +112,12 @@ export interface Consultation {
     rating?: number;
     feedback?: string;
 
+    // Tracking (optional)
+    peakParticipants?: number;
+    handsRaisedCount?: number;
+    reactionsCount?: number;
+    cost?: number; // Credits spent
+
     createdAt: Date;
     updatedAt: Date;
 }

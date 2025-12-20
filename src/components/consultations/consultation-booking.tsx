@@ -44,7 +44,7 @@ import Link from 'next/link';
 
 interface ConsultationBookingProps {
     consultant: ConsultantProfile;
-    onBook: (booking: BookingRequest) => void;
+    onBook: (booking: BookingRequest) => Promise<void>;
     onClose: () => void;
     userCredits?: number;
     onTopUp?: () => void;
@@ -291,14 +291,9 @@ export function ConsultationBooking({
         const [hours, mins] = selectedTime.split(':').map(Number);
         const scheduledAt = setMinutes(setHours(selectedDate, hours), mins);
 
-        // Simulate booking and credit deduction
-        await new Promise(resolve => setTimeout(resolve, 1500));
-
-        setBookingComplete(true);
-
-        // Call onBook after animation
-        setTimeout(() => {
-            onBook({
+        try {
+            // Call the actual booking action
+            await onBook({
                 consultantId: consultant.userId,
                 scheduledAt,
                 duration,
@@ -307,7 +302,15 @@ export function ConsultationBooking({
                 description,
                 timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             });
-        }, 2000);
+
+            // Only show success after booking completes
+            setBookingComplete(true);
+        } catch (error) {
+            console.error('Booking failed:', error);
+            // Error handling is done by the parent component via toast
+        } finally {
+            setIsBooking(false);
+        }
     };
 
     const canProceed = () => {
