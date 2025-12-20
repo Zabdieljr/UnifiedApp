@@ -309,7 +309,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         if (mediaItem.url.match(/\.(jpeg|jpg|gif|png)$/) || mediaItem.url.startsWith('data:image')) {
           return (
             <div className="relative aspect-video w-full overflow-hidden rounded-lg border">
-              <Image src={mediaItem.url} alt="Post image" fill className="object-cover" data-ai-hint="user generated content" />
+              <Image src={mediaItem.url} alt="Post image" fill className="object-cover" data-ai-hint="user generated content" sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw" />
             </div>
           );
         }
