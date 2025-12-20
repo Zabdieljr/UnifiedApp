@@ -188,8 +188,8 @@ export function CheckoutDialog({
 
     const isPurchase = !!pkg;
     const price = isPurchase
-        ? pkg!.price
-        : isYearly ? plan!.yearlyPrice : plan!.monthlyPrice;
+        ? (pkg?.price ?? 0)
+        : isYearly ? (plan?.yearlyPrice ?? 0) : (plan?.monthlyPrice ?? 0);
     const discount = promoApplied ? price * 0.1 : 0;
     const total = price - discount;
 
@@ -236,16 +236,16 @@ export function CheckoutDialog({
                             <Card className="mb-6 bg-gradient-to-br from-violet-500/10 to-purple-500/10 border-violet-500/20">
                                 <CardContent className="p-4">
                                     <div className="flex items-center gap-4">
-                                        <div className="text-3xl">{isPurchase ? pkg!.icon : '⭐'}</div>
+                                        <div className="text-3xl">{isPurchase ? pkg?.icon : '⭐'}</div>
                                         <div className="flex-1">
                                             <h4 className="font-semibold">
-                                                {isPurchase ? pkg!.name : plan!.name}
+                                                {isPurchase ? pkg?.name : plan?.name}
                                                 {!isPurchase && (isYearly ? ' (Yearly)' : ' (Monthly)')}
                                             </h4>
                                             <p className="text-sm text-muted-foreground">
                                                 {isPurchase
-                                                    ? `${pkg!.credits} credits ${pkg!.bonusCredits > 0 ? `+ ${pkg!.bonusCredits} bonus` : ''}`
-                                                    : `${plan!.creditsPerMonth} credits/month`}
+                                                    ? `${pkg?.credits ?? 0} credits ${(pkg?.bonusCredits ?? 0) > 0 ? `+ ${pkg?.bonusCredits} bonus` : ''}`
+                                                    : `${plan?.creditsPerMonth ?? 0} credits/month`}
                                             </p>
                                         </div>
                                         <div className="text-xl font-bold">${price.toFixed(2)}</div>
@@ -376,14 +376,14 @@ export function CheckoutDialog({
                                 <h3 className="text-2xl font-bold mb-2">Purchase Complete! 🎉</h3>
                                 <p className="text-muted-foreground mb-4">
                                     {isPurchase
-                                        ? `${pkg!.credits + pkg!.bonusCredits} credits have been added to your wallet`
-                                        : `Your ${plan!.name} subscription is now active`}
+                                        ? `${(pkg?.credits ?? 0) + (pkg?.bonusCredits ?? 0)} credits have been added to your wallet`
+                                        : `Your ${plan?.name ?? 'Subscription'} subscription is now active`}
                                 </p>
 
-                                {isPurchase && pkg!.bonusCredits > 0 && (
+                                {isPurchase && (pkg?.bonusCredits ?? 0) > 0 && (
                                     <Badge className="bg-green-500/10 text-green-600 border-green-500/20 gap-1">
                                         <Gift className="h-3 w-3" />
-                                        +{pkg!.bonusCredits} bonus credits received!
+                                        +{pkg?.bonusCredits} bonus credits received!
                                     </Badge>
                                 )}
                             </motion.div>

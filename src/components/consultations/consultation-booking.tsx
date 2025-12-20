@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { ConsultantProfile, AvailabilitySlot, CONSULTATION_DURATIONS, BookingRequest } from '@/types/video-consultation';
+import { calculateCreditCost, CREDIT_RATES } from '@/types/credits';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -11,15 +12,14 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Progress } from '@/components/ui/progress';
 import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
-    DialogFooter,
 } from '@/components/ui/dialog';
 import {
     Star,
@@ -28,21 +28,26 @@ import {
     Calendar as CalendarIcon,
     ChevronLeft,
     ChevronRight,
-    Check,
     Sparkles,
     MessageSquare,
-    Award,
     Shield,
-    Zap,
+    Coins,
+    AlertCircle,
+    Plus,
+    Check,
+    Loader2,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { format, addDays, isSameDay, setHours, setMinutes } from 'date-fns';
+import { format, addDays, setHours, setMinutes } from 'date-fns';
+import Link from 'next/link';
 
 interface ConsultationBookingProps {
     consultant: ConsultantProfile;
     onBook: (booking: BookingRequest) => void;
     onClose: () => void;
+    userCredits?: number;
+    onTopUp?: () => void;
 }
 
 // Time slot button
@@ -66,7 +71,7 @@ function TimeSlot({
                 isAvailable
                     ? isSelected
                         ? "bg-primary text-primary-foreground shadow-lg scale-105"
-                        : "bg-muted hover:bg-muted/80 hover:scale-102"
+                        : "bg-muted hover:bg-muted/80"
                     : "bg-muted/50 text-muted-foreground/50 cursor-not-allowed"
             )}
         >
@@ -104,10 +109,6 @@ function ConsultantHeader({ consultant }: { consultant: ConsultantProfile }) {
                         <Video className="h-4 w-4" />
                         <span>{consultant.totalConsultations} sessions</span>
                     </div>
-                    <div className="flex items-center gap-1 text-muted-foreground">
-                        <Clock className="h-4 w-4" />
-                        <span>{consultant.responseTime}</span>
-                    </div>
                 </div>
 
                 <div className="flex flex-wrap gap-1.5 mt-3">
@@ -119,12 +120,14 @@ function ConsultantHeader({ consultant }: { consultant: ConsultantProfile }) {
                 </div>
             </div>
 
-            {consultant.hourlyRate && (
-                <div className="text-right">
-                    <div className="text-2xl font-bold text-primary">${consultant.hourlyRate}</div>
-                    <div className="text-xs text-muted-foreground">per hour</div>
+            {/* Credit rate instead of hourly */}
+            <div className="text-right">
+                <div className="flex items-center gap-1 text-2xl font-bold text-primary">
+                    <Coins className="h-5 w-5" />
+                    {CREDIT_RATES.minuteRate}
                 </div>
-            )}
+                <div className="text-xs text-muted-foreground">credits/min</div>
+            </div>
         </div>
     );
 }
@@ -148,10 +151,89 @@ function StepIndicator({ currentStep, totalSteps }: { currentStep: number; total
     );
 }
 
+// Credit cost display component
+function CreditCostDisplay({
+    creditCost,
+    userCredits,
+    onTopUp,
+}: {
+    creditCost: number;
+    userCredits: number;
+    onTopUp?: () => void;
+}) {
+    const hasEnough = userCredits >= creditCost;
+    const shortage = creditCost - userCredits;
+
+    return (
+        <div className={cn(
+            "p-4 rounded-xl border-2 transition-all",
+            hasEnough
+                ? "bg-green-500/10 border-green-500/30"
+                : "bg-amber-500/10 border-amber-500/30"
+        )}>
+            <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                    <div className={cn(
+                        "h-10 w-10 rounded-xl flex items-center justify-center",
+                        hasEnough ? "bg-green-500/20" : "bg-amber-500/20"
+                    )}>
+                        <Coins className={cn(
+                            "h-5 w-5",
+                            hasEnough ? "text-green-500" : "text-amber-500"
+                        )} />
+                    </div>
+                    <div>
+                        <p className="font-medium">Session Cost</p>
+                        <p className="text-sm text-muted-foreground">
+                            {CREDIT_RATES.minuteRate} credits × session duration
+                        </p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <p className="text-2xl font-bold">{creditCost}</p>
+                    <p className="text-xs text-muted-foreground">credits</p>
+                </div>
+            </div>
+
+            {/* Balance display */}
+            <div className="flex items-center justify-between p-3 rounded-lg bg-background/50 mb-3">
+                <span className="text-sm text-muted-foreground">Your Balance</span>
+                <span className="font-semibold">{userCredits.toLocaleString()} credits</span>
+            </div>
+
+            {hasEnough ? (
+                <div className="flex items-center gap-2 text-green-600 text-sm">
+                    <Check className="h-4 w-4" />
+                    <span>You have enough credits!</span>
+                </div>
+            ) : (
+                <div className="space-y-3">
+                    <div className="flex items-center gap-2 text-amber-600 text-sm">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>You need {shortage} more credits</span>
+                    </div>
+                    {onTopUp && (
+                        <Button
+                            onClick={onTopUp}
+                            variant="outline"
+                            className="w-full gap-2 border-amber-500/30 hover:bg-amber-500/10"
+                        >
+                            <Plus className="h-4 w-4" />
+                            Top Up Credits
+                        </Button>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 export function ConsultationBooking({
     consultant,
     onBook,
     onClose,
+    userCredits = 245, // Default for demo
+    onTopUp,
 }: ConsultationBookingProps) {
     const [step, setStep] = useState(1);
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
@@ -160,6 +242,11 @@ export function ConsultationBooking({
     const [topic, setTopic] = useState('');
     const [description, setDescription] = useState('');
     const [isBooking, setIsBooking] = useState(false);
+    const [bookingComplete, setBookingComplete] = useState(false);
+
+    // Calculate credit cost based on duration
+    const creditCost = calculateCreditCost(duration);
+    const hasEnoughCredits = userCredits >= creditCost;
 
     // Generate available time slots for selected date
     const availableSlots = useMemo(() => {
@@ -168,14 +255,12 @@ export function ConsultationBooking({
         const slots: string[] = [];
         const dayOfWeek = selectedDate.getDay();
 
-        // Find availability for this day
         const dayAvailability = consultant.availability.find(
             a => a.dayOfWeek === dayOfWeek && a.isAvailable
         );
 
         if (!dayAvailability) return [];
 
-        // Generate 30-min slots
         const [startHour] = dayAvailability.startTime.split(':').map(Number);
         const [endHour] = dayAvailability.endTime.split(':').map(Number);
 
@@ -184,7 +269,6 @@ export function ConsultationBooking({
             slots.push(`${hour.toString().padStart(2, '0')}:30`);
         }
 
-        // Randomly mark some as unavailable (simulating existing bookings)
         return slots.map(time => ({
             time,
             isAvailable: Math.random() > 0.3,
@@ -200,37 +284,127 @@ export function ConsultationBooking({
     };
 
     const handleBook = async () => {
-        if (!selectedDate || !selectedTime) return;
+        if (!selectedDate || !selectedTime || !hasEnoughCredits) return;
 
         setIsBooking(true);
 
-        // Parse time
         const [hours, mins] = selectedTime.split(':').map(Number);
         const scheduledAt = setMinutes(setHours(selectedDate, hours), mins);
 
-        await new Promise(resolve => setTimeout(resolve, 1000));
+        // Simulate booking and credit deduction
+        await new Promise(resolve => setTimeout(resolve, 1500));
 
-        onBook({
-            consultantId: consultant.userId,
-            scheduledAt,
-            duration,
-            type: 'one-on-one',
-            topic,
-            description,
-            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        });
+        setBookingComplete(true);
 
-        setIsBooking(false);
+        // Call onBook after animation
+        setTimeout(() => {
+            onBook({
+                consultantId: consultant.userId,
+                scheduledAt,
+                duration,
+                type: 'one-on-one',
+                topic,
+                description,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            });
+        }, 2000);
     };
 
     const canProceed = () => {
         switch (step) {
             case 1: return selectedDate && selectedTime;
             case 2: return duration > 0;
-            case 3: return topic.trim().length > 0;
+            case 3: return topic.trim().length > 0 && hasEnoughCredits;
             default: return false;
         }
     };
+
+    // Booking success screen
+    if (bookingComplete) {
+        return (
+            <Dialog open onOpenChange={() => onClose()}>
+                <DialogContent className="max-w-md text-center">
+                    <motion.div
+                        initial={{ scale: 0 }}
+                        animate={{ scale: 1 }}
+                        transition={{ type: 'spring', stiffness: 200 }}
+                        className="py-8"
+                    >
+                        {/* Confetti particles */}
+                        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+                            {Array.from({ length: 30 }).map((_, i) => (
+                                <motion.div
+                                    key={i}
+                                    className="absolute h-2 w-2 rounded-full"
+                                    style={{
+                                        backgroundColor: ['#8B5CF6', '#EC4899', '#10B981', '#F59E0B'][i % 4],
+                                        left: '50%',
+                                        top: '30%',
+                                    }}
+                                    initial={{ scale: 0 }}
+                                    animate={{
+                                        scale: [0, 1, 1],
+                                        x: (Math.random() - 0.5) * 300,
+                                        y: (Math.random() - 0.5) * 300,
+                                        opacity: [1, 1, 0],
+                                    }}
+                                    transition={{
+                                        duration: 1.5,
+                                        delay: Math.random() * 0.3,
+                                    }}
+                                />
+                            ))}
+                        </div>
+
+                        <div className="h-20 w-20 mx-auto mb-6 rounded-full bg-green-500/20 flex items-center justify-center">
+                            <motion.div
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                transition={{ delay: 0.2 }}
+                            >
+                                <Check className="h-10 w-10 text-green-500" />
+                            </motion.div>
+                        </div>
+
+                        <h2 className="text-2xl font-bold mb-2">Booking Confirmed! 🎉</h2>
+                        <p className="text-muted-foreground mb-4">
+                            Your session with {consultant.displayName} is scheduled
+                        </p>
+
+                        <div className="p-4 rounded-xl bg-muted/50 text-left space-y-2 mb-6">
+                            <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Date</span>
+                                <span className="font-medium">
+                                    {selectedDate && format(selectedDate, 'EEEE, MMM d')}
+                                </span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Time</span>
+                                <span className="font-medium">{selectedTime}</span>
+                            </div>
+                            <div className="flex justify-between text-sm pt-2 border-t">
+                                <span className="text-muted-foreground">Credits Deducted</span>
+                                <span className="font-medium text-violet-600 flex items-center gap-1">
+                                    <Coins className="h-3 w-3" />
+                                    -{creditCost}
+                                </span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">New Balance</span>
+                                <span className="font-medium">
+                                    {(userCredits - creditCost).toLocaleString()} credits
+                                </span>
+                            </div>
+                        </div>
+
+                        <Button onClick={onClose} className="w-full">
+                            Done
+                        </Button>
+                    </motion.div>
+                </DialogContent>
+            </Dialog>
+        );
+    }
 
     return (
         <Dialog open onOpenChange={() => onClose()}>
@@ -310,7 +484,7 @@ export function ConsultationBooking({
                                 </motion.div>
                             )}
 
-                            {/* Step 2: Duration */}
+                            {/* Step 2: Duration with Credit Cost */}
                             {step === 2 && (
                                 <motion.div
                                     key="step2"
@@ -329,35 +503,37 @@ export function ConsultationBooking({
                                         onValueChange={(v) => setDuration(parseInt(v))}
                                         className="grid grid-cols-2 gap-4"
                                     >
-                                        {CONSULTATION_DURATIONS.map((opt) => (
-                                            <div key={opt.value}>
-                                                <RadioGroupItem
-                                                    value={opt.value.toString()}
-                                                    id={`duration-${opt.value}`}
-                                                    className="sr-only peer"
-                                                />
-                                                <Label
-                                                    htmlFor={`duration-${opt.value}`}
-                                                    className={cn(
-                                                        "flex flex-col items-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-all",
-                                                        "hover:bg-muted peer-aria-checked:border-primary peer-aria-checked:bg-primary/10"
-                                                    )}
-                                                >
-                                                    <span className="text-2xl font-bold">{opt.label}</span>
-                                                    <span className="text-sm text-muted-foreground">{opt.description}</span>
-                                                    {consultant.hourlyRate && (
-                                                        <span className="text-primary font-medium">
-                                                            ${Math.round((consultant.hourlyRate / 60) * opt.value)}
+                                        {CONSULTATION_DURATIONS.map((opt) => {
+                                            const cost = calculateCreditCost(opt.value);
+                                            return (
+                                                <div key={opt.value}>
+                                                    <RadioGroupItem
+                                                        value={opt.value.toString()}
+                                                        id={`duration-${opt.value}`}
+                                                        className="sr-only peer"
+                                                    />
+                                                    <Label
+                                                        htmlFor={`duration-${opt.value}`}
+                                                        className={cn(
+                                                            "flex flex-col items-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-all",
+                                                            "hover:bg-muted peer-aria-checked:border-primary peer-aria-checked:bg-primary/10"
+                                                        )}
+                                                    >
+                                                        <span className="text-2xl font-bold">{opt.label}</span>
+                                                        <span className="text-sm text-muted-foreground">{opt.description}</span>
+                                                        <span className="flex items-center gap-1 text-primary font-semibold">
+                                                            <Coins className="h-4 w-4" />
+                                                            {cost} credits
                                                         </span>
-                                                    )}
-                                                </Label>
-                                            </div>
-                                        ))}
+                                                    </Label>
+                                                </div>
+                                            );
+                                        })}
                                     </RadioGroup>
                                 </motion.div>
                             )}
 
-                            {/* Step 3: Topic & Details */}
+                            {/* Step 3: Topic & Details with Credit Check */}
                             {step === 3 && (
                                 <motion.div
                                     key="step3"
@@ -385,13 +561,20 @@ export function ConsultationBooking({
                                             <Label htmlFor="description">Additional details (optional)</Label>
                                             <Textarea
                                                 id="description"
-                                                placeholder="Share any background information that would help the consultant prepare..."
+                                                placeholder="Share any background information..."
                                                 value={description}
                                                 onChange={(e) => setDescription(e.target.value)}
-                                                rows={4}
+                                                rows={3}
                                             />
                                         </div>
                                     </div>
+
+                                    {/* Credit cost display */}
+                                    <CreditCostDisplay
+                                        creditCost={creditCost}
+                                        userCredits={userCredits}
+                                        onTopUp={onTopUp}
+                                    />
 
                                     {/* Summary */}
                                     <div className="p-4 rounded-xl bg-muted/50 space-y-2">
@@ -408,14 +591,13 @@ export function ConsultationBooking({
                                             <span className="text-muted-foreground">Duration</span>
                                             <span>{CONSULTATION_DURATIONS.find(d => d.value === duration)?.label}</span>
                                         </div>
-                                        {consultant.hourlyRate && (
-                                            <div className="flex justify-between text-sm font-medium pt-2 border-t">
-                                                <span>Total</span>
-                                                <span className="text-primary">
-                                                    ${Math.round((consultant.hourlyRate / 60) * duration)}
-                                                </span>
-                                            </div>
-                                        )}
+                                        <div className="flex justify-between text-sm font-medium pt-2 border-t">
+                                            <span>Total Cost</span>
+                                            <span className="text-primary flex items-center gap-1">
+                                                <Coins className="h-4 w-4" />
+                                                {creditCost} credits
+                                            </span>
+                                        </div>
                                     </div>
                                 </motion.div>
                             )}
@@ -451,14 +633,17 @@ export function ConsultationBooking({
                             <Button
                                 onClick={handleBook}
                                 disabled={!canProceed() || isBooking}
-                                className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                                className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 gap-2"
                             >
                                 {isBooking ? (
-                                    'Booking...'
+                                    <>
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Booking...
+                                    </>
                                 ) : (
                                     <>
-                                        <Sparkles className="h-4 w-4 mr-2" />
-                                        Confirm Booking
+                                        <Coins className="h-4 w-4" />
+                                        Pay {creditCost} Credits
                                     </>
                                 )}
                             </Button>
