@@ -1,0 +1,666 @@
+'use client';
+
+import { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Textarea } from '@/components/ui/textarea';
+import {
+    Crown,
+    Plus,
+    Settings,
+    BarChart3,
+    Users,
+    DollarSign,
+    TrendingUp,
+    TrendingDown,
+    Edit,
+    Trash2,
+    Copy,
+    Eye,
+    EyeOff,
+    Sparkles,
+    Gift,
+    Percent,
+    Calendar,
+    Check,
+    X,
+    ArrowUpRight,
+    ChevronRight,
+    Zap,
+    Shield,
+    Clock,
+    Star,
+    Target,
+    Layers,
+    GripVertical,
+} from 'lucide-react';
+import { motion, AnimatePresence, Reorder } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { FeatureMatrix } from '@/components/subscription/feature-matrix';
+import { FeatureAssignmentEditor, FeatureCountBadge } from '@/components/subscription/feature-assignment-editor';
+import { PLATFORM_FEATURES, canAccessFeature, SubscriptionTierId } from '@/types/subscription';
+
+// Stats data
+const STATS = [
+    { label: 'Active Subscribers', value: '2,847', change: '+12.5%', trend: 'up', icon: Users },
+    { label: 'Monthly Revenue', value: '$45,892', change: '+8.3%', trend: 'up', icon: DollarSign },
+    { label: 'Avg. Revenue/User', value: '$16.12', change: '+2.1%', trend: 'up', icon: TrendingUp },
+    { label: 'Churn Rate', value: '2.4%', change: '-0.8%', trend: 'down', icon: TrendingDown },
+];
+
+// Mock subscription tiers for editing
+const MOCK_TIERS = [
+    {
+        id: 'seed',
+        name: 'Seed',
+        icon: '🌱',
+        monthlyPrice: 0,
+        yearlyPrice: 0,
+        isActive: true,
+        subscriberCount: 1245,
+        features: ['Community Access', 'Basic Profile', 'Browse Content'],
+        color: '#6B7280',
+    },
+    {
+        id: 'sprout',
+        name: 'Sprout',
+        icon: '🌿',
+        monthlyPrice: 9.99,
+        yearlyPrice: 99.99,
+        isActive: true,
+        subscriberCount: 892,
+        features: ['Everything in Seed', 'Premium Courses', 'Basic Analytics'],
+        color: '#10B981',
+        badge: 'Popular',
+    },
+    {
+        id: 'bloom',
+        name: 'Bloom',
+        icon: '🌺',
+        monthlyPrice: 29.99,
+        yearlyPrice: 299.99,
+        isActive: true,
+        subscriberCount: 534,
+        features: ['Everything in Sprout', 'Live Studio', 'Zero Fees', 'Priority Support'],
+        color: '#8B5CF6',
+        badge: 'Best Value',
+        recommended: true,
+    },
+    {
+        id: 'harvest',
+        name: 'Harvest',
+        icon: '🌳',
+        monthlyPrice: 99.99,
+        yearlyPrice: 999.99,
+        isActive: true,
+        subscriberCount: 176,
+        features: ['Everything in Bloom', 'White Label', 'API Access', 'Custom Integrations'],
+        color: '#F59E0B',
+        badge: 'Enterprise',
+    },
+];
+
+// Mock promotions
+const MOCK_PROMOTIONS = [
+    {
+        id: 'promo1',
+        code: 'NEWYEAR2025',
+        discount: 25,
+        type: 'percentage',
+        validUntil: new Date(2025, 1, 1),
+        usageCount: 342,
+        maxUses: 1000,
+        isActive: true,
+    },
+    {
+        id: 'promo2',
+        code: 'FIRSTMONTH',
+        discount: 50,
+        type: 'percentage',
+        validUntil: new Date(2025, 6, 1),
+        usageCount: 89,
+        maxUses: 500,
+        isActive: true,
+        firstTimeOnly: true,
+    },
+];
+
+// Recent subscribers
+const RECENT_SUBSCRIBERS = [
+    { id: 's1', name: 'Sarah Chen', email: 'sarah@example.com', tier: 'Bloom', date: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+    { id: 's2', name: 'Alex Rivera', email: 'alex@example.com', tier: 'Sprout', date: new Date(Date.now() - 5 * 60 * 60 * 1000) },
+    { id: 's3', name: 'Marcus Johnson', email: 'marcus@example.com', tier: 'Harvest', date: new Date(Date.now() - 8 * 60 * 60 * 1000) },
+    { id: 's4', name: 'Emily Rodriguez', email: 'emily@example.com', tier: 'Bloom', date: new Date(Date.now() - 12 * 60 * 60 * 1000) },
+];
+
+// Tier Card Component
+function TierCard({
+    tier,
+    onEdit,
+    onToggle,
+    onEditFeatures,
+}: {
+    tier: typeof MOCK_TIERS[0];
+    onEdit: () => void;
+    onToggle: () => void;
+    onEditFeatures: () => void;
+}) {
+    // Count features for this tier
+    const featureCount = PLATFORM_FEATURES.filter(f =>
+        canAccessFeature(tier.id as SubscriptionTierId, f.requiredTier)
+    ).length;
+
+    return (
+        <motion.div
+            layout
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="group"
+        >
+            <Card className={cn(
+                "relative overflow-hidden transition-all",
+                !tier.isActive && "opacity-60"
+            )}>
+                <div
+                    className="absolute top-0 left-0 right-0 h-1"
+                    style={{ backgroundColor: tier.color }}
+                />
+                <CardContent className="p-4">
+                    <div className="flex items-start justify-between mb-4">
+                        <div className="flex items-center gap-3">
+                            <span className="text-3xl">{tier.icon}</span>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h3 className="font-semibold">{tier.name}</h3>
+                                    {tier.badge && (
+                                        <Badge variant="secondary" className="text-xs">
+                                            {tier.badge}
+                                        </Badge>
+                                    )}
+                                    {tier.recommended && (
+                                        <Badge className="bg-violet-500/10 text-violet-600 border-violet-500/20 text-xs">
+                                            <Star className="h-3 w-3 mr-1" />
+                                            Recommended
+                                        </Badge>
+                                    )}
+                                </div>
+                                <p className="text-sm text-muted-foreground">
+                                    {tier.subscriberCount.toLocaleString()} subscribers
+                                </p>
+                            </div>
+                        </div>
+                        <Switch checked={tier.isActive} onCheckedChange={onToggle} />
+                    </div>
+
+                    <div className="flex items-baseline gap-1 mb-3">
+                        <span className="text-2xl font-bold">
+                            ${tier.monthlyPrice.toFixed(2)}
+                        </span>
+                        <span className="text-muted-foreground">/mo</span>
+                        {tier.yearlyPrice > 0 && (
+                            <span className="text-sm text-muted-foreground ml-2">
+                                (${tier.yearlyPrice.toFixed(2)}/yr)
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Feature count badge */}
+                    <Badge
+                        variant="outline"
+                        className="mb-3 cursor-pointer hover:bg-muted"
+                        onClick={onEditFeatures}
+                    >
+                        <Layers className="h-3 w-3 mr-1" />
+                        {featureCount} features
+                    </Badge>
+
+                    <div className="space-y-1 mb-4">
+                        {tier.features.slice(0, 3).map((feature, i) => (
+                            <div key={i} className="flex items-center gap-2 text-sm">
+                                <Check className="h-3 w-3 text-green-600" />
+                                <span>{feature}</span>
+                            </div>
+                        ))}
+                        {tier.features.length > 3 && (
+                            <p className="text-xs text-muted-foreground pl-5">
+                                +{tier.features.length - 3} more features
+                            </p>
+                        )}
+                    </div>
+
+                    <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button size="sm" variant="outline" onClick={onEdit} className="flex-1 gap-1">
+                            <Edit className="h-3 w-3" />
+                            Edit
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={onEditFeatures} className="flex-1 gap-1">
+                            <Layers className="h-3 w-3" />
+                            Features
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+        </motion.div>
+    );
+}
+
+// Promo Card Component
+function PromoCard({ promo }: { promo: typeof MOCK_PROMOTIONS[0] }) {
+    const usagePercent = (promo.usageCount / promo.maxUses) * 100;
+    const isExpired = promo.validUntil < new Date();
+
+    return (
+        <Card className={cn(!promo.isActive && "opacity-60")}>
+            <CardContent className="p-4">
+                <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="font-mono text-sm">
+                            {promo.code}
+                        </Badge>
+                        {promo.firstTimeOnly && (
+                            <Badge variant="secondary" className="text-xs">
+                                First-time only
+                            </Badge>
+                        )}
+                    </div>
+                    <Switch checked={promo.isActive} />
+                </div>
+
+                <div className="flex items-center gap-4 mb-3">
+                    <div className="flex items-center gap-1 text-green-600">
+                        <Percent className="h-4 w-4" />
+                        <span className="font-bold">{promo.discount}% off</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-muted-foreground text-sm">
+                        <Calendar className="h-4 w-4" />
+                        <span>
+                            {isExpired ? 'Expired' : `Until ${format(promo.validUntil, 'MMM d, yyyy')}`}
+                        </span>
+                    </div>
+                </div>
+
+                <div>
+                    <div className="flex justify-between text-sm mb-1">
+                        <span className="text-muted-foreground">Usage</span>
+                        <span>{promo.usageCount} / {promo.maxUses}</span>
+                    </div>
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                        <div
+                            className="h-full bg-gradient-to-r from-green-500 to-emerald-500"
+                            style={{ width: `${usagePercent}%` }}
+                        />
+                    </div>
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
+
+export default function SubscriptionStudioPage() {
+    const { toast } = useToast();
+    const [tiers, setTiers] = useState(MOCK_TIERS);
+    const [showTierEditor, setShowTierEditor] = useState(false);
+    const [editingTier, setEditingTier] = useState<typeof MOCK_TIERS[0] | null>(null);
+    const [showFeatureEditor, setShowFeatureEditor] = useState(false);
+    const [featureEditingTier, setFeatureEditingTier] = useState<{ id: SubscriptionTierId; name: string } | null>(null);
+
+    const handleEditTier = (tier: typeof MOCK_TIERS[0]) => {
+        setEditingTier(tier);
+        setShowTierEditor(true);
+    };
+
+    const handleEditFeatures = (tier: typeof MOCK_TIERS[0]) => {
+        setFeatureEditingTier({ id: tier.id as SubscriptionTierId, name: tier.name });
+        setShowFeatureEditor(true);
+    };
+
+    const handleToggleTier = (tierId: string) => {
+        setTiers(prev => prev.map(t =>
+            t.id === tierId ? { ...t, isActive: !t.isActive } : t
+        ));
+        toast({ title: 'Tier updated' });
+    };
+
+    const totalRevenue = tiers.reduce((sum, t) => sum + (t.subscriberCount * t.monthlyPrice), 0);
+
+    return (
+        <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-bold flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center">
+                            <Crown className="h-5 w-5 text-white" />
+                        </div>
+                        Subscription Studio
+                    </h1>
+                    <p className="text-muted-foreground mt-1">
+                        Manage plans, pricing, and promotions
+                    </p>
+                </div>
+
+                <div className="flex gap-2">
+                    <Button variant="outline" className="gap-2">
+                        <Settings className="h-4 w-4" />
+                        Settings
+                    </Button>
+                    <Button className="gap-2 bg-gradient-to-r from-violet-600 to-purple-600">
+                        <Plus className="h-4 w-4" />
+                        New Tier
+                    </Button>
+                </div>
+            </div>
+
+            {/* Stats */}
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                {STATS.map((stat, i) => {
+                    const Icon = stat.icon;
+                    return (
+                        <motion.div
+                            key={stat.label}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: i * 0.1 }}
+                        >
+                            <Card>
+                                <CardContent className="p-4">
+                                    <div className="flex items-center justify-between">
+                                        <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
+                                            <Icon className="h-5 w-5 text-muted-foreground" />
+                                        </div>
+                                        <Badge
+                                            variant="secondary"
+                                            className={cn(
+                                                "text-xs",
+                                                stat.trend === 'up'
+                                                    ? "bg-green-500/10 text-green-600"
+                                                    : "bg-red-500/10 text-red-600"
+                                            )}
+                                        >
+                                            {stat.change}
+                                        </Badge>
+                                    </div>
+                                    <p className="text-2xl font-bold mt-3">{stat.value}</p>
+                                    <p className="text-sm text-muted-foreground">{stat.label}</p>
+                                </CardContent>
+                            </Card>
+                        </motion.div>
+                    );
+                })}
+            </div>
+
+            {/* Tabs */}
+            <Tabs defaultValue="tiers" className="space-y-6">
+                <TabsList className="bg-muted/50 p-1">
+                    <TabsTrigger value="tiers" className="gap-2">
+                        <Layers className="h-4 w-4" />
+                        Subscription Tiers
+                    </TabsTrigger>
+                    <TabsTrigger value="promotions" className="gap-2">
+                        <Gift className="h-4 w-4" />
+                        Promotions
+                    </TabsTrigger>
+                    <TabsTrigger value="subscribers" className="gap-2">
+                        <Users className="h-4 w-4" />
+                        Subscribers
+                    </TabsTrigger>
+                    <TabsTrigger value="analytics" className="gap-2">
+                        <BarChart3 className="h-4 w-4" />
+                        Analytics
+                    </TabsTrigger>
+                </TabsList>
+
+                {/* Tiers Tab */}
+                <TabsContent value="tiers" className="space-y-6">
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        {tiers.map((tier) => (
+                            <TierCard
+                                key={tier.id}
+                                tier={tier}
+                                onEdit={() => handleEditTier(tier)}
+                                onToggle={() => handleToggleTier(tier.id)}
+                                onEditFeatures={() => handleEditFeatures(tier)}
+                            />
+                        ))}
+                    </div>
+
+                    {/* Feature Matrix - Using proper component */}
+                    <FeatureMatrix />
+                </TabsContent>
+
+                {/* Promotions Tab */}
+                <TabsContent value="promotions" className="space-y-6">
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <h3 className="text-lg font-semibold">Active Promotions</h3>
+                            <p className="text-sm text-muted-foreground">
+                                {MOCK_PROMOTIONS.filter(p => p.isActive).length} active codes
+                            </p>
+                        </div>
+                        <Button className="gap-2">
+                            <Plus className="h-4 w-4" />
+                            Create Promotion
+                        </Button>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        {MOCK_PROMOTIONS.map(promo => (
+                            <PromoCard key={promo.id} promo={promo} />
+                        ))}
+                    </div>
+                </TabsContent>
+
+                {/* Subscribers Tab */}
+                <TabsContent value="subscribers" className="space-y-6">
+                    <Card>
+                        <CardHeader>
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <CardTitle className="text-lg">Recent Subscribers</CardTitle>
+                                    <CardDescription>Latest subscription activity</CardDescription>
+                                </div>
+                                <Button variant="outline" size="sm">
+                                    View All
+                                    <ChevronRight className="h-4 w-4 ml-1" />
+                                </Button>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-4">
+                                {RECENT_SUBSCRIBERS.map(sub => (
+                                    <div
+                                        key={sub.id}
+                                        className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white font-medium">
+                                                {sub.name[0]}
+                                            </div>
+                                            <div>
+                                                <p className="font-medium">{sub.name}</p>
+                                                <p className="text-sm text-muted-foreground">{sub.email}</p>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <Badge variant="secondary">{sub.tier}</Badge>
+                                            <p className="text-xs text-muted-foreground mt-1">
+                                                {format(sub.date, 'h:mm a')}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                {/* Analytics Tab */}
+                <TabsContent value="analytics" className="space-y-6">
+                    <div className="grid gap-6 md:grid-cols-2">
+                        {/* Revenue by Tier */}
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg">Revenue by Tier</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="space-y-4">
+                                    {tiers.filter(t => t.monthlyPrice > 0).map(tier => {
+                                        const revenue = tier.subscriberCount * tier.monthlyPrice;
+                                        const percent = (revenue / totalRevenue) * 100;
+                                        return (
+                                            <div key={tier.id}>
+                                                <div className="flex justify-between mb-1">
+                                                    <span className="flex items-center gap-2">
+                                                        {tier.icon} {tier.name}
+                                                    </span>
+                                                    <span className="font-medium">${revenue.toLocaleString()}</span>
+                                                </div>
+                                                <div className="h-3 bg-muted rounded-full overflow-hidden">
+                                                    <motion.div
+                                                        initial={{ width: 0 }}
+                                                        animate={{ width: `${percent}%` }}
+                                                        className="h-full"
+                                                        style={{ backgroundColor: tier.color }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        {/* Conversion Funnel */}
+                        <Card>
+                            <CardHeader>
+                                <CardTitle className="text-lg">Conversion Funnel</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="space-y-3">
+                                    {[
+                                        { stage: 'Visitors', count: 15420, percent: 100 },
+                                        { stage: 'Free Sign-ups', count: 4326, percent: 28 },
+                                        { stage: 'Trial Started', count: 1892, percent: 12 },
+                                        { stage: 'Converted to Paid', count: 847, percent: 5.5 },
+                                    ].map((stage, i) => (
+                                        <div key={stage.stage} className="flex items-center gap-4">
+                                            <div className="w-32 text-sm">{stage.stage}</div>
+                                            <div className="flex-1 h-8 bg-muted rounded overflow-hidden">
+                                                <motion.div
+                                                    initial={{ width: 0 }}
+                                                    animate={{ width: `${stage.percent}%` }}
+                                                    transition={{ delay: i * 0.1 }}
+                                                    className="h-full bg-gradient-to-r from-violet-500 to-purple-600 flex items-center justify-end pr-2"
+                                                >
+                                                    <span className="text-xs text-white font-medium">
+                                                        {stage.count.toLocaleString()}
+                                                    </span>
+                                                </motion.div>
+                                            </div>
+                                            <div className="w-12 text-sm text-muted-foreground text-right">
+                                                {stage.percent}%
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+                </TabsContent>
+            </Tabs>
+
+            {/* Tier Editor Dialog */}
+            <Dialog open={showTierEditor} onOpenChange={setShowTierEditor}>
+                <DialogContent className="max-w-2xl">
+                    <DialogHeader>
+                        <DialogTitle>Edit Subscription Tier</DialogTitle>
+                    </DialogHeader>
+                    {editingTier && (
+                        <div className="space-y-4 py-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label>Tier Name</Label>
+                                    <Input defaultValue={editingTier.name} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Icon</Label>
+                                    <Input defaultValue={editingTier.icon} />
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label>Monthly Price ($)</Label>
+                                    <Input type="number" defaultValue={editingTier.monthlyPrice} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Yearly Price ($)</Label>
+                                    <Input type="number" defaultValue={editingTier.yearlyPrice} />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Features (one per line)</Label>
+                                <Textarea
+                                    rows={5}
+                                    defaultValue={editingTier.features.join('\n')}
+                                />
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2">
+                                    <Switch defaultChecked={editingTier.recommended} />
+                                    <Label>Mark as Recommended</Label>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setShowTierEditor(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                toast({ title: 'Tier updated successfully' });
+                                setShowTierEditor(false);
+                            }}
+                            className="bg-gradient-to-r from-violet-600 to-purple-600"
+                        >
+                            Save Changes
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Feature Assignment Editor */}
+            {featureEditingTier && (
+                <FeatureAssignmentEditor
+                    open={showFeatureEditor}
+                    onOpenChange={setShowFeatureEditor}
+                    tierId={featureEditingTier.id}
+                    tierName={featureEditingTier.name}
+                />
+            )}
+        </div>
+    );
+}

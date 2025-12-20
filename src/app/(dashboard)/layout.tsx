@@ -29,6 +29,7 @@ import { updateLastSignInTimeAction } from '@/app/actions';
 import { PendingApprovalPage } from '@/components/pending-approval-page';
 import { useUser, useFirebase, useRTDB, useRole } from '@/firebase';
 import { FloatingChat } from '@/components/chat/floating-chat';
+import { SubscriptionProvider } from '@/context/subscription-context';
 import { ref, onValue, off, serverTimestamp, onDisconnect, set } from 'firebase/database';
 
 
@@ -203,6 +204,10 @@ export default function DashboardLayout({
 }: {
     children: React.ReactNode;
 }) {
-    return <DashboardMain>{children}</DashboardMain>;
+    return (
+        <SubscriptionProvider>
+            <DashboardMain>{children}</DashboardMain>
+        </SubscriptionProvider>
+    );
 }
 

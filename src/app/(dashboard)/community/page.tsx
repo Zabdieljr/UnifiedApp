@@ -27,6 +27,10 @@ import { useSearchParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useSubscription } from '@/context/subscription-context';
+import { Badge } from '@/components/ui/badge';
+import { Crown, Lock } from 'lucide-react';
+import Link from 'next/link';
 
 // Community stats type
 interface CommunityStats {
@@ -67,6 +71,7 @@ function StatCard({
 export default function CommunityPage() {
   const firestore = useFirestore();
   const { user } = useUser();
+  const { canUseFeature } = useSubscription();
   const searchParams = useSearchParams();
   const selectedTopic = searchParams.get('topic');
   const highlightedPostId = searchParams.get('post');
@@ -74,6 +79,10 @@ export default function CommunityPage() {
   const [viewMode, setViewMode] = useState<'card' | 'compact'>('card');
   const [stats, setStats] = useState<CommunityStats>({ totalPosts: 0, totalUsers: 0, todayPosts: 0 });
   const [showNewPostForm, setShowNewPostForm] = useState(false);
+
+  // Check subscription features
+  const canCreatePosts = canUseFeature('create_posts');
+  const canPostComments = canUseFeature('post_comments');
 
   // Fetch community stats
   useEffect(() => {
@@ -177,15 +186,29 @@ export default function CommunityPage() {
                 </p>
               </div>
 
-              {/* Quick action button */}
-              <Button
-                onClick={() => setShowNewPostForm(!showNewPostForm)}
-                size="lg"
-                className="bg-white text-purple-700 hover:bg-white/90 shadow-lg hover:shadow-xl transition-all duration-300"
-              >
-                <PenLine className="mr-2 h-5 w-5" />
-                Create Post
-              </Button>
+              {/* Quick action button - subscription aware */}
+              {canCreatePosts ? (
+                <Button
+                  onClick={() => setShowNewPostForm(!showNewPostForm)}
+                  size="lg"
+                  className="bg-white text-purple-700 hover:bg-white/90 shadow-lg hover:shadow-xl transition-all duration-300"
+                >
+                  <PenLine className="mr-2 h-5 w-5" />
+                  Create Post
+                </Button>
+              ) : (
+                <Link href="/pricing">
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    className="bg-white/20 text-white hover:bg-white/30 shadow-lg transition-all duration-300 gap-2"
+                  >
+                    <Lock className="h-4 w-4" />
+                    Upgrade to Post
+                    <Badge className="bg-amber-500 text-white ml-1">Sprout+</Badge>
+                  </Button>
+                </Link>
+              )}
             </div>
 
             {/* Stats Grid */}
@@ -324,13 +347,22 @@ export default function CommunityPage() {
                         ? 'Be the first to start a conversation in this topic!'
                         : 'The community is waiting for your first post!'}
                   </p>
-                  <Button
-                    onClick={() => setShowNewPostForm(true)}
-                    className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
-                  >
-                    <PenLine className="mr-2 h-4 w-4" />
-                    Create the First Post
-                  </Button>
+                  {canCreatePosts ? (
+                    <Button
+                      onClick={() => setShowNewPostForm(true)}
+                      className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
+                    >
+                      <PenLine className="mr-2 h-4 w-4" />
+                      Create the First Post
+                    </Button>
+                  ) : (
+                    <Link href="/pricing">
+                      <Button className="gap-2">
+                        <Crown className="h-4 w-4" />
+                        Upgrade to Create Posts
+                      </Button>
+                    </Link>
+                  )}
                 </CardContent>
               </Card>
             )}

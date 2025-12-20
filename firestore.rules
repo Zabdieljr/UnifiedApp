@@ -301,6 +301,27 @@ service cloud.firestore {
       allow read, write: if request.auth.uid == userId;
     }
 
+    // Subscriptions collection
+    match /subscriptions/{userId} {
+      // Users can read their own subscription
+      allow get: if request.auth != null && request.auth.uid == userId;
+      // Admins can read all subscriptions (for analytics)
+      allow list: if isAdmin();
+      // Only server-side (admin SDK) should write subscriptions
+      // Users cannot directly modify subscriptions
+      allow write: if isAdmin();
+    }
+
+    // Invoices collection
+    match /invoices/{invoiceId} {
+      // Users can read their own invoices
+      allow get: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Admins can read all invoices
+      allow list: if isAdmin();
+      // Only server-side can write invoices
+      allow write: if isAdmin();
+    }
+
     // User bookmarks (already exists, but ensure complete coverage)
     // Covered above in /users/{userId}/bookmarks/{postId}
 

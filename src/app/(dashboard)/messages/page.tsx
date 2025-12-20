@@ -40,6 +40,8 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { useSubscription } from '@/context/subscription-context';
+import Link from 'next/link';
 
 // Generate mock data
 function generateMockConversations(): Conversation[] {
@@ -293,9 +295,11 @@ function MessageBubble({ message, isOwn }: { message: Message; isOwn: boolean })
 function ChatView({
     conversation,
     onBack,
+    canSendMessages,
 }: {
     conversation: Conversation;
     onBack: () => void;
+    canSendMessages: boolean;
 }) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [newMessage, setNewMessage] = useState('');
@@ -402,24 +406,36 @@ function ChatView({
 
             {/* Input */}
             <div className="p-4 border-t">
-                <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="icon">
-                        <Paperclip className="h-5 w-5" />
-                    </Button>
-                    <Input
-                        placeholder="Type a message..."
-                        value={newMessage}
-                        onChange={e => setNewMessage(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && handleSend()}
-                        className="flex-1"
-                    />
-                    <Button variant="ghost" size="icon">
-                        <Smile className="h-5 w-5" />
-                    </Button>
-                    <Button onClick={handleSend} disabled={!newMessage.trim()}>
-                        <Send className="h-5 w-5" />
-                    </Button>
-                </div>
+                {canSendMessages ? (
+                    <div className="flex items-center gap-2">
+                        <Button variant="ghost" size="icon">
+                            <Paperclip className="h-5 w-5" />
+                        </Button>
+                        <Input
+                            placeholder="Type a message..."
+                            value={newMessage}
+                            onChange={e => setNewMessage(e.target.value)}
+                            onKeyDown={e => e.key === 'Enter' && handleSend()}
+                            className="flex-1"
+                        />
+                        <Button variant="ghost" size="icon">
+                            <Smile className="h-5 w-5" />
+                        </Button>
+                        <Button onClick={handleSend} disabled={!newMessage.trim()}>
+                            <Send className="h-5 w-5" />
+                        </Button>
+                    </div>
+                ) : (
+                    <Link href="/pricing" className="block">
+                        <div className="flex items-center justify-center gap-3 p-3 rounded-lg bg-gradient-to-r from-violet-500/10 to-purple-500/10 border border-violet-500/20 hover:bg-violet-500/20 transition-colors cursor-pointer">
+                            <MessageSquare className="h-5 w-5 text-violet-600" />
+                            <p className="text-sm font-medium text-violet-700 dark:text-violet-400">
+                                Upgrade to Sprout+ to send messages
+                            </p>
+                            <Badge className="bg-violet-600 text-white">Upgrade</Badge>
+                        </div>
+                    </Link>
+                )}
             </div>
         </div>
     );
@@ -431,6 +447,10 @@ export default function MessagesPage() {
     const [selectedConv, setSelectedConv] = useState<Conversation | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
+    const { canUseFeature } = useSubscription();
+
+    // Check if user can send messages
+    const canSendMessages = canUseFeature('direct_messages');
 
     useEffect(() => {
         const load = async () => {
@@ -522,6 +542,7 @@ export default function MessagesPage() {
                     <ChatView
                         conversation={selectedConv}
                         onBack={() => setSelectedConv(null)}
+                        canSendMessages={canSendMessages}
                     />
                 ) : (
                     <div className="flex-1 flex items-center justify-center text-center">

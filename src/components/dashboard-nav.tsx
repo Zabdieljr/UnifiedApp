@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown } from 'lucide-react';
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -24,9 +24,12 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' }, // Live video streams
   { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'Consultations' }, // Live video consultations
   { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' }, // Credits & billing
+  { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard' }, // Subscription plans
+  { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard' }, // Subscription management
   { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' }, // Shop
   { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' }, // Academy
   { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Users' }, // Creator analytics
+  { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' }, // Subscription management
   { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Users' }, // Analytics - Admin/Advisor only
   { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Community' }, // Needs delete permission
   { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
