@@ -45,6 +45,6 @@ firebase-debug.log
 firestore-debug.log
 
 # local env
-.env
+# .env
 .env.*
 !.env.example
