@@ -4,8 +4,6 @@ import { useState, useEffect } from 'react';
 import { useUser } from '@/firebase';
 import {
     CommunityHealthScore,
-    EngagementMetrics,
-    GrowthMetrics,
     AnalyticsPeriod,
     TopContributor,
     ActivityHeatmapData,
@@ -124,8 +122,29 @@ function StatCard({
 }
 
 // Generate mock dashboard data (in real app, this would come from an API)
-function generateMockDashboardData() {
+// Generate mock dashboard data (in real app, this would come from an API)
+function generateMockDashboardData(): AnalyticsData {
+    // Generate mock trends
+    const memberGrowthTrend = generateMockTimeSeriesData(30, 50, 30);
+    const engagementTrend = generateMockTimeSeriesData(30, 200, 50);
+
     return {
+        // Growth Stats
+        totalMembers: 2847,
+        newMembersThisMonth: 412,
+        memberGrowthRate: 17.3,
+        retentionRate: 97.9,
+        memberGrowthTrend,
+
+        // Engagement Stats
+        totalPosts: 1247,
+        postsGrowthRate: 12.5,
+        totalComments: 4892,
+        totalReactions: 12340,
+        reactionsGrowthRate: 8.4,
+        engagementTrend,
+
+        // Health & Analysis
         healthScore: {
             overall: 78,
             engagement: 82,
@@ -133,34 +152,12 @@ function generateMockDashboardData() {
             retention: 85,
             contentQuality: 74,
             calculatedAt: new Date(),
-        } as CommunityHealthScore,
+        },
         previousHealthScore: 72,
-        engagement: {
-            totalPosts: 1247,
-            totalComments: 4892,
-            totalReactions: 12340,
-            totalShares: 823,
-            avgPostsPerDay: 42,
-            avgCommentsPerPost: 3.9,
-            avgReactionsPerPost: 9.9,
-            topReactedPosts: [],
-            topCommentedPosts: [],
-        } as EngagementMetrics,
-        growth: {
-            totalMembers: 2847,
-            newMembersThisWeek: 127,
-            newMembersThisMonth: 412,
-            memberGrowthRate: 17.3,
-            churnRate: 2.1,
-            retentionRate: 97.9,
-            memberGrowthTrend: generateMockTimeSeriesData(30, 50, 30),
-            dailyActiveUsers: generateMockTimeSeriesData(30, 450, 100),
-            weeklyActiveUsers: generateMockTimeSeriesData(12, 1200, 200),
-            monthlyActiveUsers: generateMockTimeSeriesData(6, 2200, 300),
-        } as GrowthMetrics,
+
+        // Complex Data
         topContributors: generateMockContributors(),
         activityHeatmap: generateMockHeatmapData(),
-        engagementTrend: generateMockTimeSeriesData(30, 200, 50),
     };
 }
 
