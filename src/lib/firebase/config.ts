@@ -1,10 +1,10 @@
 export const firebaseConfig = {
-  apiKey: "AIzaSyC9tw-J8qWMs5aPEXqVpFLptLlb2WrRZTw",
-  authDomain: "studio-6890520057-7f8f3.firebaseapp.com",
-  projectId: "studio-6890520057-7f8f3",
-  storageBucket: "studio-6890520057-7f8f3.firebasestorage.app",
-  messagingSenderId: "510548406217",
-  appId: "1:510548406217:web:6cabbbed3194c9ea514218",
-  databaseURL: "https://studio-6890520057-7f8f3-default-rtdb.firebaseio.com/"
+  apiKey: "AIzaSyDqoBMcmFusBooWWPushikYVtQV9FxRfvw",
+  authDomain: "beza-nexus.firebaseapp.com",
+  projectId: "beza-nexus",
+  storageBucket: "beza-nexus.firebasestorage.app",
+  messagingSenderId: "300510548806",
+  appId: "1:300510548806:web:67a7c76ac724843d210b47",
+  databaseURL: "https://beza-nexus-default-rtdb.firebaseio.com/"
 };
 
