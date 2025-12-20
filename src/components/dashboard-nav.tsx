@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark } from 'lucide-react';
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -16,6 +16,9 @@ import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
 const allLinks: { href: string; label: string; icon: any; permission: PermissionKey }[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
   { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
+  { href: '/messages', label: 'Messages', icon: Mail, permission: 'Community' }, // Direct messages
+  { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Dashboard' }, // Notifications
+  { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark, permission: 'Dashboard' }, // Saved items
   { href: '/members', label: 'Members', icon: UserSearch, permission: 'Community' }, // Member directory
   { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'Community' }, // Live audio rooms
   { href: '/live', label: 'Live Streams', icon: Cast, permission: 'Community' }, // Live video streams
