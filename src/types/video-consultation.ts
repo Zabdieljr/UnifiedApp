@@ -258,3 +258,25 @@ export function canJoinConsultation(consultation: Consultation): boolean {
 
     return now >= joinWindowStart && now <= joinWindowEnd;
 }
+
+// ============================================
+// Component Props
+// ============================================
+
+export interface VideoCallInterfaceProps {
+    localParticipant: ConsultationParticipant;
+    remoteParticipants: ConsultationParticipant[];
+    controls: VideoCallControls;
+    onToggleMute: () => void;
+    onToggleVideo: () => void;
+    onToggleScreenShare: () => void;
+    onToggleRecording: () => void;
+    onToggleFullscreen: () => void;
+    onTogglePiP: () => void;
+    onToggleChat: () => void;
+    onEndCall: () => void;
+    onChangeBackground: (bg: VirtualBackground) => void;
+    duration: number; // Seconds
+    quality?: CallQualityMetrics;
+    isConnecting?: boolean;
+}

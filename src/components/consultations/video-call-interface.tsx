@@ -6,7 +6,8 @@ import {
     VideoCallControls,
     VirtualBackground,
     CallQualityMetrics,
-    VIRTUAL_BACKGROUNDS
+    VIRTUAL_BACKGROUNDS,
+    VideoCallInterfaceProps
 } from '@/types/video-consultation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,24 +36,6 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
-
-interface VideoCallInterfaceProps {
-    localParticipant: ConsultationParticipant;
-    remoteParticipants: ConsultationParticipant[];
-    controls: VideoCallControls;
-    onToggleMute: () => void;
-    onToggleVideo: () => void;
-    onToggleScreenShare: () => void;
-    onToggleRecording: () => void;
-    onToggleFullscreen: () => void;
-    onTogglePiP: () => void;
-    onToggleChat: () => void;
-    onEndCall: () => void;
-    onChangeBackground: (bg: VirtualBackground) => void;
-    duration: number; // Seconds
-    quality?: CallQualityMetrics;
-    isConnecting?: boolean;
-}
 
 // Call duration timer
 function CallTimer({ seconds }: { seconds: number }) {
