@@ -141,7 +141,7 @@ async function handleRecurringPaymentSuccess(data: Record<string, string>) {
         return;
     }
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     // Find subscription by gateway subscription ID
@@ -211,7 +211,7 @@ async function handleRecurringPaymentFailed(data: Record<string, string>) {
         return;
     }
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     // Find subscription
@@ -261,7 +261,7 @@ async function handleSubscriptionCanceled(data: Record<string, string>) {
         return;
     }
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     // Find subscription
