@@ -16,7 +16,7 @@ function getStripe(): Stripe {
             throw new Error('STRIPE_SECRET_KEY not configured');
         }
         stripe = new Stripe(secretKey, {
-            apiVersion: '2024-11-20.acacia',
+            apiVersion: '2025-12-15.clover',
             typescript: true,
         });
     }
@@ -87,7 +87,7 @@ export class StripeHandler implements GatewayHandler {
 
             // Check if payment requires action (3D Secure)
             const invoice = subscription.latest_invoice as Stripe.Invoice;
-            const paymentIntent = invoice?.payment_intent as Stripe.PaymentIntent;
+            const paymentIntent = (invoice as any)?.payment_intent as Stripe.PaymentIntent;
 
             if (paymentIntent?.status === 'requires_action') {
                 return {
@@ -201,7 +201,7 @@ export class StripeHandler implements GatewayHandler {
 
             return {
                 status: subscription.status,
-                currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+                currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
                 cancelAtPeriodEnd: subscription.cancel_at_period_end,
             };
         } catch (error: any) {
