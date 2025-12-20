@@ -194,6 +194,10 @@ function ConsultantCard({ consultant, onBook }: { consultant: ConsultantProfile;
     );
 }
 
+import { getExpertsAction, getUserConsultationsAction, bookConsultationAction } from '@/app/actions/consultation-actions';
+
+// ... imports ...
+
 export default function VideoConsultationsPage() {
     const router = useRouter();
     const { user } = useUser();
@@ -204,23 +208,54 @@ export default function VideoConsultationsPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedConsultant, setSelectedConsultant] = useState<ConsultantProfile | null>(null);
 
-    useEffect(() => {
-        const loadData = async () => {
-            setIsLoading(true);
-            await new Promise(resolve => setTimeout(resolve, 800));
-            setConsultants(generateMockConsultants());
-            setConsultations(generateMockConsultations());
+    const loadData = async () => {
+        if (!user) return;
+        setIsLoading(true);
+
+        try {
+            const [expertsRes, consultationsRes] = await Promise.all([
+                getExpertsAction(),
+                getUserConsultationsAction(user.uid)
+            ]);
+
+            if (expertsRes.experts) setConsultants(expertsRes.experts);
+            if (consultationsRes.consultations) setConsultations(consultationsRes.consultations);
+
+        } catch (error) {
+            console.error(error);
+            toast({ title: 'Error', description: 'Failed to load data', variant: 'destructive' });
+        } finally {
             setIsLoading(false);
-        };
+        }
+    };
+
+    useEffect(() => {
         loadData();
-    }, []);
+    }, [user]);
 
     const upcomingConsultations = consultations.filter(c => c.status === 'scheduled' || c.status === 'in-progress');
     const pastConsultations = consultations.filter(c => c.status === 'completed' || c.status === 'cancelled');
 
-    const handleBook = (booking: BookingRequest) => {
-        toast({ title: 'Consultation Booked! 🎉', description: 'You\'ll receive a confirmation email shortly.' });
-        setSelectedConsultant(null);
+    const handleBook = async (booking: BookingRequest) => {
+        if (!user) return;
+
+        try {
+            const result = await bookConsultationAction({
+                ...booking,
+                userId: user.uid,
+                userName: user.displayName || 'User',
+            });
+
+            if (result.success) {
+                toast({ title: 'Consultation Booked! 🎉', description: 'You\'ll receive a confirmation email shortly.' });
+                setSelectedConsultant(null);
+                loadData(); // Refresh list
+            } else {
+                toast({ title: 'Error', description: result.error || 'Failed to book', variant: 'destructive' });
+            }
+        } catch (error) {
+            toast({ title: 'Error', description: 'Something went wrong', variant: 'destructive' });
+        }
     };
 
     const handleJoinCall = (id: string) => router.push(`/video-consultations/${id}`);

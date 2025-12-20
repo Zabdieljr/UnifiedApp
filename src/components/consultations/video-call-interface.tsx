@@ -123,11 +123,19 @@ function VideoTile({
     isPrimary = false,
     showName = true,
 }: {
-    participant: ConsultationParticipant;
+    participant: ConsultationParticipant & { stream?: MediaStream };
     isLocal?: boolean;
     isPrimary?: boolean;
     showName?: boolean;
 }) {
+    const videoRef = useRef<HTMLVideoElement>(null);
+
+    useEffect(() => {
+        if (videoRef.current && participant.stream) {
+            videoRef.current.srcObject = participant.stream;
+        }
+    }, [participant.stream]);
+
     const getInitials = (name?: string) => {
         if (!name) return '?';
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
@@ -139,19 +147,22 @@ function VideoTile({
             isPrimary ? "w-full h-full" : "w-full aspect-video",
             isLocal && !isPrimary && "ring-2 ring-primary/50"
         )}>
-            {/* Video placeholder / Avatar fallback */}
-            {participant.isVideoOn ? (
-                <div className="absolute inset-0 bg-gradient-to-br from-violet-600 to-purple-800">
-                    {/* This would be the actual video element */}
-                    <div className="absolute inset-0 flex items-center justify-center">
-                        <motion.div
-                            animate={{ scale: [1, 1.02, 1] }}
-                            transition={{ duration: 3, repeat: Infinity }}
-                            className="text-white/20 text-6xl"
-                        >
-                            📹
-                        </motion.div>
-                    </div>
+            {/* Video Element */}
+            {participant.isVideoOn && participant.stream ? (
+                <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted={isLocal} // Always mute local video to prevent feedback
+                    className={cn(
+                        "w-full h-full object-cover",
+                        isLocal && "scale-x-[-1]" // Mirror local video
+                    )}
+                />
+            ) : participant.isVideoOn ? (
+                // Fallback if video on but no stream yet (or loading)
+                <div className="absolute inset-0 bg-gradient-to-br from-violet-600 to-purple-800 flex items-center justify-center">
+                    <div className="text-white/20 text-6xl animate-pulse">📹</div>
                 </div>
             ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
