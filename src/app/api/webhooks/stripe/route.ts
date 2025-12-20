@@ -9,7 +9,7 @@ import { adminDb } from '@/firebase/admin';
 
 // Initialize Stripe
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
-    apiVersion: '2024-11-20.acacia',
+    apiVersion: '2025-12-15.clover',
 });
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || '';
@@ -22,7 +22,7 @@ async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
         return;
     }
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     // Map Stripe price ID to tier ID
@@ -37,8 +37,8 @@ async function handleSubscriptionCreated(subscription: Stripe.Subscription) {
         gateway: 'stripe',
         gatewayCustomerId: subscription.customer as string,
         gatewaySubscriptionId: subscription.id,
-        currentPeriodStart: new Date(subscription.current_period_start * 1000),
-        currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+        currentPeriodStart: new Date((subscription as any).current_period_start * 1000),
+        currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
         amount: subscription.items.data[0]?.price.unit_amount || 0,
         currency: subscription.currency.toUpperCase(),
         createdAt: now,
@@ -62,7 +62,7 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
         return;
     }
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     const tierId = mapPriceToTierId(subscription.items.data[0]?.price.id);
@@ -71,8 +71,8 @@ async function handleSubscriptionUpdated(subscription: Stripe.Subscription) {
         tierId,
         tierName: getTierName(tierId),
         status: subscription.status,
-        currentPeriodStart: new Date(subscription.current_period_start * 1000),
-        currentPeriodEnd: new Date(subscription.current_period_end * 1000),
+        currentPeriodStart: new Date((subscription as any).current_period_start * 1000),
+        currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
         amount: subscription.items.data[0]?.price.unit_amount || 0,
         updatedAt: now,
     });
@@ -94,7 +94,7 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
         return;
     }
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     await db.collection('subscriptions').doc(userId).update({
@@ -114,13 +114,13 @@ async function handleSubscriptionDeleted(subscription: Stripe.Subscription) {
 }
 
 async function handleInvoicePaid(invoice: Stripe.Invoice) {
-    if (!invoice.subscription) return;
+    if (!(invoice as any).subscription) return;
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
     // Get subscription to find userId
-    const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+    const subscription = await stripe.subscriptions.retrieve((invoice as any).subscription as string);
     const userId = subscription.metadata.userId;
 
     if (!userId) return;
@@ -128,7 +128,7 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
     // Save invoice record
     await db.collection('invoices').doc(invoice.id).set({
         id: invoice.id,
-        subscriptionId: invoice.subscription,
+        subscriptionId: (invoice as any).subscription,
         userId,
         amount: invoice.amount_paid,
         currency: invoice.currency.toUpperCase(),
@@ -144,12 +144,12 @@ async function handleInvoicePaid(invoice: Stripe.Invoice) {
 }
 
 async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
-    if (!invoice.subscription) return;
+    if (!(invoice as any).subscription) return;
 
-    const db = await adminDb();
+    const db = adminDb;
     const now = new Date();
 
-    const subscription = await stripe.subscriptions.retrieve(invoice.subscription as string);
+    const subscription = await stripe.subscriptions.retrieve((invoice as any).subscription as string);
     const userId = subscription.metadata.userId;
 
     if (!userId) return;
@@ -163,7 +163,7 @@ async function handleInvoicePaymentFailed(invoice: Stripe.Invoice) {
     // Save failed invoice
     await db.collection('invoices').doc(invoice.id).set({
         id: invoice.id,
-        subscriptionId: invoice.subscription,
+        subscriptionId: (invoice as any).subscription,
         userId,
         amount: invoice.amount_due,
         currency: invoice.currency.toUpperCase(),
