@@ -1,4 +1,4 @@
-# Collaboration & Improvement Guide for MYKYWA
+# Collaboration & Improvement Guide for BEZA UnifiedAPP
 
 This document provides suggestions for future enhancements and a plan for how we can collaborate effectively to improve the application.
 

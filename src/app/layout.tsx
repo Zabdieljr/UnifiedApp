@@ -7,7 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { BrandProvider } from '@/context/brand-context';
 
 export const metadata: Metadata = {
-  title: 'MYKYWA',
+  title: 'BEZA UnifiedAPP',
   description: 'Your smart farming companion',
 };
 

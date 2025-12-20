@@ -41,7 +41,7 @@ export function CertificateGenerator({
     };
 
     const shareCertificate = async () => {
-        const shareText = `🎓 I just completed "${course.title}" on MYKYWA Academy! #LearningNeverStops`;
+        const shareText = `🎓 I just completed "${course.title}" on BEZA UnifiedAPP Academy! #LearningNeverStops`;
 
         if (navigator.share) {
             await navigator.share({

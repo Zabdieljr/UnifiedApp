@@ -1,6 +1,6 @@
 # Project File Tree (November 15)
 
-This document provides a complete list of all files and directories in the MYKYWA application as of this date.
+This document provides a complete list of all files and directories in the BEZA UnifiedAPP application as of this date.
 
 ```
 .
