@@ -16,7 +16,7 @@ import {
     BillingCycle,
 } from '@/types/payment-config';
 import { SubscriptionTierId, SUBSCRIPTION_TIERS } from '@/types/subscription';
-import { getGatewayHandler, clearConfigCache } from '@/lib/payments/gateway-router';
+import { getGatewayHandler } from '@/lib/payments/gateway-router';
 import { adminDb } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
 
@@ -29,7 +29,7 @@ import { revalidatePath } from 'next/cache';
  */
 export async function getPaymentConfigAction(): Promise<PaymentConfig> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
         const configDoc = await db.collection('settings').doc('payment-config').get();
 
         if (!configDoc.exists) {
@@ -63,7 +63,7 @@ export async function setActiveGatewayAction(
     adminUserId: string
 ): Promise<{ success: boolean; error?: string }> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
 
         // Verify the gateway is enabled
         const config = await getPaymentConfigAction();
@@ -84,8 +84,6 @@ export async function setActiveGatewayAction(
             updatedBy: adminUserId,
         });
 
-        // Clear cache so new requests use updated config
-        clearConfigCache();
         revalidatePath('/subscription/studio');
 
         return { success: true };
@@ -97,6 +95,7 @@ export async function setActiveGatewayAction(
 
 /**
  * Toggle a gateway's enabled status (Admin only)
+ * Only one gateway can be enabled at a time - enabling one disables the other
  */
 export async function toggleGatewayAction(
     gateway: PaymentGateway,
@@ -104,22 +103,44 @@ export async function toggleGatewayAction(
     adminUserId: string
 ): Promise<{ success: boolean; error?: string }> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
 
         const updateData: Record<string, any> = {
             updatedAt: new Date(),
             updatedBy: adminUserId,
         };
 
-        if (gateway === 'stripe') {
-            updateData['stripe.enabled'] = enabled;
+        if (enabled) {
+            // When enabling a gateway, disable the other and set this as active
+            if (gateway === 'stripe') {
+                updateData['stripe.enabled'] = true;
+                updateData['nmi.enabled'] = false;
+                updateData['activeGateway'] = 'stripe';
+            } else {
+                updateData['nmi.enabled'] = true;
+                updateData['stripe.enabled'] = false;
+                updateData['activeGateway'] = 'nmi';
+            }
         } else {
-            updateData['nmi.enabled'] = enabled;
+            // When disabling a gateway, just disable it
+            // Note: Can't disable the active gateway - you must enable another first
+            const config = await getPaymentConfigAction();
+            if (config.activeGateway === gateway) {
+                return {
+                    success: false,
+                    error: 'Cannot disable the active gateway. Enable the other gateway first.'
+                };
+            }
+            if (gateway === 'stripe') {
+                updateData['stripe.enabled'] = false;
+            } else {
+                updateData['nmi.enabled'] = false;
+            }
         }
 
         await db.collection('settings').doc('payment-config').update(updateData);
-        clearConfigCache();
         revalidatePath('/subscription/studio');
+        revalidatePath('/subscription/studio/settings');
 
         return { success: true };
     } catch (error: any) {
@@ -139,7 +160,7 @@ export async function createSubscriptionAction(
     payload: CreateSubscriptionPayload
 ): Promise<SubscriptionResult> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
         const config = await getPaymentConfigAction();
         const gateway = config.activeGateway;
 
@@ -274,7 +295,7 @@ export async function cancelSubscriptionAction(
     reason?: string
 ): Promise<{ success: boolean; error?: string }> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
 
         // Get current subscription
         const subDoc = await db.collection('subscriptions').doc(userId).get();
@@ -325,7 +346,7 @@ export async function getSubscriptionAction(
     userId: string
 ): Promise<SubscriptionRecord | null> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
         const subDoc = await db.collection('subscriptions').doc(userId).get();
 
         if (!subDoc.exists) {
@@ -355,7 +376,7 @@ export async function changeSubscriptionTierAction(
     newTierId: SubscriptionTierId
 ): Promise<{ success: boolean; error?: string }> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
 
         // Get current subscription
         const subDoc = await db.collection('subscriptions').doc(userId).get();
@@ -437,7 +458,7 @@ export async function getAllSubscriptionsAction(
     limit: number = 50
 ): Promise<SubscriptionRecord[]> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
         const snapshot = await db
             .collection('subscriptions')
             .orderBy('createdAt', 'desc')
@@ -472,7 +493,7 @@ export async function getSubscriptionStatsAction(): Promise<{
     byGateway: Record<string, number>;
 }> {
     try {
-        const db = await adminDb();
+        const db = adminDb;
         const snapshot = await db.collection('subscriptions').get();
 
         let totalActive = 0;

@@ -62,6 +62,7 @@ import {
 import { FeatureMatrix } from '@/components/subscription/feature-matrix';
 import { FeatureAssignmentEditor, FeatureCountBadge } from '@/components/subscription/feature-assignment-editor';
 import { PLATFORM_FEATURES, canAccessFeature, SubscriptionTierId } from '@/types/subscription';
+import Link from 'next/link';
 
 // Stats data
 const STATS = [
@@ -363,10 +364,12 @@ export default function SubscriptionStudioPage() {
                 </div>
 
                 <div className="flex gap-2">
-                    <Button variant="outline" className="gap-2">
-                        <Settings className="h-4 w-4" />
-                        Settings
-                    </Button>
+                    <Link href="/subscription/studio/settings">
+                        <Button variant="outline" className="gap-2">
+                            <Settings className="h-4 w-4" />
+                            Settings
+                        </Button>
+                    </Link>
                     <Button className="gap-2 bg-gradient-to-r from-violet-600 to-purple-600">
                         <Plus className="h-4 w-4" />
                         New Tier

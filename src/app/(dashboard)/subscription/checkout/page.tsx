@@ -178,12 +178,15 @@ function CheckoutContent() {
                                 {/* Features Preview */}
                                 <div className="space-y-2">
                                     <h4 className="font-medium text-sm">What's included:</h4>
-                                    {selectedTier?.highlights.slice(0, 5).map((highlight, i) => (
-                                        <div key={i} className="flex items-center gap-2 text-sm">
-                                            <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                            <span>{highlight}</span>
-                                        </div>
-                                    ))}
+                                    {selectedTier?.features
+                                        .filter(f => f.included)
+                                        .slice(0, 5)
+                                        .map((feature, i) => (
+                                            <div key={i} className="flex items-center gap-2 text-sm">
+                                                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                                <span>{feature.name}</span>
+                                            </div>
+                                        ))}
                                 </div>
 
                                 <Separator />

@@ -390,7 +390,7 @@ export default function PaymentSettingsPage() {
                             <ExternalLink className="h-4 w-4 text-muted-foreground" />
                         </a>
                         <a
-                            href="https://gateway.nmi.com/docs"
+                            href="https://docs.nmi.com/docs/device-sdks-apis"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-2 p-3 rounded-lg border hover:bg-muted transition-colors"
