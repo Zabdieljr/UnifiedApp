@@ -296,7 +296,7 @@ export async function getAnalyticsDataAction(period: string = '30d'): Promise<{ 
                 totalComments,
                 totalReactions,
                 reactionsGrowthRate: 0, // Can be calculated similarly if needed
-                retentionRateCalc,
+                retentionRate: retentionRateCalc,
                 healthScore: {
                     overall: overallScore,
                     engagement: engagementScore,
