@@ -219,7 +219,7 @@ export default function VideoConsultationCallPage() {
                     const data = snapshot.val();
                     if (!pc.current?.currentRemoteDescription && data) {
                         const answer = new RTCSessionDescription(data);
-                        pc.current.setRemoteDescription(answer);
+                        pc.current?.setRemoteDescription(answer);
                     }
                 });
             } else {
@@ -227,17 +227,19 @@ export default function VideoConsultationCallPage() {
                     const data = snapshot.val();
                     if (!pc.current?.currentRemoteDescription && data) {
                         const offer = new RTCSessionDescription(data);
-                        await pc.current.setRemoteDescription(offer);
+                        await pc.current?.setRemoteDescription(offer);
 
-                        const answerDescription = await pc.current.createAnswer();
-                        await pc.current.setLocalDescription(answerDescription);
+                        const answerDescription = await pc.current?.createAnswer();
+                        if (answerDescription) {
+                            await pc.current?.setLocalDescription(answerDescription);
 
-                        const answer = {
-                            type: answerDescription.type,
-                            sdp: answerDescription.sdp,
-                        };
+                            const answer = {
+                                type: answerDescription.type,
+                                sdp: answerDescription.sdp,
+                            };
 
-                        await set(ref(rtdb, `${signalingRef}/answer`), answer);
+                            await set(ref(rtdb, `${signalingRef}/answer`), answer);
+                        }
                     }
                 });
             }
