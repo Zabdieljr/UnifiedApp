@@ -247,6 +247,63 @@ service cloud.firestore {
        allow write: if isAdmin();
     }
 
+    // ============================================
+    // NEW FEATURE COLLECTIONS
+    // ============================================
+
+    // Live Streams
+    match /streams/{streamId} {
+      allow get, list: if request.auth != null; // Any authenticated user can browse streams
+      allow create: if request.auth != null; // Any authenticated user can create a stream
+      allow update: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.hostId);
+      allow delete: if isAdmin() || request.auth.uid == resource.data.hostId;
+      
+      // Stream chat messages
+      match /chat/{messageId} {
+        allow get, list: if request.auth != null;
+        allow create: if request.auth != null;
+        allow delete: if isAdmin() || request.auth.uid == resource.data.userId;
+      }
+    }
+
+    // Credit Packages (admin-managed)
+    match /credit_packages/{packageId} {
+      allow get, list: if request.auth != null; // Users can view packages
+      allow write: if isAdmin(); // Only admins can manage packages
+    }
+
+    // User credit transactions
+    match /users/{userId}/credit_transactions/{transactionId} {
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow create: if request.auth != null; // System creates transactions
+      allow update, delete: if isAdmin(); // Only admins can modify
+    }
+
+    // Conversations (Direct Messages)
+    match /conversations/{conversationId} {
+      // Users can read conversations they're part of
+      allow get: if request.auth != null && request.auth.uid in resource.data.participantIds;
+      allow list: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && request.auth.uid in resource.data.participantIds;
+      allow delete: if isAdmin();
+
+      // Messages within conversation
+      match /messages/{messageId} {
+        allow get, list: if request.auth != null;
+        allow create: if request.auth != null;
+        allow update, delete: if request.auth != null && request.auth.uid == resource.data.senderId;
+      }
+    }
+
+    // User notifications
+    match /users/{userId}/notifications/{notificationId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // User bookmarks (already exists, but ensure complete coverage)
+    // Covered above in /users/{userId}/bookmarks/{postId}
+
     // Default catch-all for any other collections not explicitly defined.
     // By default, only admins can read or write to unspecified collections.
     match /{path=**}/documents/{document} {

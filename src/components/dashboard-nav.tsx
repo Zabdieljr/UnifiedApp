@@ -20,12 +20,12 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Dashboard' }, // Notifications
   { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark, permission: 'Dashboard' }, // Saved items
   { href: '/members', label: 'Members', icon: UserSearch, permission: 'Community' }, // Member directory
-  { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'Community' }, // Live audio rooms
-  { href: '/live', label: 'Live Streams', icon: Cast, permission: 'Community' }, // Live video streams
+  { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'LiveStreaming' }, // Live audio rooms
+  { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' }, // Live video streams
   { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'Consultations' }, // Live video consultations
-  { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Dashboard' }, // Credits & billing
-  { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Dashboard' }, // Shop visible to all authenticated
-  { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Dashboard' }, // Academy visible to all for now
+  { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' }, // Credits & billing
+  { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' }, // Shop
+  { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' }, // Academy
   { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Users' }, // Creator analytics
   { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Users' }, // Analytics - Admin/Advisor only
   { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Community' }, // Needs delete permission

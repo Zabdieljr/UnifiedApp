@@ -23,6 +23,11 @@ export interface RolePermissions {
     Users: Permission;
     Settings: Permission;
     Community: Permission;
+    // New features
+    LiveStreaming: Permission;
+    Academy: Permission;
+    Shop: Permission;
+    Credits: Permission;
 }
 
 export interface Role {
@@ -56,6 +61,10 @@ export const DEFAULT_ROLES: Role[] = [
             Users: { view: true, edit: true, delete: true },
             Settings: { view: true, edit: true, delete: true },
             Community: { view: true, edit: true, delete: true },
+            LiveStreaming: { view: true, edit: true, delete: true },
+            Academy: { view: true, edit: true, delete: true },
+            Shop: { view: true, edit: true, delete: true },
+            Credits: { view: true, edit: true, delete: true },
         },
     },
     {
@@ -77,6 +86,10 @@ export const DEFAULT_ROLES: Role[] = [
             Users: { view: false, edit: false, delete: false },
             Settings: { view: true, edit: true, delete: false },
             Community: { view: true, edit: true, delete: true },
+            LiveStreaming: { view: true, edit: true, delete: false },
+            Academy: { view: true, edit: true, delete: false },
+            Shop: { view: true, edit: false, delete: false },
+            Credits: { view: false, edit: false, delete: false },
         },
     },
     {
@@ -98,6 +111,10 @@ export const DEFAULT_ROLES: Role[] = [
             Users: { view: false, edit: false, delete: false },
             Settings: { view: true, edit: true, delete: false },
             Community: { view: true, edit: true, delete: true },
+            LiveStreaming: { view: true, edit: true, delete: true },
+            Academy: { view: true, edit: true, delete: true },
+            Shop: { view: true, edit: true, delete: true },
+            Credits: { view: false, edit: false, delete: false },
         },
     },
     {
@@ -119,6 +136,10 @@ export const DEFAULT_ROLES: Role[] = [
             Users: { view: false, edit: false, delete: false },
             Settings: { view: true, edit: true, delete: false },
             Community: { view: true, edit: true, delete: false },
+            LiveStreaming: { view: true, edit: false, delete: false },
+            Academy: { view: true, edit: false, delete: false },
+            Shop: { view: true, edit: false, delete: false },
+            Credits: { view: true, edit: false, delete: false },
         },
     },
     {
@@ -140,6 +161,10 @@ export const DEFAULT_ROLES: Role[] = [
             Users: { view: false, edit: false, delete: false },
             Settings: { view: true, edit: true, delete: false },
             Community: { view: true, edit: false, delete: false },
+            LiveStreaming: { view: true, edit: false, delete: false },
+            Academy: { view: true, edit: false, delete: false },
+            Shop: { view: true, edit: false, delete: false },
+            Credits: { view: false, edit: false, delete: false },
         },
     },
     {
@@ -161,6 +186,10 @@ export const DEFAULT_ROLES: Role[] = [
             Users: { view: false, edit: false, delete: false },
             Settings: { view: false, edit: false, delete: false },
             Community: { view: false, edit: false, delete: false },
+            LiveStreaming: { view: false, edit: false, delete: false },
+            Academy: { view: false, edit: false, delete: false },
+            Shop: { view: false, edit: false, delete: false },
+            Credits: { view: false, edit: false, delete: false },
         },
     },
 ];
