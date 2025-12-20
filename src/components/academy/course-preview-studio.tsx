@@ -569,7 +569,7 @@ export function CoursePreviewStudio({ course, onEdit }: CoursePreviewStudioProps
                                                     hasPreviousLesson={hasPreviousLesson}
                                                     lessonNumber={currentLessonIndex + 1}
                                                     totalLessons={totalLessons}
-                                                    estimatedDuration={parseDuration(currentLesson.duration)}
+                                                    estimatedDuration={parseDuration(currentLesson.duration || '')}
                                                 />
                                             ) : currentLesson.type === 'audio' ? (
                                                 <div className="aspect-video bg-gradient-to-br from-primary/20 to-purple-500/20 rounded-xl flex flex-col items-center justify-center">
