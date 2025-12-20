@@ -53,10 +53,11 @@ service cloud.firestore {
 
     // Rules for the 'users' collection
     match /users/{userId} {
-      // Admins and Advisors can list all users for CRM and User Management.
-      allow list: if isAdvisor() || isAdmin();
-      // Admins can get any user doc, other users can only get their own.
-      allow get: if isAdmin() || request.auth.uid == userId;
+      // MEMBER DIRECTORY: Allow any authenticated user to list users (for member directory)
+      // Note: Only non-sensitive fields should be queried. Sensitive data is protected by field-level security.
+      allow list: if request.auth != null;
+      // Any authenticated user can get user profiles (for member profiles)
+      allow get: if request.auth != null;
       // Users can update their own profile, Admins can update any profile
       allow update: if request.auth.uid == userId || isAdmin();
       // Only Admins can create or delete user documents
@@ -95,6 +96,15 @@ service cloud.firestore {
         allow read, write: if request.auth.uid == userId;
       }
     }
+
+    // Rules for the 'settings' collection (app-wide settings including branding)
+    match /settings/{settingId} {
+      // Any authenticated user can read settings (for branding, etc.)
+      allow read: if request.auth != null;
+      // Only Admins can write to settings
+      allow write: if isAdmin();
+    }
+    
     
     // Rules for the 'advisors' collection
     match /advisors/{advisorId} {

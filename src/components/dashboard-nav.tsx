@@ -3,7 +3,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins } from 'lucide-react';
 import {
   SidebarMenu,
   SidebarMenuItem,
@@ -16,8 +16,13 @@ import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
 const allLinks: { href: string; label: string; icon: any; permission: PermissionKey }[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
   { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
+  { href: '/members', label: 'Members', icon: UserSearch, permission: 'Community' }, // Member directory
+  { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'Community' }, // Live audio rooms
+  { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'Consultations' }, // Live video consultations
+  { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Dashboard' }, // Credits & billing
   { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Dashboard' }, // Shop visible to all authenticated
   { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Dashboard' }, // Academy visible to all for now
+  { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Users' }, // Analytics - Admin/Advisor only
   { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Community' }, // Needs delete permission
   { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
   { href: '/ai-consultant', label: 'AI Consultant', icon: Bot, permission: 'Consultations' },
@@ -37,6 +42,7 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Users' },
   { href: '/settings', label: 'Settings', icon: Settings, permission: 'Settings' },
 ];
+
 
 // Links that require delete permission (moderation features)
 const deletePermissionRequired = ['/community/reports'];

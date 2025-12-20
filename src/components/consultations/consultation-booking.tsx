@@ -1,0 +1,471 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { ConsultantProfile, AvailabilitySlot, CONSULTATION_DURATIONS, BookingRequest } from '@/types/video-consultation';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import {
+    Star,
+    Clock,
+    Video,
+    Calendar as CalendarIcon,
+    ChevronLeft,
+    ChevronRight,
+    Check,
+    Sparkles,
+    MessageSquare,
+    Award,
+    Shield,
+    Zap,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import { format, addDays, isSameDay, setHours, setMinutes } from 'date-fns';
+
+interface ConsultationBookingProps {
+    consultant: ConsultantProfile;
+    onBook: (booking: BookingRequest) => void;
+    onClose: () => void;
+}
+
+// Time slot button
+function TimeSlot({
+    time,
+    isAvailable,
+    isSelected,
+    onClick,
+}: {
+    time: string;
+    isAvailable: boolean;
+    isSelected: boolean;
+    onClick: () => void;
+}) {
+    return (
+        <button
+            onClick={onClick}
+            disabled={!isAvailable}
+            className={cn(
+                "px-4 py-2 rounded-xl text-sm font-medium transition-all",
+                isAvailable
+                    ? isSelected
+                        ? "bg-primary text-primary-foreground shadow-lg scale-105"
+                        : "bg-muted hover:bg-muted/80 hover:scale-102"
+                    : "bg-muted/50 text-muted-foreground/50 cursor-not-allowed"
+            )}
+        >
+            {time}
+        </button>
+    );
+}
+
+// Consultant header
+function ConsultantHeader({ consultant }: { consultant: ConsultantProfile }) {
+    return (
+        <div className="flex items-start gap-4 p-6 bg-gradient-to-br from-violet-600/10 via-purple-600/10 to-indigo-600/10 rounded-2xl">
+            <Avatar className="h-20 w-20 ring-4 ring-white shadow-lg">
+                <AvatarImage src={consultant.photoURL} />
+                <AvatarFallback className="bg-gradient-to-br from-violet-500 to-purple-600 text-white text-2xl">
+                    {consultant.displayName.split(' ').map(n => n[0]).join('')}
+                </AvatarFallback>
+            </Avatar>
+
+            <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                    <h3 className="font-semibold text-lg">{consultant.displayName}</h3>
+                    {consultant.badges.includes('verified') && (
+                        <Shield className="h-4 w-4 text-blue-500" />
+                    )}
+                </div>
+                <p className="text-muted-foreground text-sm mb-2">{consultant.title}</p>
+
+                <div className="flex items-center gap-3 text-sm">
+                    <div className="flex items-center gap-1">
+                        <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                        <span className="font-medium">{consultant.rating.toFixed(1)}</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-muted-foreground">
+                        <Video className="h-4 w-4" />
+                        <span>{consultant.totalConsultations} sessions</span>
+                    </div>
+                    <div className="flex items-center gap-1 text-muted-foreground">
+                        <Clock className="h-4 w-4" />
+                        <span>{consultant.responseTime}</span>
+                    </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 mt-3">
+                    {consultant.specialty.map((spec) => (
+                        <Badge key={spec} variant="secondary" className="text-xs">
+                            {spec}
+                        </Badge>
+                    ))}
+                </div>
+            </div>
+
+            {consultant.hourlyRate && (
+                <div className="text-right">
+                    <div className="text-2xl font-bold text-primary">${consultant.hourlyRate}</div>
+                    <div className="text-xs text-muted-foreground">per hour</div>
+                </div>
+            )}
+        </div>
+    );
+}
+
+// Step indicator
+function StepIndicator({ currentStep, totalSteps }: { currentStep: number; totalSteps: number }) {
+    return (
+        <div className="flex items-center justify-center gap-2">
+            {Array.from({ length: totalSteps }).map((_, i) => (
+                <motion.div
+                    key={i}
+                    initial={false}
+                    animate={{
+                        width: i === currentStep - 1 ? 24 : 8,
+                        backgroundColor: i < currentStep ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
+                    }}
+                    className="h-2 rounded-full"
+                />
+            ))}
+        </div>
+    );
+}
+
+export function ConsultationBooking({
+    consultant,
+    onBook,
+    onClose,
+}: ConsultationBookingProps) {
+    const [step, setStep] = useState(1);
+    const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+    const [selectedTime, setSelectedTime] = useState<string | null>(null);
+    const [duration, setDuration] = useState(30);
+    const [topic, setTopic] = useState('');
+    const [description, setDescription] = useState('');
+    const [isBooking, setIsBooking] = useState(false);
+
+    // Generate available time slots for selected date
+    const availableSlots = useMemo(() => {
+        if (!selectedDate) return [];
+
+        const slots: string[] = [];
+        const dayOfWeek = selectedDate.getDay();
+
+        // Find availability for this day
+        const dayAvailability = consultant.availability.find(
+            a => a.dayOfWeek === dayOfWeek && a.isAvailable
+        );
+
+        if (!dayAvailability) return [];
+
+        // Generate 30-min slots
+        const [startHour] = dayAvailability.startTime.split(':').map(Number);
+        const [endHour] = dayAvailability.endTime.split(':').map(Number);
+
+        for (let hour = startHour; hour < endHour; hour++) {
+            slots.push(`${hour.toString().padStart(2, '0')}:00`);
+            slots.push(`${hour.toString().padStart(2, '0')}:30`);
+        }
+
+        // Randomly mark some as unavailable (simulating existing bookings)
+        return slots.map(time => ({
+            time,
+            isAvailable: Math.random() > 0.3,
+        }));
+    }, [selectedDate, consultant.availability]);
+
+    const handleNext = () => {
+        if (step < 3) setStep(step + 1);
+    };
+
+    const handleBack = () => {
+        if (step > 1) setStep(step - 1);
+    };
+
+    const handleBook = async () => {
+        if (!selectedDate || !selectedTime) return;
+
+        setIsBooking(true);
+
+        // Parse time
+        const [hours, mins] = selectedTime.split(':').map(Number);
+        const scheduledAt = setMinutes(setHours(selectedDate, hours), mins);
+
+        await new Promise(resolve => setTimeout(resolve, 1000));
+
+        onBook({
+            consultantId: consultant.userId,
+            scheduledAt,
+            duration,
+            type: 'one-on-one',
+            topic,
+            description,
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        });
+
+        setIsBooking(false);
+    };
+
+    const canProceed = () => {
+        switch (step) {
+            case 1: return selectedDate && selectedTime;
+            case 2: return duration > 0;
+            case 3: return topic.trim().length > 0;
+            default: return false;
+        }
+    };
+
+    return (
+        <Dialog open onOpenChange={() => onClose()}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden p-0">
+                <div className="p-6 border-b">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+                                <Video className="h-4 w-4 text-white" />
+                            </div>
+                            Book a Consultation
+                        </DialogTitle>
+                        <DialogDescription>
+                            Schedule a live video session with {consultant.displayName}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="mt-4">
+                        <ConsultantHeader consultant={consultant} />
+                    </div>
+                </div>
+
+                <ScrollArea className="max-h-[400px]">
+                    <div className="p-6">
+                        <AnimatePresence mode="wait">
+                            {/* Step 1: Date & Time */}
+                            {step === 1 && (
+                                <motion.div
+                                    key="step1"
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: -20 }}
+                                    className="space-y-6"
+                                >
+                                    <div>
+                                        <h4 className="font-medium mb-3 flex items-center gap-2">
+                                            <CalendarIcon className="h-4 w-4 text-primary" />
+                                            Select a Date
+                                        </h4>
+                                        <Calendar
+                                            mode="single"
+                                            selected={selectedDate}
+                                            onSelect={setSelectedDate}
+                                            disabled={(date) => date < new Date() || date > addDays(new Date(), 30)}
+                                            className="rounded-xl border"
+                                        />
+                                    </div>
+
+                                    {selectedDate && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 10 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                        >
+                                            <h4 className="font-medium mb-3 flex items-center gap-2">
+                                                <Clock className="h-4 w-4 text-primary" />
+                                                Available Times on {format(selectedDate, 'EEEE, MMM d')}
+                                            </h4>
+                                            <div className="flex flex-wrap gap-2">
+                                                {availableSlots.length > 0 ? (
+                                                    availableSlots.map(({ time, isAvailable }) => (
+                                                        <TimeSlot
+                                                            key={time}
+                                                            time={time}
+                                                            isAvailable={isAvailable}
+                                                            isSelected={selectedTime === time}
+                                                            onClick={() => setSelectedTime(time)}
+                                                        />
+                                                    ))
+                                                ) : (
+                                                    <p className="text-muted-foreground text-sm">
+                                                        No available slots for this date
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </motion.div>
+                            )}
+
+                            {/* Step 2: Duration */}
+                            {step === 2 && (
+                                <motion.div
+                                    key="step2"
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: -20 }}
+                                    className="space-y-6"
+                                >
+                                    <h4 className="font-medium flex items-center gap-2">
+                                        <Clock className="h-4 w-4 text-primary" />
+                                        Session Duration
+                                    </h4>
+
+                                    <RadioGroup
+                                        value={duration.toString()}
+                                        onValueChange={(v) => setDuration(parseInt(v))}
+                                        className="grid grid-cols-2 gap-4"
+                                    >
+                                        {CONSULTATION_DURATIONS.map((opt) => (
+                                            <div key={opt.value}>
+                                                <RadioGroupItem
+                                                    value={opt.value.toString()}
+                                                    id={`duration-${opt.value}`}
+                                                    className="sr-only peer"
+                                                />
+                                                <Label
+                                                    htmlFor={`duration-${opt.value}`}
+                                                    className={cn(
+                                                        "flex flex-col items-center gap-2 p-4 rounded-xl border-2 cursor-pointer transition-all",
+                                                        "hover:bg-muted peer-aria-checked:border-primary peer-aria-checked:bg-primary/10"
+                                                    )}
+                                                >
+                                                    <span className="text-2xl font-bold">{opt.label}</span>
+                                                    <span className="text-sm text-muted-foreground">{opt.description}</span>
+                                                    {consultant.hourlyRate && (
+                                                        <span className="text-primary font-medium">
+                                                            ${Math.round((consultant.hourlyRate / 60) * opt.value)}
+                                                        </span>
+                                                    )}
+                                                </Label>
+                                            </div>
+                                        ))}
+                                    </RadioGroup>
+                                </motion.div>
+                            )}
+
+                            {/* Step 3: Topic & Details */}
+                            {step === 3 && (
+                                <motion.div
+                                    key="step3"
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={{ opacity: 0, x: -20 }}
+                                    className="space-y-6"
+                                >
+                                    <div className="space-y-4">
+                                        <div className="space-y-2">
+                                            <Label htmlFor="topic" className="flex items-center gap-2">
+                                                <MessageSquare className="h-4 w-4 text-primary" />
+                                                What would you like to discuss?
+                                            </Label>
+                                            <Input
+                                                id="topic"
+                                                placeholder="e.g., Career advice, Technical review, etc."
+                                                value={topic}
+                                                onChange={(e) => setTopic(e.target.value)}
+                                                className="h-12"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label htmlFor="description">Additional details (optional)</Label>
+                                            <Textarea
+                                                id="description"
+                                                placeholder="Share any background information that would help the consultant prepare..."
+                                                value={description}
+                                                onChange={(e) => setDescription(e.target.value)}
+                                                rows={4}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    {/* Summary */}
+                                    <div className="p-4 rounded-xl bg-muted/50 space-y-2">
+                                        <h4 className="font-medium text-sm">Booking Summary</h4>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Date</span>
+                                            <span>{selectedDate && format(selectedDate, 'EEEE, MMM d, yyyy')}</span>
+                                        </div>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Time</span>
+                                            <span>{selectedTime}</span>
+                                        </div>
+                                        <div className="flex justify-between text-sm">
+                                            <span className="text-muted-foreground">Duration</span>
+                                            <span>{CONSULTATION_DURATIONS.find(d => d.value === duration)?.label}</span>
+                                        </div>
+                                        {consultant.hourlyRate && (
+                                            <div className="flex justify-between text-sm font-medium pt-2 border-t">
+                                                <span>Total</span>
+                                                <span className="text-primary">
+                                                    ${Math.round((consultant.hourlyRate / 60) * duration)}
+                                                </span>
+                                            </div>
+                                        )}
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+                </ScrollArea>
+
+                <div className="p-6 border-t bg-muted/30">
+                    <StepIndicator currentStep={step} totalSteps={3} />
+
+                    <div className="flex justify-between mt-4">
+                        <Button
+                            variant="ghost"
+                            onClick={step === 1 ? onClose : handleBack}
+                        >
+                            {step === 1 ? 'Cancel' : (
+                                <>
+                                    <ChevronLeft className="h-4 w-4 mr-1" />
+                                    Back
+                                </>
+                            )}
+                        </Button>
+
+                        {step < 3 ? (
+                            <Button
+                                onClick={handleNext}
+                                disabled={!canProceed()}
+                            >
+                                Next
+                                <ChevronRight className="h-4 w-4 ml-1" />
+                            </Button>
+                        ) : (
+                            <Button
+                                onClick={handleBook}
+                                disabled={!canProceed() || isBooking}
+                                className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                            >
+                                {isBooking ? (
+                                    'Booking...'
+                                ) : (
+                                    <>
+                                        <Sparkles className="h-4 w-4 mr-2" />
+                                        Confirm Booking
+                                    </>
+                                )}
+                            </Button>
+                        )}
+                    </div>
+                </div>
+            </DialogContent>
+        </Dialog>
+    );
+}

@@ -854,6 +854,39 @@ export default function SettingsPage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Brand Studio - Admin Only */}
+            {userRole === 'Admin' && (
+              <Card className="border-0 shadow-xl bg-gradient-to-br from-pink-500/10 via-purple-500/10 to-indigo-500/10 backdrop-blur border-primary/20">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2">
+                        <div className="p-2 rounded-xl bg-gradient-to-br from-pink-500 to-purple-500">
+                          <Sparkles className="h-5 w-5 text-white" />
+                        </div>
+                        Brand Studio
+                      </CardTitle>
+                      <CardDescription>Customize your community's visual identity</CardDescription>
+                    </div>
+                    <Badge className="bg-purple-500/20 text-purple-600 border-purple-500/30">Admin</Badge>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-muted-foreground mb-4">
+                    Define custom colors, upload logos, and personalize the terminology used throughout your community.
+                  </p>
+                  <Button
+                    onClick={() => router.push('/settings/branding')}
+                    className="bg-gradient-to-r from-pink-500 to-purple-500 hover:from-pink-600 hover:to-purple-600"
+                  >
+                    <Palette className="h-4 w-4 mr-2" />
+                    Open Brand Studio
+                    <ChevronRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
           </TabsContent>
 
           {/* Shop Tab */}

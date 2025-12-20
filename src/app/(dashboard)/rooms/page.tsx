@@ -1,0 +1,466 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase';
+import { LiveRoom, RoomParticipant, ROOM_CATEGORIES, CreateRoomData } from '@/types/rooms';
+import { RoomCard } from '@/components/rooms/room-card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+    Radio,
+    Plus,
+    Search,
+    Mic,
+    Calendar,
+    Users,
+    Sparkles,
+    Zap,
+    TrendingUp,
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+
+// Mock data generator for rooms
+function generateMockRooms(): LiveRoom[] {
+    const now = new Date();
+
+    return [
+        {
+            id: 'room-1',
+            title: 'Weekly AMA: Ask the Founders Anything',
+            description: 'Join us for our weekly AMA session with the founding team.',
+            category: ROOM_CATEGORIES.find(c => c.id === 'ama'),
+            status: 'live',
+            visibility: 'public',
+            hostId: 'user-1',
+            hostName: 'Sarah Chen',
+            hostPhotoURL: undefined,
+            coHosts: ['user-2'],
+            speakers: [
+                { userId: 'user-1', displayName: 'Sarah Chen', role: 'host', isMuted: false, isSpeaking: true, speakingIntensity: 0.7, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
+                { userId: 'user-2', displayName: 'Marcus Johnson', role: 'speaker', isMuted: false, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
+                { userId: 'user-3', displayName: 'Emily Rodriguez', role: 'speaker', isMuted: true, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
+            ],
+            listeners: Array.from({ length: 42 }, (_, i) => ({
+                userId: `listener-${i}`,
+                displayName: `Listener ${i + 1}`,
+                role: 'listener' as const,
+                isMuted: true,
+                isSpeaking: false,
+                speakingIntensity: 0,
+                hasRaisedHand: i < 3,
+                joinedAt: new Date(),
+                isHost: false,
+            })),
+            totalParticipants: 45,
+            maxParticipants: 100,
+            startedAt: new Date(now.getTime() - 25 * 60 * 1000), // 25 mins ago
+            createdAt: new Date(),
+            isRecording: true,
+            tags: ['ama', 'founders', 'community'],
+            peakParticipants: 52,
+            handsRaisedCount: 12,
+            reactionsCount: 234,
+        },
+        {
+            id: 'room-2',
+            title: 'Evening Vibes: Chill Discussion',
+            description: 'A relaxed space to hang out and chat about anything.',
+            category: ROOM_CATEGORIES.find(c => c.id === 'general'),
+            status: 'live',
+            visibility: 'public',
+            hostId: 'user-4',
+            hostName: 'Alex Kim',
+            hostPhotoURL: undefined,
+            coHosts: [],
+            speakers: [
+                { userId: 'user-4', displayName: 'Alex Kim', role: 'host', isMuted: false, isSpeaking: true, speakingIntensity: 0.5, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
+                { userId: 'user-5', displayName: 'Jordan Taylor', role: 'speaker', isMuted: false, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
+            ],
+            listeners: Array.from({ length: 18 }, (_, i) => ({
+                userId: `listener-2-${i}`,
+                displayName: `Listener ${i + 1}`,
+                role: 'listener' as const,
+                isMuted: true,
+                isSpeaking: false,
+                speakingIntensity: 0,
+                hasRaisedHand: false,
+                joinedAt: new Date(),
+                isHost: false,
+            })),
+            totalParticipants: 20,
+            maxParticipants: 50,
+            startedAt: new Date(now.getTime() - 45 * 60 * 1000),
+            createdAt: new Date(),
+            isRecording: false,
+            tags: ['chill', 'networking'],
+            peakParticipants: 28,
+            handsRaisedCount: 5,
+            reactionsCount: 87,
+        },
+        {
+            id: 'room-3',
+            title: 'Workshop: Building Your First App',
+            description: 'Learn the fundamentals of app development in this hands-on workshop.',
+            category: ROOM_CATEGORIES.find(c => c.id === 'workshop'),
+            status: 'scheduled',
+            visibility: 'public',
+            hostId: 'user-6',
+            hostName: 'Casey Morgan',
+            hostPhotoURL: undefined,
+            coHosts: [],
+            speakers: [
+                { userId: 'user-6', displayName: 'Casey Morgan', role: 'host', isMuted: true, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
+            ],
+            listeners: [],
+            totalParticipants: 1,
+            maxParticipants: 30,
+            scheduledFor: new Date(now.getTime() + 2 * 60 * 60 * 1000), // 2 hours from now
+            createdAt: new Date(),
+            isRecording: false,
+            tags: ['workshop', 'coding', 'beginner'],
+            peakParticipants: 0,
+            handsRaisedCount: 0,
+            reactionsCount: 0,
+        },
+    ];
+}
+
+// Create Room Dialog
+function CreateRoomDialog({
+    open,
+    onOpenChange,
+    onCreateRoom,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    onCreateRoom: (data: CreateRoomData) => void;
+}) {
+    const [title, setTitle] = useState('');
+    const [description, setDescription] = useState('');
+    const [category, setCategory] = useState('general');
+    const [isCreating, setIsCreating] = useState(false);
+
+    const handleCreate = async () => {
+        if (!title.trim()) return;
+
+        setIsCreating(true);
+        await new Promise(resolve => setTimeout(resolve, 500));
+
+        onCreateRoom({
+            title,
+            description,
+            categoryId: category,
+            visibility: 'public',
+            tags: [],
+            allowRecording: false,
+        });
+
+        setIsCreating(false);
+        setTitle('');
+        setDescription('');
+        onOpenChange(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center">
+                            <Mic className="h-4 w-4 text-white" />
+                        </div>
+                        Start a Live Room
+                    </DialogTitle>
+                    <DialogDescription>
+                        Create a space for real-time audio conversations
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 py-4">
+                    {/* Title */}
+                    <div className="space-y-2">
+                        <Label htmlFor="title">Room Title</Label>
+                        <Input
+                            id="title"
+                            placeholder="What would you like to talk about?"
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                            className="h-12"
+                        />
+                    </div>
+
+                    {/* Description */}
+                    <div className="space-y-2">
+                        <Label htmlFor="description">Description (optional)</Label>
+                        <Textarea
+                            id="description"
+                            placeholder="Tell people what to expect..."
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            rows={3}
+                        />
+                    </div>
+
+                    {/* Category */}
+                    <div className="space-y-2">
+                        <Label>Category</Label>
+                        <RadioGroup value={category} onValueChange={setCategory} className="grid grid-cols-4 gap-2">
+                            {ROOM_CATEGORIES.slice(0, 8).map((cat) => (
+                                <div key={cat.id}>
+                                    <RadioGroupItem
+                                        value={cat.id}
+                                        id={cat.id}
+                                        className="sr-only peer"
+                                    />
+                                    <Label
+                                        htmlFor={cat.id}
+                                        className={cn(
+                                            "flex flex-col items-center gap-1 p-3 rounded-xl border-2 cursor-pointer transition-all",
+                                            "hover:bg-muted peer-aria-checked:border-primary peer-aria-checked:bg-primary/10"
+                                        )}
+                                    >
+                                        <span className="text-xl">{cat.emoji}</span>
+                                        <span className="text-xs">{cat.name}</span>
+                                    </Label>
+                                </div>
+                            ))}
+                        </RadioGroup>
+                    </div>
+                </div>
+
+                <DialogFooter className="gap-2">
+                    <Button variant="outline" onClick={() => onOpenChange(false)}>
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={handleCreate}
+                        disabled={!title.trim() || isCreating}
+                        className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
+                    >
+                        {isCreating ? 'Creating...' : 'Start Room'}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export default function RoomsLobbyPage() {
+    const router = useRouter();
+    const { user } = useUser();
+    const { toast } = useToast();
+
+    const [rooms, setRooms] = useState<LiveRoom[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [searchQuery, setSearchQuery] = useState('');
+    const [activeTab, setActiveTab] = useState('all');
+    const [showCreateDialog, setShowCreateDialog] = useState(false);
+
+    // Load rooms
+    useEffect(() => {
+        const loadRooms = async () => {
+            setIsLoading(true);
+            await new Promise(resolve => setTimeout(resolve, 800));
+            setRooms(generateMockRooms());
+            setIsLoading(false);
+        };
+        loadRooms();
+    }, []);
+
+    // Filter rooms
+    const filteredRooms = rooms.filter((room) => {
+        if (searchQuery) {
+            const query = searchQuery.toLowerCase();
+            if (!room.title.toLowerCase().includes(query) &&
+                !room.hostName.toLowerCase().includes(query)) {
+                return false;
+            }
+        }
+
+        if (activeTab === 'live') return room.status === 'live';
+        if (activeTab === 'scheduled') return room.status === 'scheduled';
+        return true;
+    });
+
+    const handleJoinRoom = (roomId: string) => {
+        router.push(`/rooms/${roomId}`);
+    };
+
+    const handleCreateRoom = (data: CreateRoomData) => {
+        toast({
+            title: 'Room created!',
+            description: 'Your live room is now active.',
+        });
+        // In real app, would create room and navigate to it
+        router.push(`/rooms/new-room`);
+    };
+
+    const liveCount = rooms.filter(r => r.status === 'live').length;
+    const scheduledCount = rooms.filter(r => r.status === 'scheduled').length;
+
+    return (
+        <div className="space-y-6">
+            {/* Hero Header */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 p-8 text-white">
+                <div className="absolute inset-0 opacity-10">
+                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
+                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
+                </div>
+
+                {/* Floating audio waves decoration */}
+                <div className="absolute right-8 top-1/2 -translate-y-1/2 hidden md:flex items-end gap-1 opacity-30">
+                    {[0.4, 0.7, 1, 0.8, 0.5, 0.9, 0.6].map((h, i) => (
+                        <motion.div
+                            key={i}
+                            className="w-2 rounded-full bg-white"
+                            animate={{ height: [`${h * 40}px`, `${h * 80}px`, `${h * 40}px`] }}
+                            transition={{ duration: 1, repeat: Infinity, delay: i * 0.1 }}
+                        />
+                    ))}
+                </div>
+
+                <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <div>
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                                <Radio className="h-6 w-6" />
+                            </div>
+                            <div>
+                                <h1 className="text-3xl font-bold">Live Rooms</h1>
+                                <p className="text-white/80">
+                                    Join audio conversations happening right now
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Stats */}
+                        <div className="flex items-center gap-4 mt-4">
+                            {liveCount > 0 && (
+                                <Badge className="bg-white/20 text-white border-white/30 gap-2">
+                                    <span className="relative flex h-2 w-2">
+                                        <span className="animate-ping absolute h-full w-full rounded-full bg-red-400" />
+                                        <span className="relative rounded-full h-2 w-2 bg-red-500" />
+                                    </span>
+                                    {liveCount} Live Now
+                                </Badge>
+                            )}
+                            {scheduledCount > 0 && (
+                                <Badge className="bg-white/20 text-white border-white/30 gap-1">
+                                    <Calendar className="h-3 w-3" />
+                                    {scheduledCount} Upcoming
+                                </Badge>
+                            )}
+                        </div>
+                    </div>
+
+                    <Button
+                        size="lg"
+                        onClick={() => setShowCreateDialog(true)}
+                        className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl"
+                    >
+                        <Plus className="h-5 w-5" />
+                        Start a Room
+                    </Button>
+                </div>
+            </div>
+
+            {/* Search and Filters */}
+            <div className="flex flex-col sm:flex-row gap-4">
+                <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search rooms..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="pl-10 h-11"
+                    />
+                </div>
+
+                <Tabs value={activeTab} onValueChange={setActiveTab}>
+                    <TabsList className="h-11">
+                        <TabsTrigger value="all" className="gap-2">
+                            <Sparkles className="h-4 w-4" />
+                            All
+                        </TabsTrigger>
+                        <TabsTrigger value="live" className="gap-2">
+                            <Zap className="h-4 w-4" />
+                            Live
+                        </TabsTrigger>
+                        <TabsTrigger value="scheduled" className="gap-2">
+                            <Calendar className="h-4 w-4" />
+                            Scheduled
+                        </TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            </div>
+
+            {/* Rooms Grid */}
+            {isLoading ? (
+                <div className="grid gap-6 md:grid-cols-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                        <Skeleton key={i} className="h-[280px] rounded-xl" />
+                    ))}
+                </div>
+            ) : filteredRooms.length === 0 ? (
+                <Card className="text-center py-16">
+                    <CardContent>
+                        <Radio className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                        <h3 className="text-lg font-semibold mb-2">No rooms found</h3>
+                        <p className="text-muted-foreground mb-4">
+                            {searchQuery
+                                ? 'Try a different search term'
+                                : 'Be the first to start a conversation!'
+                            }
+                        </p>
+                        {!searchQuery && (
+                            <Button
+                                onClick={() => setShowCreateDialog(true)}
+                                className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
+                            >
+                                <Plus className="h-4 w-4 mr-2" />
+                                Start a Room
+                            </Button>
+                        )}
+                    </CardContent>
+                </Card>
+            ) : (
+                <div className="grid gap-6 md:grid-cols-2">
+                    <AnimatePresence mode="popLayout">
+                        {filteredRooms.map((room) => (
+                            <RoomCard
+                                key={room.id}
+                                room={room}
+                                onJoin={() => handleJoinRoom(room.id)}
+                            />
+                        ))}
+                    </AnimatePresence>
+                </div>
+            )}
+
+            {/* Create Room Dialog */}
+            <CreateRoomDialog
+                open={showCreateDialog}
+                onOpenChange={setShowCreateDialog}
+                onCreateRoom={handleCreateRoom}
+            />
+        </div>
+    );
+}
