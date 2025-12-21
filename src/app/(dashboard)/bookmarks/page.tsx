@@ -32,48 +32,17 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
+import { getAuth, onAuthStateChanged, User } from 'firebase/auth';
+import { initializeFirebase } from '@/firebase';
+import {
+    getBookmarksAction,
+    removeBookmarkAction,
+    getBookmarkFoldersAction,
+    BookmarkItem,
+    BookmarkFolder,
+    BookmarkType,
+} from '@/app/actions/bookmark-actions';
 
-// Bookmark types
-type BookmarkType = 'post' | 'course' | 'stream' | 'product' | 'user' | 'consultation';
-
-interface BookmarkItem {
-    id: string;
-    type: BookmarkType;
-    title: string;
-    subtitle?: string;
-    imageUrl?: string;
-    url: string;
-    savedAt: Date;
-    folderId?: string;
-}
-
-interface BookmarkFolder {
-    id: string;
-    name: string;
-    color: string;
-    count: number;
-}
-
-// Generate mock data
-function generateMockBookmarks(): BookmarkItem[] {
-    const now = new Date();
-    return [
-        { id: 'b1', type: 'post', title: 'How to Build a SaaS in 30 Days', subtitle: 'By Alex Rivera', url: '/community', savedAt: new Date(now.getTime() - 2 * 60 * 60 * 1000) },
-        { id: 'b2', type: 'course', title: 'Advanced React Patterns', subtitle: '12 lessons • 4.9★', url: '/academy', savedAt: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
-        { id: 'b3', type: 'stream', title: 'Live Coding: Building a Chat App', subtitle: 'Recorded • 2h 15m', url: '/live', savedAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000) },
-        { id: 'b4', type: 'product', title: 'Premium Developer Tools Bundle', subtitle: '$49.99', url: '/shop', savedAt: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) },
-        { id: 'b5', type: 'user', title: 'Sarah Chen', subtitle: '@sarahchen • Expert Advisor', url: '/profile/sarah', savedAt: new Date(now.getTime() - 5 * 24 * 60 * 60 * 1000) },
-        { id: 'b6', type: 'consultation', title: 'Strategy Session with Marcus', subtitle: 'Tomorrow at 2:00 PM', url: '/video-consultations', savedAt: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) },
-        { id: 'b7', type: 'post', title: '10 Tips for Remote Work Success', subtitle: 'By Emily Rodriguez', url: '/community', savedAt: new Date(now.getTime() - 10 * 24 * 60 * 60 * 1000) },
-        { id: 'b8', type: 'course', title: 'Node.js Masterclass', subtitle: '24 lessons • 4.8★', url: '/academy', savedAt: new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000) },
-    ];
-}
-
-const MOCK_FOLDERS: BookmarkFolder[] = [
-    { id: 'f1', name: 'Learning', color: '#8B5CF6', count: 3 },
-    { id: 'f2', name: 'To Watch', color: '#EC4899', count: 2 },
-    { id: 'f3', name: 'Shopping List', color: '#10B981', count: 1 },
-];
 
 // Type icons and colors
 const TYPE_CONFIG: Record<BookmarkType, { icon: React.ReactNode; color: string; label: string }> = {
@@ -198,25 +167,64 @@ function BookmarkCard({
 
 export default function BookmarksPage() {
     const { toast } = useToast();
+    const [user, setUser] = useState<User | null>(null);
     const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
+    const [folders, setFolders] = useState<BookmarkFolder[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedType, setSelectedType] = useState<BookmarkType | 'all'>('all');
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
 
+    // Listen to auth state
     useEffect(() => {
-        const load = async () => {
-            setIsLoading(true);
-            await new Promise(r => setTimeout(r, 500));
-            setBookmarks(generateMockBookmarks());
-            setIsLoading(false);
-        };
-        load();
+        initializeFirebase();
+        const auth = getAuth();
+        const unsubscribe = onAuthStateChanged(auth, (authUser) => {
+            setUser(authUser);
+        });
+        return () => unsubscribe();
     }, []);
 
-    const handleRemove = (id: string) => {
+    useEffect(() => {
+        async function loadData() {
+            if (!user?.uid) {
+                setIsLoading(false);
+                return;
+            }
+
+            setIsLoading(true);
+            try {
+                const [bookmarksData, foldersData] = await Promise.all([
+                    getBookmarksAction(user.uid),
+                    getBookmarkFoldersAction(user.uid),
+                ]);
+                setBookmarks(bookmarksData);
+                setFolders(foldersData);
+            } catch (error) {
+                console.error('Failed to load bookmarks:', error);
+                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load bookmarks' });
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        loadData();
+    }, [user?.uid, toast]);
+
+    const handleRemove = async (id: string) => {
+        if (!user?.uid) return;
+
+        // Optimistic update
         setBookmarks(prev => prev.filter(b => b.id !== id));
-        toast({ title: 'Bookmark removed' });
+
+        const result = await removeBookmarkAction(user.uid, id);
+        if (result.success) {
+            toast({ title: 'Bookmark removed' });
+        } else {
+            // Reload on failure
+            const data = await getBookmarksAction(user.uid);
+            setBookmarks(data);
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
     };
 
     const filteredBookmarks = bookmarks.filter(b => {
