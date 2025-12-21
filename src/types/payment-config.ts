@@ -41,6 +41,7 @@ export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
 // Subscription status
 export type SubscriptionStatus =
     | 'active'
+    | 'paused'
     | 'canceled'
     | 'past_due'
     | 'trialing'

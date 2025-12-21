@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -40,6 +40,8 @@ import {
     Target,
     Layers,
     GripVertical,
+    Loader2,
+    RefreshCw,
 } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -63,6 +65,21 @@ import { FeatureMatrix } from '@/components/subscription/feature-matrix';
 import { FeatureAssignmentEditor, FeatureCountBadge } from '@/components/subscription/feature-assignment-editor';
 import { PLATFORM_FEATURES, canAccessFeature, SubscriptionTierId } from '@/types/subscription';
 import Link from 'next/link';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+    getPlansAction,
+    updatePlanAction,
+    togglePlanStatusAction,
+    seedDefaultPlansAction,
+    PlanRecord,
+} from '@/app/actions/plan-actions';
+import {
+    getPromotionsAction,
+    getRecentSubscribersAction,
+    togglePromotionAction,
+    Promotion,
+    RecentSubscriber,
+} from '@/app/actions/subscription-actions';
 
 // Stats data
 const STATS = [
@@ -72,90 +89,31 @@ const STATS = [
     { label: 'Churn Rate', value: '2.4%', change: '-0.8%', trend: 'down', icon: TrendingDown },
 ];
 
-// Mock subscription tiers for editing
-const MOCK_TIERS = [
-    {
-        id: 'seed',
-        name: 'Seed',
-        icon: '🌱',
-        monthlyPrice: 0,
-        yearlyPrice: 0,
-        isActive: true,
-        subscriberCount: 1245,
-        features: ['Community Access', 'Basic Profile', 'Browse Content'],
-        color: '#6B7280',
-    },
-    {
-        id: 'sprout',
-        name: 'Sprout',
-        icon: '🌿',
-        monthlyPrice: 9.99,
-        yearlyPrice: 99.99,
-        isActive: true,
-        subscriberCount: 892,
-        features: ['Everything in Seed', 'Premium Courses', 'Basic Analytics'],
-        color: '#10B981',
-        badge: 'Popular',
-    },
-    {
-        id: 'bloom',
-        name: 'Bloom',
-        icon: '🌺',
-        monthlyPrice: 29.99,
-        yearlyPrice: 299.99,
-        isActive: true,
-        subscriberCount: 534,
-        features: ['Everything in Sprout', 'Live Studio', 'Zero Fees', 'Priority Support'],
-        color: '#8B5CF6',
-        badge: 'Best Value',
-        recommended: true,
-    },
-    {
-        id: 'harvest',
-        name: 'Harvest',
-        icon: '🌳',
-        monthlyPrice: 99.99,
-        yearlyPrice: 999.99,
-        isActive: true,
-        subscriberCount: 176,
-        features: ['Everything in Bloom', 'White Label', 'API Access', 'Custom Integrations'],
-        color: '#F59E0B',
-        badge: 'Enterprise',
-    },
-];
+// Plan type for UI (compatible with both mock and real data)
+type PlanUI = {
+    id: string;
+    name: string;
+    icon: string;
+    monthlyPrice: number;
+    yearlyPrice: number;
+    isActive: boolean;
+    subscriberCount: number;
+    features: string[];
+    color?: string;
+    badge?: string;
+    recommended?: boolean;
+    tagline?: string;
+    gradient?: string;
+};
 
-// Mock promotions
-const MOCK_PROMOTIONS = [
-    {
-        id: 'promo1',
-        code: 'NEWYEAR2025',
-        discount: 25,
-        type: 'percentage',
-        validUntil: new Date(2025, 1, 1),
-        usageCount: 342,
-        maxUses: 1000,
-        isActive: true,
-    },
-    {
-        id: 'promo2',
-        code: 'FIRSTMONTH',
-        discount: 50,
-        type: 'percentage',
-        validUntil: new Date(2025, 6, 1),
-        usageCount: 89,
-        maxUses: 500,
-        isActive: true,
-        firstTimeOnly: true,
-    },
-];
+// Color mapping for tiers
+const TIER_COLORS: Record<string, string> = {
+    seed: '#6B7280',
+    sprout: '#10B981',
+    bloom: '#8B5CF6',
+    harvest: '#F59E0B',
+};
 
-// Recent subscribers
-const RECENT_SUBSCRIBERS = [
-    { id: 's1', name: 'Sarah Chen', email: 'sarah@example.com', tier: 'Bloom', date: new Date(Date.now() - 2 * 60 * 60 * 1000) },
-    { id: 's2', name: 'Alex Rivera', email: 'alex@example.com', tier: 'Sprout', date: new Date(Date.now() - 5 * 60 * 60 * 1000) },
-    { id: 's3', name: 'Marcus Johnson', email: 'marcus@example.com', tier: 'Harvest', date: new Date(Date.now() - 8 * 60 * 60 * 1000) },
-    { id: 's4', name: 'Emily Rodriguez', email: 'emily@example.com', tier: 'Bloom', date: new Date(Date.now() - 12 * 60 * 60 * 1000) },
-];
 
 // Tier Card Component
 function TierCard({
@@ -164,7 +122,7 @@ function TierCard({
     onToggle,
     onEditFeatures,
 }: {
-    tier: typeof MOCK_TIERS[0];
+    tier: PlanUI;
     onEdit: () => void;
     onToggle: () => void;
     onEditFeatures: () => void;
@@ -269,7 +227,7 @@ function TierCard({
 }
 
 // Promo Card Component
-function PromoCard({ promo }: { promo: typeof MOCK_PROMOTIONS[0] }) {
+function PromoCard({ promo }: { promo: Promotion }) {
     const usagePercent = (promo.usageCount / promo.maxUses) * 100;
     const isExpired = promo.validUntil < new Date();
 
@@ -322,30 +280,77 @@ function PromoCard({ promo }: { promo: typeof MOCK_PROMOTIONS[0] }) {
 
 export default function SubscriptionStudioPage() {
     const { toast } = useToast();
-    const [tiers, setTiers] = useState(MOCK_TIERS);
+    const [tiers, setTiers] = useState<PlanUI[]>([]);
+    const [promotions, setPromotions] = useState<Promotion[]>([]);
+    const [recentSubscribers, setRecentSubscribers] = useState<RecentSubscriber[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
     const [showTierEditor, setShowTierEditor] = useState(false);
-    const [editingTier, setEditingTier] = useState<typeof MOCK_TIERS[0] | null>(null);
+    const [editingTier, setEditingTier] = useState<PlanUI | null>(null);
     const [showFeatureEditor, setShowFeatureEditor] = useState(false);
     const [featureEditingTier, setFeatureEditingTier] = useState<{ id: SubscriptionTierId; name: string } | null>(null);
 
-    const handleEditTier = (tier: typeof MOCK_TIERS[0]) => {
+    // Fetch all data on mount
+    useEffect(() => {
+        async function loadData() {
+            setIsLoading(true);
+            try {
+                const [plans, promos, subscribers] = await Promise.all([
+                    getPlansAction(),
+                    getPromotionsAction(),
+                    getRecentSubscribersAction(5),
+                ]);
+
+                // Map plans to PlanUI format
+                setTiers(plans.map(p => ({
+                    ...p,
+                    features: p.features.map((f: { name: string }) => f.name),
+                    color: TIER_COLORS[p.id] || '#6B7280',
+                })));
+
+                setPromotions(promos);
+                setRecentSubscribers(subscribers);
+            } catch (error) {
+                console.error('Failed to load data:', error);
+                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load studio data' });
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        loadData();
+    }, [toast]);
+
+    const handleEditTier = (tier: PlanUI) => {
         setEditingTier(tier);
         setShowTierEditor(true);
     };
 
-    const handleEditFeatures = (tier: typeof MOCK_TIERS[0]) => {
+    const handleEditFeatures = (tier: PlanUI) => {
         setFeatureEditingTier({ id: tier.id as SubscriptionTierId, name: tier.name });
         setShowFeatureEditor(true);
     };
 
-    const handleToggleTier = (tierId: string) => {
+    const handleToggleTier = async (tierId: string) => {
+        const tier = tiers.find(t => t.id === tierId);
+        if (!tier) return;
+
+        // Optimistic update
         setTiers(prev => prev.map(t =>
             t.id === tierId ? { ...t, isActive: !t.isActive } : t
         ));
-        toast({ title: 'Tier updated' });
+
+        const result = await togglePlanStatusAction(tierId, !tier.isActive);
+        if (result.success) {
+            toast({ title: 'Tier updated' });
+        } else {
+            // Revert on failure
+            setTiers(prev => prev.map(t =>
+                t.id === tierId ? { ...t, isActive: tier.isActive } : t
+            ));
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
     };
 
-    const totalRevenue = tiers.reduce((sum, t) => sum + (t.subscriberCount * t.monthlyPrice), 0);
+    const totalRevenue = tiers.reduce((sum: number, t: PlanUI) => sum + (t.subscriberCount * t.monthlyPrice), 0);
 
     return (
         <div className="space-y-6">
@@ -460,7 +465,7 @@ export default function SubscriptionStudioPage() {
                         <div>
                             <h3 className="text-lg font-semibold">Active Promotions</h3>
                             <p className="text-sm text-muted-foreground">
-                                {MOCK_PROMOTIONS.filter(p => p.isActive).length} active codes
+                                {promotions.filter(p => p.isActive).length} active codes
                             </p>
                         </div>
                         <Button className="gap-2">
@@ -470,7 +475,7 @@ export default function SubscriptionStudioPage() {
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {MOCK_PROMOTIONS.map(promo => (
+                        {promotions.map(promo => (
                             <PromoCard key={promo.id} promo={promo} />
                         ))}
                     </div>
@@ -493,7 +498,7 @@ export default function SubscriptionStudioPage() {
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {RECENT_SUBSCRIBERS.map(sub => (
+                                {recentSubscribers.map(sub => (
                                     <div
                                         key={sub.id}
                                         className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors"
