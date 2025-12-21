@@ -176,92 +176,94 @@ export default function ContentsPage() {
             <CardTitle>Content Items</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="hidden w-[100px] sm:table-cell">
-                    Image
-                  </TableHead>
-                  <TableHead>Scientific Name</TableHead>
-                  <TableHead>Family</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Pests</TableHead>
-                  <TableHead>Created At</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoadingContents ? (
-                  Array.from({ length: 3 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell className="hidden sm:table-cell"><Skeleton className="h-16 w-16" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-28" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : mainContents.length > 0 ? (
-                  mainContents.map((content: Content) => (
-                    <TableRow key={content.id}>
-                      <TableCell className="hidden sm:table-cell">
-                        {content.coverImageUrl ? (
-                          <Image
-                            src={content.coverImageUrl}
-                            alt={content.scientificName}
-                            width={64}
-                            height={64}
-                            className="aspect-square rounded-md object-cover"
-                          />
-                        ) : (
-                          <div className="h-16 w-16 bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
-                            No Image
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {content.scientificName}
-                      </TableCell>
-                      <TableCell>{content.family}</TableCell>
-                      <TableCell>{content.category}</TableCell>
-                      <TableCell>{content.contentType}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {content.pests && content.pests.length > 0 ? (
-                            content.pests.map(pest => (
-                              <Badge key={pest} variant="secondary">{pest}</Badge>
-                            ))
-                          ) : (
-                            <span className="text-xs text-muted-foreground">N/A</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>{formatDate(content.createdAt)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <ContentFormDialog content={content}>
-                            <Button variant="ghost" size="icon">
-                              <FilePenLine className="h-4 w-4" />
-                            </Button>
-                          </ContentFormDialog>
-                          <DeleteContentDialog contentId={content.id} contentName={content.scientificName} />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={8} className="h-24 text-center">
-                      No main content found.
-                    </TableCell>
+                    <TableHead className="hidden w-[100px] sm:table-cell">
+                      Image
+                    </TableHead>
+                    <TableHead>Scientific Name</TableHead>
+                    <TableHead>Family</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Pests</TableHead>
+                    <TableHead>Created At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {isLoadingContents ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <TableRow key={i}>
+                        <TableCell className="hidden sm:table-cell"><Skeleton className="h-16 w-16" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-28" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : mainContents.length > 0 ? (
+                    mainContents.map((content: Content) => (
+                      <TableRow key={content.id}>
+                        <TableCell className="hidden sm:table-cell">
+                          {content.coverImageUrl ? (
+                            <Image
+                              src={content.coverImageUrl}
+                              alt={content.scientificName}
+                              width={64}
+                              height={64}
+                              className="aspect-square rounded-md object-cover"
+                            />
+                          ) : (
+                            <div className="h-16 w-16 bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
+                              No Image
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {content.scientificName}
+                        </TableCell>
+                        <TableCell>{content.family}</TableCell>
+                        <TableCell>{content.category}</TableCell>
+                        <TableCell>{content.contentType}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1">
+                            {content.pests && content.pests.length > 0 ? (
+                              content.pests.map(pest => (
+                                <Badge key={pest} variant="secondary">{pest}</Badge>
+                              ))
+                            ) : (
+                              <span className="text-xs text-muted-foreground">N/A</span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>{formatDate(content.createdAt)}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <ContentFormDialog content={content}>
+                              <Button variant="ghost" size="icon">
+                                <FilePenLine className="h-4 w-4" />
+                              </Button>
+                            </ContentFormDialog>
+                            <DeleteContentDialog contentId={content.id} contentName={content.scientificName} />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={8} className="h-24 text-center">
+                        No main content found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
 
@@ -273,69 +275,71 @@ export default function ContentsPage() {
             </div>
           </CardHeader>
           <CardContent className="pt-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="hidden w-[100px] sm:table-cell">Image</TableHead>
-                  <TableHead>Topic Title</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Created At</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoadingTopics ? (
-                  Array.from({ length: 2 }).map((_, i) => (
-                    <TableRow key={`topic-skel-${i}`}>
-                      <TableCell className="hidden sm:table-cell"><Skeleton className="h-16 w-16" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-40" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : topics && topics.length > 0 ? (
-                  topics.map((topic: Topic) => (
-                    <TableRow key={topic.id}>
-                      <TableCell className="hidden sm:table-cell">
-                        {topic.coverImageUrl || true ? (
-                          <img
-                            src={topic.coverImageUrl || 'https://picsum.photos/seed/placeholder/200/100'}
-                            alt={topic.title}
-                            className="h-16 w-16 rounded-md object-cover aspect-square"
-                          />
-                        ) : (
-                          <div className="h-16 w-16 bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
-                            No Image
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {topic.title}
-                      </TableCell>
-                      <TableCell>{topic.category}</TableCell>
-                      <TableCell>{formatDate(topic.createdAt)}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button variant="ghost" size="icon" asChild>
-                            <Link href={`/topics/${topic.id}`}>
-                              <FilePenLine className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                          {/* Topics are managed in the Topics page, no delete action here for now or redirect */}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
-                      No topic-based content found.
-                    </TableCell>
+                    <TableHead className="hidden w-[100px] sm:table-cell">Image</TableHead>
+                    <TableHead>Topic Title</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Created At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {isLoadingTopics ? (
+                    Array.from({ length: 2 }).map((_, i) => (
+                      <TableRow key={`topic-skel-${i}`}>
+                        <TableCell className="hidden sm:table-cell"><Skeleton className="h-16 w-16" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-40" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : topics && topics.length > 0 ? (
+                    topics.map((topic: Topic) => (
+                      <TableRow key={topic.id}>
+                        <TableCell className="hidden sm:table-cell">
+                          {topic.coverImageUrl || true ? (
+                            <img
+                              src={topic.coverImageUrl || 'https://picsum.photos/seed/placeholder/200/100'}
+                              alt={topic.title}
+                              className="h-16 w-16 rounded-md object-cover aspect-square"
+                            />
+                          ) : (
+                            <div className="h-16 w-16 bg-muted rounded-md flex items-center justify-center text-xs text-muted-foreground">
+                              No Image
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {topic.title}
+                        </TableCell>
+                        <TableCell>{topic.category}</TableCell>
+                        <TableCell>{formatDate(topic.createdAt)}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            <Button variant="ghost" size="icon" asChild>
+                              <Link href={`/topics/${topic.id}`}>
+                                <FilePenLine className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                            {/* Topics are managed in the Topics page, no delete action here for now or redirect */}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="h-24 text-center">
+                        No topic-based content found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>

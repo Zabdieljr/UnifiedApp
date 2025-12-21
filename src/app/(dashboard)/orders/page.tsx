@@ -61,34 +61,36 @@ export default function OrdersPage() {
                             ))}
                         </div>
                     ) : orders && orders.length > 0 ? (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Order ID</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Items</TableHead>
-                                    <TableHead>Total</TableHead>
-                                    <TableHead>Status</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {orders.map((order) => (
-                                    <TableRow key={order.id}>
-                                        <TableCell className="font-mono text-xs">{order.id.slice(0, 8)}...</TableCell>
-                                        <TableCell>
-                                            {order.orderDate
-                                                ? format(new Date(order.orderDate.seconds * 1000), 'MMM dd, yyyy')
-                                                : 'N/A'}
-                                        </TableCell>
-                                        <TableCell>{order.items?.length || 0} item(s)</TableCell>
-                                        <TableCell>${order.totalAmount?.toFixed(2) || '0.00'}</TableCell>
-                                        <TableCell>
-                                            <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
-                                        </TableCell>
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Order ID</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Items</TableHead>
+                                        <TableHead>Total</TableHead>
+                                        <TableHead>Status</TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                                </TableHeader>
+                                <TableBody>
+                                    {orders.map((order) => (
+                                        <TableRow key={order.id}>
+                                            <TableCell className="font-mono text-xs">{order.id.slice(0, 8)}...</TableCell>
+                                            <TableCell>
+                                                {order.orderDate
+                                                    ? format(new Date(order.orderDate.seconds * 1000), 'MMM dd, yyyy')
+                                                    : 'N/A'}
+                                            </TableCell>
+                                            <TableCell>{order.items?.length || 0} item(s)</TableCell>
+                                            <TableCell>${order.totalAmount?.toFixed(2) || '0.00'}</TableCell>
+                                            <TableCell>
+                                                <Badge variant={getStatusVariant(order.status)}>{order.status}</Badge>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
                     ) : (
                         <div className="text-center py-12">
                             <ShoppingBag className="h-12 w-12 mx-auto text-muted-foreground mb-4" />

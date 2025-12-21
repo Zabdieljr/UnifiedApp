@@ -211,7 +211,7 @@ function TierCard({
                         )}
                     </div>
 
-                    <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="flex gap-2 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                         <Button size="sm" variant="outline" onClick={onEdit} className="flex-1 gap-1">
                             <Edit className="h-3 w-3" />
                             Edit

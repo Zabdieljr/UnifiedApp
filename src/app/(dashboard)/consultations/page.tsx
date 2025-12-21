@@ -116,64 +116,66 @@ export default function ConsultationsPage() {
         </Card>
         <Card>
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>PREGUNTA</TableHead>
-                  <TableHead>USUARIO</TableHead>
-                  <TableHead>CATEGORÍA</TableHead>
-                  <TableHead>ESTADO</TableHead>
-                  <TableHead>SPONSOR</TableHead>
-                  <TableHead>FECHA</TableHead>
-                  <TableHead>ASIGNADO</TableHead>
-                  <TableHead className="text-right">ACCIONES</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pageIsLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                      <TableCell><Skeleton className="h-6 w-20 rounded-full" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                      <TableCell><Skeleton className="h-5 w-24" /></TableCell>
-                      <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
-                    </TableRow>
-                  ))
-                ) : consultations && consultations.length > 0 ? (
-                  consultations.map((consultation: Consultation) => (
-                    <TableRow key={consultation.id}>
-                      <TableCell className="font-medium truncate max-w-xs">
-                        {consultation.question}
-                      </TableCell>
-                      <TableCell>{consultation.user}</TableCell>
-                      <TableCell>{consultation.category}</TableCell>
-                      <TableCell>
-                        <Badge variant={getStatusVariant(consultation.status)}>{consultation.status?.toUpperCase()}</Badge>
-                      </TableCell>
-                      <TableCell>{consultation.sponsor || 'N/A'}</TableCell>
-                      <TableCell>{formatDate(consultation.date)}</TableCell>
-                      <TableCell>{consultation.assigned || 'N/A'}</TableCell>
-                      <TableCell className="text-right">
-                        <div className='flex justify-end items-center gap-1'>
-                          <CreateFollowUpTaskDialog consultation={consultation} />
-                          <EditConsultationDialog consultation={consultation} />
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={8} className="h-24 text-center">
-                      No consultations found.
-                    </TableCell>
+                    <TableHead>PREGUNTA</TableHead>
+                    <TableHead>USUARIO</TableHead>
+                    <TableHead>CATEGORÍA</TableHead>
+                    <TableHead>ESTADO</TableHead>
+                    <TableHead>SPONSOR</TableHead>
+                    <TableHead>FECHA</TableHead>
+                    <TableHead>ASIGNADO</TableHead>
+                    <TableHead className="text-right">ACCIONES</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {pageIsLoading ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <TableRow key={i}>
+                        <TableCell><Skeleton className="h-5 w-32" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-6 w-20 rounded-full" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-20" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                        <TableCell><Skeleton className="h-5 w-24" /></TableCell>
+                        <TableCell className="text-right"><Skeleton className="h-8 w-20 ml-auto" /></TableCell>
+                      </TableRow>
+                    ))
+                  ) : consultations && consultations.length > 0 ? (
+                    consultations.map((consultation: Consultation) => (
+                      <TableRow key={consultation.id}>
+                        <TableCell className="font-medium truncate max-w-xs">
+                          {consultation.question}
+                        </TableCell>
+                        <TableCell>{consultation.user}</TableCell>
+                        <TableCell>{consultation.category}</TableCell>
+                        <TableCell>
+                          <Badge variant={getStatusVariant(consultation.status)}>{consultation.status?.toUpperCase()}</Badge>
+                        </TableCell>
+                        <TableCell>{consultation.sponsor || 'N/A'}</TableCell>
+                        <TableCell>{formatDate(consultation.date)}</TableCell>
+                        <TableCell>{consultation.assigned || 'N/A'}</TableCell>
+                        <TableCell className="text-right">
+                          <div className='flex justify-end items-center gap-1'>
+                            <CreateFollowUpTaskDialog consultation={consultation} />
+                            <EditConsultationDialog consultation={consultation} />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={8} className="h-24 text-center">
+                        No consultations found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
