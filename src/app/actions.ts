@@ -536,7 +536,7 @@ export async function updateUserLocationAction(values: z.infer<typeof updateUser
 
 const updateUserThemeSchema = z.object({
     idToken: z.string(),
-    theme: z.enum(['light', 'dark', 'pastel', 'system']),
+    theme: z.enum(['light', 'dark', 'rose', 'midnight', 'system']),
 });
 
 export async function updateUserThemeAction(values: z.infer<typeof updateUserThemeSchema>) {

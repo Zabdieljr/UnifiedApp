@@ -192,7 +192,7 @@ export default function SettingsPage() {
 
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
-    defaultValues: { name: '', email: '', bio: '', city: '', country: '' },
+    defaultValues: { name: '', email: '', bio: '', city: '', country: '', twitterUrl: '', instagramUrl: '', facebookUrl: '', youtubeUrl: '', websiteUrl: '' },
   });
 
   const passwordForm = useForm<z.infer<typeof passwordFormSchema>>({
@@ -488,9 +488,10 @@ export default function SettingsPage() {
   }
 
   const themeOptions = [
-    { value: 'light', title: 'Light', emoji: '☀️', description: 'Clean & bright' },
-    { value: 'dark', title: 'Dark', emoji: '🌙', description: 'Easy on the eyes' },
-    { value: 'pastel', title: 'Pastel', emoji: '🌸', description: 'Soft & playful' },
+    { value: 'light', title: 'Light', emoji: '☀️', description: 'Clean & minimal' },
+    { value: 'dark', title: 'Dark', emoji: '🌑', description: 'Sleek obsidian' },
+    { value: 'rose', title: 'Rose', emoji: '🌹', description: 'Warm blush' },
+    { value: 'midnight', title: 'Midnight', emoji: '🌌', description: 'Cosmic deep' },
   ];
 
   if (isUserLoading || !user) {

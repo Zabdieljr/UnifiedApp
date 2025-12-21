@@ -217,6 +217,19 @@ export default function MembersDirectoryPage() {
                 [`unreadCounts/${quickIntroTarget.uid}`]: currentUnreadCount + 1,
             });
 
+            // Send notification to the recipient
+            createNotificationAction({
+                userId: quickIntroTarget.uid,
+                type: 'message',
+                priority: 'medium',
+                title: 'New Message',
+                message: `${user.displayName || 'Someone'} sent you a message: "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}"`,
+                actorId: user.uid,
+                actorName: user.displayName || undefined,
+                actorPhotoURL: user.photoURL || undefined,
+                actionUrl: `/messages`,
+            }).catch(console.error);
+
             toast({
                 title: '✨ Message sent!',
                 description: `Your intro to ${quickIntroTarget.displayName} is on its way.`,
