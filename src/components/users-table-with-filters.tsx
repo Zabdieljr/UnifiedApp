@@ -148,7 +148,9 @@ export function UsersTableWithFilters({ users, showExport = true }: UsersTableWi
             </div>
 
             {/* Table */}
-            <UsersTable users={filteredUsers} />
+            <div className="overflow-x-auto">
+                <UsersTable users={filteredUsers} />
+            </div>
         </div>
     );
 }

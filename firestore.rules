@@ -100,7 +100,8 @@ service cloud.firestore {
     // Rules for the 'settings' collection (app-wide settings including branding)
     match /settings/{settingId} {
       // Any authenticated user can read settings (for branding, etc.)
-      allow read: if request.auth != null;
+      // Allow public read access (needed for branding on login page)
+      allow read: if true;
       // Only Admins can write to settings
       allow write: if isAdmin();
     }

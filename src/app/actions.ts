@@ -55,8 +55,10 @@ import { Post, MediaItem } from '@/components/community/post-card';
 import { identifyPest, IdentifyPestInputSchema } from '@/ai/flows/identify-pest';
 
 
+import { IdentifyPestOutput } from '@/ai/flows/identify-pest';
+
 export type PestIdState = {
-    result?: any;
+    result?: IdentifyPestOutput;
     error?: string;
     timestamp?: number;
 };

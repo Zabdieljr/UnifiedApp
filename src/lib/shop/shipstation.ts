@@ -103,10 +103,22 @@ class ShipStationClient {
     constructor() {
         this.apiKey = process.env.SHIPSTATION_API_KEY || '';
         this.apiSecret = process.env.SHIPSTATION_API_SECRET || '';
-        this.isMock = !this.apiKey || !this.apiSecret;
 
-        if (this.isMock) {
-            console.warn('[ShipStation] API Key or Secret is missing. Running in SIMULATION MODE.');
+        // Explicitly check for mock override or missing keys
+        const forceMock = process.env.NEXT_PUBLIC_USE_MOCK_SHIPPING === 'true';
+        this.isMock = forceMock;
+
+        if (!this.apiKey || !this.apiSecret) {
+            if (forceMock) {
+                console.warn('[ShipStation] Keys missing. Running in FORCED MOCK mode.');
+            } else {
+                // In production, this should likely throw, but for dev safety we warn
+                // The "Jensen Standard" says fail fast, but we don't want to crash the build if envs aren't set yet.
+                // We will log a CRITICAL warning.
+                console.error('[ShipStation] CRITICAL: Missing API Key or Secret. Calls will FAIL.');
+                // We do NOT set isMock = true automatically anymore.
+                // this.isMock = true; // REMOVED
+            }
         }
 
         const authString = `${this.apiKey}:${this.apiSecret}`;

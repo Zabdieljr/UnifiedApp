@@ -64,9 +64,37 @@ const MOCK_EXPERTS: ConsultantProfile[] = [
 
 export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[], error?: string }> {
     try {
-        // In a real app, we would query users where role == 'expert'
-        // For now, return mock experts to ensure the UI works immediately
-        return { experts: MOCK_EXPERTS };
+        const snapshot = await adminDb.collection('users')
+            .where('role', '==', 'expert')
+            .get();
+
+        if (snapshot.empty) {
+            console.log('[getExpertsAction] No experts found in pending/approved state.');
+            // Fallback for demo if absolutely no experts exist, but log it clearly
+            // Per "Jensen Standard", we prefer empty real data over fake data in production, 
+            // but we can leave a commented out fallback for the developer.
+            return { experts: [] };
+        }
+
+        const experts = snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                userId: doc.id,
+                displayName: data.displayName || data.name || 'Unknown Expert',
+                title: data.expertProfile?.title || 'Consultant',
+                specialty: data.expertProfile?.specialties || [],
+                bio: data.expertProfile?.bio || '',
+                rating: data.expertProfile?.rating || 5.0,
+                totalConsultations: data.expertProfile?.totalConsultations || 0,
+                hourlyRate: data.expertProfile?.hourlyRate || 100,
+                availability: data.expertProfile?.availability || [],
+                badges: data.expertProfile?.badges || [],
+                responseTime: data.expertProfile?.responseTime || '24 hours',
+                photoURL: data.photoURL
+            } as ConsultantProfile;
+        });
+
+        return { experts };
     } catch (error: any) {
         console.error('Error fetching experts:', error);
         return { experts: [], error: error.message };

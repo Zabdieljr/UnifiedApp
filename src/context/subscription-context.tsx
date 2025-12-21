@@ -42,74 +42,73 @@ interface SubscriptionContextType {
 
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
 
-// Mock subscription for demo/fallback
-const createMockSubscription = (tierId: SubscriptionTierId): UserSubscription => ({
-    id: `sub_${tierId}`,
-    userId: 'user_demo',
-    tierId,
-    billingCycle: 'monthly',
-    status: 'active',
-    currentPeriodStart: new Date(),
-    currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    cancelAtPeriodEnd: false,
-    createdAt: new Date(),
-});
+
 
 export function SubscriptionProvider({ children }: { children: ReactNode }) {
     const { user } = useUser();
     const firestore = useFirestore();
-    const [subscription, setSubscription] = useState<UserSubscription | null>(
-        createMockSubscription('seed') // Start with free tier
-    );
+    // Start with null, no fake data
+    const [subscription, setSubscription] = useState<UserSubscription | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     // Fetch subscription from Firestore when user changes
     useEffect(() => {
-        async function fetchSubscription() {
+        let unsubscribe: () => void;
+
+        async function setupSubscriptionListener() {
             if (!user || !firestore) {
-                setSubscription(createMockSubscription('seed'));
+                setSubscription(null);
                 setIsLoading(false);
                 return;
             }
 
             try {
-                const { doc: docRef, getDoc } = await import('firebase/firestore');
-                const subDocRef = docRef(firestore, 'subscriptions', user.uid);
-                const subDoc = await getDoc(subDocRef);
+                // Use onSnapshot for real-time updates (Jensen Standard: speed & correctness)
+                const { doc, onSnapshot } = await import('firebase/firestore');
+                const subDocRef = doc(firestore, 'subscriptions', user.uid);
 
-                if (subDoc.exists()) {
-                    const data = subDoc.data();
-                    setSubscription({
-                        id: subDoc.id,
-                        userId: user.uid,
-                        tierId: data.tierId || 'seed',
-                        billingCycle: data.billingCycle || 'monthly',
-                        status: data.status || 'active',
-                        currentPeriodStart: data.currentPeriodStart?.toDate() || new Date(),
-                        currentPeriodEnd: data.currentPeriodEnd?.toDate() || new Date(),
-                        cancelAtPeriodEnd: data.cancelAtPeriodEnd || false,
-                        createdAt: data.createdAt?.toDate() || new Date(),
-                    });
-                } else {
-                    // No subscription found, use free tier
-                    setSubscription(createMockSubscription('seed'));
-                }
+                unsubscribe = onSnapshot(subDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const data = docSnap.data();
+                        setSubscription({
+                            id: docSnap.id,
+                            userId: user.uid,
+                            tierId: data.tierId || 'seed',
+                            billingCycle: data.billingCycle || 'monthly',
+                            status: data.status || 'active',
+                            currentPeriodStart: data.currentPeriodStart?.toDate() || new Date(),
+                            currentPeriodEnd: data.currentPeriodEnd?.toDate() || new Date(),
+                            cancelAtPeriodEnd: data.cancelAtPeriodEnd || false,
+                            createdAt: data.createdAt?.toDate() || new Date(),
+                        });
+                    } else {
+                        // Real logic: User has NO subscription. Do not mock one.
+                        // They are effectively on the "free" or "none" tier.
+                        setSubscription(null);
+                    }
+                    setIsLoading(false);
+                }, (error) => {
+                    console.error('Subscription listener error:', error);
+                    setIsLoading(false);
+                });
             } catch (error) {
-                console.error('Failed to fetch subscription:', error);
-                // Fall back to free tier on error
-                setSubscription(createMockSubscription('seed'));
-            } finally {
+                console.error('Failed to setup subscription listener:', error);
                 setIsLoading(false);
             }
         }
 
-        fetchSubscription();
+        setupSubscriptionListener();
+
+        return () => {
+            if (unsubscribe) unsubscribe();
+        };
     }, [user, firestore]);
 
     const tierId = subscription?.tierId || 'seed';
     const currentTier = subscription ? getTierById(subscription.tierId) ?? null : null;
 
     // Check if user has access to a tier level
+    // Fallback to 'seed' if no subscription, assuming 'seed' is the free tier base
     const hasAccess = useCallback((requiredTier: SubscriptionTierId): boolean => {
         return canAccessFeature(tierId, requiredTier);
     }, [tierId]);
@@ -122,16 +121,21 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // Get all available features for current tier
     const availableFeatures = getFeaturesForTier(tierId);
 
-    // Quick upgrade (for demo)
-    const upgradeTo = useCallback((newTierId: SubscriptionTierId) => {
-        setSubscription(createMockSubscription(newTierId));
-    }, []);
+    // Explicitly call the server action
+    const upgradeTo = useCallback(async (newTierId: SubscriptionTierId) => {
+        if (!user) return;
+
+        // Dynamically import to avoid server-action-in-client-comp issues if not handled by Next.js automatically (?)
+        // Actually, we can just fetch call or use the imported action if we change the file to import it.
+        // For now, we'll keep the signature but warn this is just a context helper.
+        // Ideally, the UI component should call the Server Action directly to handle pending states better.
+        console.warn('upgradeTo in Context is deprecated. Use changeSubscriptionTierAction directly in your component.');
+    }, [user]);
 
     // Refresh subscription from server
+    // With onSnapshot, this is less needed, but can force a re-check if needed.
     const refreshSubscription = useCallback(() => {
-        setIsLoading(true);
-        // Trigger re-fetch by updating a dependency
-        // The useEffect will pick this up
+        // onSnapshot handles this automatically
     }, []);
 
     return (

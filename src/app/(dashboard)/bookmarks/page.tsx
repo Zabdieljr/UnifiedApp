@@ -92,7 +92,7 @@ function BookmarkCard({
                     {format(bookmark.savedAt, 'MMM d')}
                 </div>
 
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex items-center gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                     <Button size="icon" variant="ghost" asChild>
                         <Link href={bookmark.url}>
                             <ExternalLink className="h-4 w-4" />
@@ -145,7 +145,7 @@ function BookmarkCard({
                             {format(bookmark.savedAt, 'MMM d, yyyy')}
                         </span>
 
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex gap-1 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
                             <Button size="sm" variant="ghost" asChild>
                                 <Link href={bookmark.url}>Open</Link>
                             </Button>
