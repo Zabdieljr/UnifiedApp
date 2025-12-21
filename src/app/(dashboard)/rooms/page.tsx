@@ -278,9 +278,15 @@ export default function RoomsLobbyPage() {
     useEffect(() => {
         const loadRooms = async () => {
             setIsLoading(true);
-            await new Promise(resolve => setTimeout(resolve, 800));
-            setRooms(generateMockRooms());
-            setIsLoading(false);
+            try {
+                const { getLiveRoomsAction } = await import('@/app/actions/live-actions');
+                const data = await getLiveRoomsAction();
+                setRooms(data);
+            } catch (err) {
+                console.error('Failed to load rooms', err);
+            } finally {
+                setIsLoading(false);
+            }
         };
         loadRooms();
     }, []);
@@ -304,13 +310,33 @@ export default function RoomsLobbyPage() {
         router.push(`/rooms/${roomId}`);
     };
 
-    const handleCreateRoom = (data: CreateRoomData) => {
-        toast({
-            title: 'Room created!',
-            description: 'Your live room is now active.',
-        });
-        // In real app, would create room and navigate to it
-        router.push(`/rooms/new-room`);
+    const handleCreateRoom = async (data: CreateRoomData) => {
+        if (!user) return;
+
+        try {
+            const { createRoomAction } = await import('@/app/actions/live-actions');
+            const result = await createRoomAction(user.uid, data);
+
+            if (result.success && result.roomId) {
+                toast({
+                    title: 'Room created!',
+                    description: 'Your live room is now active.',
+                });
+                router.push(`/rooms/${result.roomId}`);
+            } else {
+                toast({
+                    title: 'Error',
+                    description: result.error || 'Failed to create room',
+                    variant: 'destructive',
+                });
+            }
+        } catch (err) {
+            toast({
+                title: 'Error',
+                description: 'Failed to create room',
+                variant: 'destructive',
+            });
+        }
     };
 
     const liveCount = rooms.filter(r => r.status === 'live').length;

@@ -32,103 +32,14 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
-// Generate mock notifications
-function generateMockNotifications(): Notification[] {
-    const now = new Date();
-    return [
-        {
-            id: '1',
-            type: 'stream_live',
-            priority: 'high',
-            title: 'Alex Rivera is Live!',
-            message: 'Building a SaaS MVP from Scratch - Join now!',
-            timestamp: new Date(now.getTime() - 2 * 60000),
-            isRead: false,
-            isArchived: false,
-            actorName: 'Alex Rivera',
-            actionUrl: '/live/stream-1',
-        },
-        {
-            id: '2',
-            type: 'consultation_booked',
-            priority: 'medium',
-            title: 'New Booking Confirmed',
-            message: 'Sarah Chen booked a 30-min session for tomorrow at 2:00 PM',
-            timestamp: new Date(now.getTime() - 15 * 60000),
-            isRead: false,
-            isArchived: false,
-            actorName: 'Sarah Chen',
-            actionUrl: '/video-consultations',
-        },
-        {
-            id: '3',
-            type: 'credit_earned',
-            priority: 'low',
-            title: 'Credits Earned! +50',
-            message: 'You earned 50 credits for completing a consultation',
-            timestamp: new Date(now.getTime() - 60 * 60000),
-            isRead: false,
-            isArchived: false,
-            actionUrl: '/credits',
-        },
-        {
-            id: '4',
-            type: 'achievement',
-            priority: 'medium',
-            title: 'Achievement Unlocked! 🏆',
-            message: 'Power Streamer - You went live 10 times!',
-            timestamp: new Date(now.getTime() - 2 * 60 * 60000),
-            isRead: true,
-            isArchived: false,
-            imageUrl: '/achievements/power-streamer.png',
-        },
-        {
-            id: '5',
-            type: 'follow',
-            priority: 'low',
-            title: 'New Follower',
-            message: 'Marcus Johnson started following you',
-            timestamp: new Date(now.getTime() - 3 * 60 * 60000),
-            isRead: true,
-            isArchived: false,
-            actorName: 'Marcus Johnson',
-            actionUrl: '/profile/marcus-johnson',
-        },
-        {
-            id: '6',
-            type: 'comment',
-            priority: 'low',
-            title: 'New Comment',
-            message: 'Emily Rodriguez commented on your post: "Great insights!"',
-            timestamp: new Date(now.getTime() - 5 * 60 * 60000),
-            isRead: true,
-            isArchived: false,
-            actorName: 'Emily Rodriguez',
-            actionUrl: '/community',
-        },
-        {
-            id: '7',
-            type: 'course_complete',
-            priority: 'medium',
-            title: 'Course Completed! 🎓',
-            message: 'Congratulations! You finished "Advanced React Patterns"',
-            timestamp: new Date(now.getTime() - 24 * 60 * 60000),
-            isRead: true,
-            isArchived: false,
-            actionUrl: '/academy',
-        },
-        {
-            id: '8',
-            type: 'system',
-            priority: 'low',
-            title: 'Platform Update',
-            message: 'New features available! Check out Live Streams and Creator Analytics',
-            timestamp: new Date(now.getTime() - 48 * 60 * 60000),
-            isRead: true,
-            isArchived: false,
-        },
-    ];
-}
+import { useUser } from '@/firebase';
+import {
+    getNotificationsAction,
+    markNotificationReadAction,
+    markAllNotificationsReadAction,
+    archiveNotificationAction
+} from '@/app/actions/notification-actions';
+import { useToast } from '@/hooks/use-toast';
 
 // Single notification item
 interface NotificationItemProps {
@@ -244,30 +155,91 @@ function NotificationItem({ notification, onMarkRead, onArchive, onClose }: Noti
 
 // Notification center popover
 export function NotificationCenter() {
+    const { user } = useUser();
+    const { toast } = useToast();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [isOpen, setIsOpen] = useState(false);
     const [activeTab, setActiveTab] = useState('all');
+    const [isLoading, setIsLoading] = useState(true);
+
+    const fetchNotifications = async () => {
+        if (!user) return;
+        setIsLoading(true);
+        const result = await getNotificationsAction(user.uid);
+        if (result.notifications) {
+            // Map the server docs to the Notification interface if needed
+            // The types match closely, so we just cast or use as is
+            setNotifications(result.notifications as unknown as Notification[]);
+        }
+        setIsLoading(false);
+    };
 
     useEffect(() => {
-        setNotifications(generateMockNotifications());
-    }, []);
+        if (isOpen && user) {
+            fetchNotifications();
+        }
+    }, [isOpen, user]);
+
+    // Initial fetch
+    useEffect(() => {
+        if (user) {
+            fetchNotifications();
+        }
+    }, [user]);
 
     const unreadCount = getUnreadCount(notifications);
 
-    const handleMarkRead = (id: string) => {
+    const handleMarkRead = async (id: string) => {
+        if (!user) return;
+
+        // Optimistic update
         setNotifications(prev => prev.map(n =>
             n.id === id ? { ...n, isRead: true } : n
         ));
+
+        const result = await markNotificationReadAction(user.uid, id);
+        if (result.error) {
+            toast({
+                title: 'Error',
+                description: 'Failed to mark notification as read',
+                variant: 'destructive',
+            });
+            // Revert on error would go here
+        }
     };
 
-    const handleMarkAllRead = () => {
+    const handleMarkAllRead = async () => {
+        if (!user) return;
+
+        // Optimistic update
         setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+
+        const result = await markAllNotificationsReadAction(user.uid);
+        if (result.error) {
+            toast({
+                title: 'Error',
+                description: 'Failed to mark all as read',
+                variant: 'destructive',
+            });
+        }
     };
 
-    const handleArchive = (id: string) => {
+    const handleArchive = async (id: string) => {
+        if (!user) return;
+
+        // Optimistic update
         setNotifications(prev => prev.map(n =>
             n.id === id ? { ...n, isArchived: true } : n
         ));
+
+        const result = await archiveNotificationAction(user.uid, id);
+        if (result.error) {
+            toast({
+                title: 'Error',
+                description: 'Failed to archive notification',
+                variant: 'destructive',
+            });
+        }
     };
 
     const filteredNotifications = notifications.filter(n => {

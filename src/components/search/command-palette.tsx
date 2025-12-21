@@ -261,11 +261,40 @@ export function CommandPalette() {
     ]);
     const inputRef = useRef<HTMLInputElement>(null);
 
-    // Generate results
-    const allResults = generateMockResults(query);
-    const results = category === 'all'
-        ? allResults
-        : allResults.filter(r => r.type === category);
+    // Search state
+    const [results, setResults] = useState<SearchResult[]>([]);
+    const [isLoading, setIsLoading] = useState(false);
+
+    // Debounce search
+    useEffect(() => {
+        const timer = setTimeout(async () => {
+            if (!query.trim()) {
+                setResults([]);
+                return;
+            }
+
+            setIsLoading(true);
+            try {
+                // Import dynamically if needed or just use the imported action
+                const { globalSearchAction } = await import('@/app/actions/search-actions');
+                const { results: searchResults } = await globalSearchAction(query);
+
+                // Filter by category if needed (client side for now, or move to server)
+                const filtered = category === 'all'
+                    ? searchResults
+                    : searchResults.filter(r => r.type === category);
+
+                setResults(filtered);
+            } catch (err) {
+                console.error(err);
+                setResults([]);
+            } finally {
+                setIsLoading(false);
+            }
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [query, category]);
 
     // Keyboard shortcut to open
     useEffect(() => {

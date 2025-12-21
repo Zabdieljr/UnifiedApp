@@ -162,16 +162,37 @@ export default function CreditsPage() {
     // Load data
     useEffect(() => {
         const loadData = async () => {
+            if (!user) return;
             setIsLoading(true);
-            await new Promise(resolve => setTimeout(resolve, 800));
-            setWallet(generateMockWallet());
-            setTransactions(generateMockTransactions());
-            setStats(generateMockStats());
-            setPaymentMethods(generateMockPaymentMethods());
-            setIsLoading(false);
+
+            try {
+                // Import dynamically or use actions
+                const { getWalletAction, getTransactionsAction, getConsultationStatsAction, getPaymentMethodsAction } = await import('@/app/actions/credit-actions');
+
+                const [walletData, txData, statsData, pmData] = await Promise.all([
+                    getWalletAction(user.uid),
+                    getTransactionsAction(user.uid),
+                    getConsultationStatsAction(user.uid),
+                    getPaymentMethodsAction(user.uid)
+                ]);
+
+                setWallet(walletData);
+                setTransactions(txData);
+                setStats(statsData);
+                setPaymentMethods(pmData);
+            } catch (error) {
+                console.error("Failed to load credit data", error);
+                toast({
+                    title: "Error",
+                    description: "Failed to load credit information",
+                    variant: "destructive"
+                });
+            } finally {
+                setIsLoading(false);
+            }
         };
         loadData();
-    }, []);
+    }, [user]);
 
     const handlePurchasePackage = (pkg: CreditPackage) => {
         setSelectedPackage(pkg);
