@@ -8,9 +8,12 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuBadge,
 } from '@/components/ui/sidebar';
 import { MykywaLogo } from './icons';
 import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
+import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
+import { useUser } from '@/firebase';
 
 // Navigation links with permission requirements
 const allLinks: { href: string; label: string; icon: any; permission: PermissionKey }[] = [
@@ -58,6 +61,8 @@ const deletePermissionRequired = ['/community/reports'];
 export function DashboardNav({ userRole }: { userRole: string | null }) {
   const pathname = usePathname();
   const { hasPermission, isLoading } = usePermissions();
+  const { user } = useUser();
+  const totalUnreadCount = useTotalUnreadCount(user?.uid);
 
   // Filter links based on permissions
   const links = allLinks.filter(link => {
@@ -92,6 +97,11 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
                 <span>{link.label}</span>
               </Link>
             </SidebarMenuButton>
+            {link.href === '/messages' && totalUnreadCount > 0 && (
+              <SidebarMenuBadge className="bg-primary text-primary-foreground">
+                {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+              </SidebarMenuBadge>
+            )}
           </SidebarMenuItem>
         ))}
       </SidebarMenu>

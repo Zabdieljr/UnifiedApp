@@ -15,20 +15,26 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/firebase';
 import { useChatStore } from '@/hooks/use-chat-store';
-import { doc, updateDoc, arrayUnion, arrayRemove, increment, collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { doc, updateDoc, arrayUnion, arrayRemove, increment, collection, addDoc, serverTimestamp as fsServerTimestamp } from 'firebase/firestore';
+import { useFirestore, useRTDB } from '@/firebase';
 import {
     Users,
     UserCheck,
     Globe,
     Sparkles
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { getOrCreateChat } from '@/app/actions/chat-actions';
+import { createNotificationAction } from '@/app/actions/notification-actions';
+import { ref, push, set, serverTimestamp as rtdbServerTimestamp, get, update } from 'firebase/database';
 
 export default function MembersDirectoryPage() {
     const { user } = useUser();
     const firestore = useFirestore();
+    const rtdb = useRTDB();
+    const router = useRouter();
     const { toast } = useToast();
-    const { openChatWithId } = useChatStore();
+    const { setActiveChatId, openChat } = useChatStore();
 
     const [viewMode, setViewMode] = useState<DirectoryViewMode>('grid');
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
@@ -100,6 +106,19 @@ export default function MembersDirectoryPage() {
                     followers: arrayUnion(user.uid),
                     followersCount: increment(1)
                 });
+
+                // Send follow notification to the target user
+                createNotificationAction({
+                    userId: memberId,
+                    type: 'follow',
+                    title: 'New Follower!',
+                    message: `${user.displayName || 'Someone'} started following you.`,
+                    actorId: user.uid,
+                    actorName: user.displayName || undefined,
+                    actorPhotoURL: user.photoURL || undefined,
+                    actionUrl: `/profile/${user.uid}`,
+                });
+
                 toast({
                     title: '🎉 Following!',
                     description: 'You will see their updates in your feed.',
@@ -123,10 +142,10 @@ export default function MembersDirectoryPage() {
                 description: 'Failed to update follow status.',
             });
         }
-    }, [user, firestore, followingIds, toast]);
+    }, [user, firestore, followingIds, toast, router]);
 
     // Handle message - opens Quick Intro dialog
-    const handleMessage = useCallback((memberId: string) => {
+    const handleMessage = useCallback(async (memberId: string) => {
         if (!user) {
             toast({
                 variant: 'destructive',
@@ -149,24 +168,69 @@ export default function MembersDirectoryPage() {
         if (member) {
             setQuickIntroTarget(member);
         } else {
-            // Fall back to direct chat
-            openChatWithId(memberId);
+            // Fall back to direct chat - create chat room first
+            const result = await getOrCreateChat({ currentUserId: user.uid, targetUserId: memberId });
+            if (result.chatId) {
+                setActiveChatId(result.chatId);
+                openChat();
+            } else if (result.error) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            }
         }
-    }, [user, allMembers, toast, openChatWithId]);
+    }, [user, allMembers, toast, setActiveChatId, openChat]);
 
     // Handle sending quick intro message
     const handleSendQuickIntro = useCallback(async (message: string) => {
-        if (!user || !firestore || !quickIntroTarget) return;
+        if (!user || !rtdb || !quickIntroTarget) return;
 
-        // Create a new chat message or open existing chat
-        // For now, we'll use the existing chat system
-        openChatWithId(quickIntroTarget.uid);
+        try {
+            // Get or create the chat room
+            const result = await getOrCreateChat({ currentUserId: user.uid, targetUserId: quickIntroTarget.uid });
+            if (result.error || !result.chatId) {
+                toast({ variant: 'destructive', title: 'Error', description: result.error || 'Failed to create chat.' });
+                return;
+            }
 
-        toast({
-            title: '✨ Message sent!',
-            description: `Your intro to ${quickIntroTarget.displayName} is on its way.`,
-        });
-    }, [user, firestore, quickIntroTarget, openChatWithId, toast]);
+            const chatId = result.chatId;
+
+            // Send the message directly to RTDB
+            const messageRef = ref(rtdb, `chats/${chatId}/messages`);
+            const chatRoomRef = ref(rtdb, `chatRooms/${chatId}`);
+            const newMessageRef = push(messageRef);
+
+            await set(newMessageRef, {
+                senderId: user.uid,
+                content: message.trim(),
+                timestamp: rtdbServerTimestamp(),
+                type: 'text',
+                readBy: { [user.uid]: true }
+            });
+
+            // Update unread count for recipient
+            const unreadCountRef = ref(rtdb, `chatRooms/${chatId}/unreadCounts/${quickIntroTarget.uid}`);
+            const unreadSnapshot = await get(unreadCountRef);
+            const currentUnreadCount = unreadSnapshot.val() || 0;
+
+            await update(chatRoomRef, {
+                lastMessage: message.trim(),
+                updatedAt: rtdbServerTimestamp(),
+                [`unreadCounts/${quickIntroTarget.uid}`]: currentUnreadCount + 1,
+            });
+
+            toast({
+                title: '✨ Message sent!',
+                description: `Your intro to ${quickIntroTarget.displayName} is on its way.`,
+            });
+
+            // Open the chat after sending
+            setActiveChatId(chatId);
+            openChat();
+
+        } catch (err: any) {
+            console.error('Error sending quick intro:', err);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to send message.' });
+        }
+    }, [user, rtdb, quickIntroTarget, toast, setActiveChatId, openChat]);
 
     return (
         <div className="space-y-6">
