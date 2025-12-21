@@ -267,7 +267,7 @@ export default function SettingsPage() {
     if (user) {
       try {
         const idToken = await user.getIdToken();
-        const result = await updateUserThemeAction({ idToken, theme: newTheme as 'light' | 'dark' | 'pastel' });
+        const result = await updateUserThemeAction({ idToken, theme: newTheme as 'light' | 'dark' | 'rose' | 'midnight' | 'system' });
         if (result.error) {
           toast({ variant: 'destructive', title: 'Theme Error', description: result.error });
         } else {

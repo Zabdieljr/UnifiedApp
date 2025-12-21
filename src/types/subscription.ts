@@ -29,11 +29,13 @@ export interface UserSubscription {
     userId: string;
     tierId: SubscriptionTierId;
     billingCycle: BillingCycle;
-    status: 'active' | 'cancelled' | 'past_due' | 'trialing';
+    status: 'active' | 'paused' | 'cancelled' | 'past_due' | 'trialing';
     currentPeriodStart: Date;
     currentPeriodEnd: Date;
     cancelAtPeriodEnd: boolean;
     createdAt: Date;
+    pauseUntil?: Date;
+    pausedAt?: Date;
 }
 
 // Default subscription tiers

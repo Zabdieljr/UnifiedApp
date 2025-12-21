@@ -20,10 +20,15 @@ import {
     Zap,
     Receipt,
     ChevronRight,
+    TrendingUp,
+    Clock,
+    Sparkles,
+    AlertTriangle,
+    Gift,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, differenceInDays } from 'date-fns';
 import Link from 'next/link';
 import {
     SUBSCRIPTION_TIERS,
@@ -32,27 +37,27 @@ import {
     formatPrice,
 } from '@/types/subscription';
 import { UpgradeModal } from '@/components/subscription/upgrade-modal';
+import { CancelSubscriptionDialog } from '@/components/subscription/cancel-subscription-dialog';
+import { ChangeBillingCycleDialog } from '@/components/subscription/change-billing-cycle-dialog';
+import { UpdatePaymentDialog } from '@/components/subscription/update-payment-dialog';
+import { ApplyPromoDialog } from '@/components/subscription/apply-promo-dialog';
+import { PlanComparison } from '@/components/subscription/plan-comparison';
+import { PauseSubscriptionDialog } from '@/components/subscription/pause-subscription-dialog';
+import { ReferralCard } from '@/components/subscription/referral-card';
 import { useSubscription } from '@/context/subscription-context';
 import { useUser } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import confetti from 'canvas-confetti';
+import { getUserUsageAction, getBillingHistoryAction, UserUsage, BillingInvoice } from '@/app/actions/subscription-actions';
 
-// Mock billing history
-const BILLING_HISTORY = [
-    { id: 'inv_1', date: new Date(2024, 11, 1), amount: 29.99, status: 'paid', plan: 'Bloom' },
-    { id: 'inv_2', date: new Date(2024, 10, 1), amount: 29.99, status: 'paid', plan: 'Bloom' },
-    { id: 'inv_3', date: new Date(2024, 9, 1), amount: 9.99, status: 'paid', plan: 'Sprout' },
-    { id: 'inv_4', date: new Date(2024, 8, 1), amount: 9.99, status: 'paid', plan: 'Sprout' },
-];
-
-// Mock usage data
-const USAGE_DATA = {
-    creditsUsed: 450,
-    creditsLimit: 1000,
-    streamsCreated: 3,
-    streamsLimit: 10,
-    coursesAccessed: 8,
-    coursesLimit: -1, // unlimited
+// Default usage data (fallback)
+const DEFAULT_USAGE: UserUsage = {
+    creditsUsed: 0,
+    creditsLimit: 100,
+    streamsCreated: 0,
+    streamsLimit: 1,
+    coursesAccessed: 0,
+    coursesLimit: 3,
 };
 
 function SubscriptionContent() {
@@ -60,6 +65,22 @@ function SubscriptionContent() {
     const { user } = useUser();
     const { subscription, currentTier, tierId, isLoading } = useSubscription();
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+    const [usageData, setUsageData] = useState<UserUsage>(DEFAULT_USAGE);
+    const [billingHistory, setBillingHistory] = useState<BillingInvoice[]>([]);
+
+    // Fetch real usage and billing data
+    useEffect(() => {
+        async function fetchData() {
+            if (!user) return;
+            const [usage, invoices] = await Promise.all([
+                getUserUsageAction(user.uid),
+                getBillingHistoryAction(user.uid),
+            ]);
+            setUsageData(usage);
+            setBillingHistory(invoices);
+        }
+        fetchData();
+    }, [user]);
 
     const isSuccess = searchParams.get('success') === 'true';
 
@@ -98,7 +119,7 @@ function SubscriptionContent() {
         );
     }
 
-    const usagePercent = (USAGE_DATA.creditsUsed / USAGE_DATA.creditsLimit) * 100;
+    const usagePercent = usageData.creditsLimit > 0 ? (usageData.creditsUsed / usageData.creditsLimit) * 100 : 0;
 
     return (
         <div className="space-y-6">
@@ -116,7 +137,8 @@ function SubscriptionContent() {
                     </p>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex gap-2 flex-wrap">
+                    <ApplyPromoDialog userId={user?.uid || ''} />
                     <Button variant="outline" asChild>
                         <Link href="/pricing">View All Plans</Link>
                     </Button>
@@ -128,6 +150,130 @@ function SubscriptionContent() {
                     </Button>
                 </div>
             </div>
+
+            {/* Quick Stats Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.1 }}
+                >
+                    <Card className="relative overflow-hidden">
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-lg bg-violet-500/10 flex items-center justify-center">
+                                    <Clock className="h-5 w-5 text-violet-500" />
+                                </div>
+                                <div>
+                                    <p className="text-xs text-muted-foreground">Member Since</p>
+                                    <p className="font-semibold">
+                                        {subscription?.createdAt ? format(subscription.createdAt, 'MMM yyyy') : 'N/A'}
+                                    </p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </motion.div>
+
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.2 }}
+                >
+                    <Card className="relative overflow-hidden">
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                                    <Calendar className="h-5 w-5 text-blue-500" />
+                                </div>
+                                <div>
+                                    <p className="text-xs text-muted-foreground">Next Billing</p>
+                                    <p className="font-semibold">
+                                        {differenceInDays(nextBillingDate, new Date())} days
+                                    </p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </motion.div>
+
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 }}
+                >
+                    <Card className="relative overflow-hidden">
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-lg bg-green-500/10 flex items-center justify-center">
+                                    <TrendingUp className="h-5 w-5 text-green-500" />
+                                </div>
+                                <div>
+                                    <p className="text-xs text-muted-foreground">Credits Used</p>
+                                    <p className="font-semibold">
+                                        {usageData.creditsUsed} / {usageData.creditsLimit}
+                                    </p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </motion.div>
+
+                <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4 }}
+                >
+                    <Card className="relative overflow-hidden">
+                        <CardContent className="p-4">
+                            <div className="flex items-center gap-3">
+                                <div className="h-10 w-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
+                                    <Sparkles className="h-5 w-5 text-amber-500" />
+                                </div>
+                                <div>
+                                    <p className="text-xs text-muted-foreground">Current Plan</p>
+                                    <p className="font-semibold">
+                                        {currentTier?.name || 'Free'}
+                                    </p>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </motion.div>
+            </div>
+
+            {/* Usage Alert - Show when approaching limit */}
+            {usageData.creditsLimit > 0 && usageData.creditsUsed / usageData.creditsLimit >= 0.8 && (
+                <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                >
+                    <Card className="border-amber-500/50 bg-amber-500/5">
+                        <CardContent className="p-4 flex items-center gap-4">
+                            <div className="h-10 w-10 rounded-full bg-amber-500/20 flex items-center justify-center flex-shrink-0">
+                                <AlertTriangle className="h-5 w-5 text-amber-500" />
+                            </div>
+                            <div className="flex-1">
+                                <p className="font-medium text-amber-600 dark:text-amber-400">
+                                    You're running low on credits
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                    You've used {Math.round((usageData.creditsUsed / usageData.creditsLimit) * 100)}% of your monthly credits.
+                                    {tierId !== 'harvest' && ' Consider upgrading for more.'}
+                                </p>
+                            </div>
+                            {tierId !== 'harvest' && (
+                                <Button size="sm" asChild className="gap-1 bg-amber-500 hover:bg-amber-600">
+                                    <Link href="/subscription/checkout">
+                                        <Zap className="h-4 w-4" />
+                                        Upgrade
+                                    </Link>
+                                </Button>
+                            )}
+                        </CardContent>
+                    </Card>
+                </motion.div>
+            )}
 
             {/* Current Plan Card */}
             <Card className="overflow-hidden">
@@ -166,30 +312,40 @@ function SubscriptionContent() {
 
                     {/* Quick actions */}
                     <div className="grid md:grid-cols-3 gap-4">
-                        <Button variant="outline" className="justify-between">
-                            <span className="flex items-center gap-2">
-                                <CreditCard className="h-4 w-4" />
-                                Update Payment
-                            </span>
-                            <ChevronRight className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" className="justify-between">
-                            <span className="flex items-center gap-2">
-                                <RefreshCcw className="h-4 w-4" />
-                                Change Billing Cycle
-                            </span>
-                            <ChevronRight className="h-4 w-4" />
-                        </Button>
-                        <Button variant="outline" className="justify-between text-destructive hover:text-destructive">
-                            <span className="flex items-center gap-2">
-                                <AlertCircle className="h-4 w-4" />
-                                Cancel Subscription
-                            </span>
-                            <ChevronRight className="h-4 w-4" />
-                        </Button>
+                        <UpdatePaymentDialog userId={user?.uid || ''}>
+                            <Button variant="outline" className="justify-between w-full">
+                                <span className="flex items-center gap-2">
+                                    <CreditCard className="h-4 w-4" />
+                                    Update Payment
+                                </span>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </UpdatePaymentDialog>
+                        <ChangeBillingCycleDialog userId={user?.uid || ''}>
+                            <Button variant="outline" className="justify-between w-full">
+                                <span className="flex items-center gap-2">
+                                    <RefreshCcw className="h-4 w-4" />
+                                    Change Billing Cycle
+                                </span>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </ChangeBillingCycleDialog>
+                        <PauseSubscriptionDialog userId={user?.uid || ''} />
+                        <CancelSubscriptionDialog userId={user?.uid || ''}>
+                            <Button variant="outline" className="justify-between w-full text-destructive hover:text-destructive">
+                                <span className="flex items-center gap-2">
+                                    <AlertCircle className="h-4 w-4" />
+                                    Cancel Subscription
+                                </span>
+                                <ChevronRight className="h-4 w-4" />
+                            </Button>
+                        </CancelSubscriptionDialog>
                     </div>
                 </CardContent>
             </Card>
+
+            {/* Referral Card */}
+            {user?.uid && tierId !== 'seed' && <ReferralCard userId={user.uid} />}
 
             {/* Usage & Features */}
             <div className="grid md:grid-cols-2 gap-6">
@@ -200,12 +356,11 @@ function SubscriptionContent() {
                         <CardDescription>Track your resource consumption</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {/* Credits */}
                         <div>
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-sm font-medium">Credits</span>
                                 <span className="text-sm text-muted-foreground">
-                                    {USAGE_DATA.creditsUsed} / {USAGE_DATA.creditsLimit}
+                                    {usageData.creditsUsed} / {usageData.creditsLimit}
                                 </span>
                             </div>
                             <Progress value={usagePercent} className="h-2" />
@@ -216,11 +371,11 @@ function SubscriptionContent() {
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-sm font-medium">Live Streams</span>
                                 <span className="text-sm text-muted-foreground">
-                                    {USAGE_DATA.streamsCreated} / {USAGE_DATA.streamsLimit}
+                                    {usageData.streamsCreated} / {usageData.streamsLimit === -1 ? 'Unlimited' : usageData.streamsLimit}
                                 </span>
                             </div>
                             <Progress
-                                value={(USAGE_DATA.streamsCreated / USAGE_DATA.streamsLimit) * 100}
+                                value={usageData.streamsLimit > 0 ? (usageData.streamsCreated / usageData.streamsLimit) * 100 : 100}
                                 className="h-2"
                             />
                         </div>
@@ -230,7 +385,7 @@ function SubscriptionContent() {
                             <div className="flex items-center justify-between mb-2">
                                 <span className="text-sm font-medium">Courses Accessed</span>
                                 <span className="text-sm text-muted-foreground">
-                                    {USAGE_DATA.coursesAccessed} / Unlimited
+                                    {usageData.coursesAccessed} / {usageData.coursesLimit === -1 ? 'Unlimited' : usageData.coursesLimit}
                                 </span>
                             </div>
                             <div className="h-2 bg-muted rounded-full overflow-hidden">
@@ -274,6 +429,11 @@ function SubscriptionContent() {
                 </Card>
             </div>
 
+            {/* Plan Comparison - Show for non-enterprise users */}
+            {tierId !== 'harvest' && (
+                <PlanComparison currentTierId={tierId} />
+            )}
+
             {/* Billing History */}
             <Card>
                 <CardHeader>
@@ -290,7 +450,9 @@ function SubscriptionContent() {
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
-                        {BILLING_HISTORY.map((invoice) => (
+                        {billingHistory.length === 0 ? (
+                            <p className="text-center text-muted-foreground py-8">No billing history yet</p>
+                        ) : billingHistory.map((invoice: BillingInvoice) => (
                             <motion.div
                                 key={invoice.id}
                                 initial={{ opacity: 0, y: 5 }}

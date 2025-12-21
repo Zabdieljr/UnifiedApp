@@ -542,3 +542,706 @@ export async function getSubscriptionStatsAction(): Promise<{
         };
     }
 }
+
+// ============================================
+// Usage and Billing History Actions
+// ============================================
+
+export interface UserUsage {
+    creditsUsed: number;
+    creditsLimit: number;
+    streamsCreated: number;
+    streamsLimit: number;
+    coursesAccessed: number;
+    coursesLimit: number;
+}
+
+/**
+ * Get user's usage data for the current billing period
+ */
+export async function getUserUsageAction(userId: string): Promise<UserUsage> {
+    try {
+        const db = adminDb;
+
+        const subDoc = await db.collection('subscriptions').doc(userId).get();
+        const subscription = subDoc.exists ? subDoc.data() : null;
+        const tierId = subscription?.tierId || 'seed';
+
+        const usageDoc = await db.collection('users').doc(userId).collection('usage').doc('current').get();
+        const usage = usageDoc.exists ? usageDoc.data() : {};
+
+        const TIER_LIMITS: Record<string, { credits: number; streams: number; courses: number }> = {
+            seed: { credits: 100, streams: 1, courses: 3 },
+            sprout: { credits: 500, streams: 5, courses: -1 },
+            bloom: { credits: 1000, streams: 10, courses: -1 },
+            harvest: { credits: 5000, streams: -1, courses: -1 },
+        };
+
+        const limits = TIER_LIMITS[tierId] || TIER_LIMITS.seed;
+
+        return {
+            creditsUsed: usage?.creditsUsed || 0,
+            creditsLimit: limits.credits,
+            streamsCreated: usage?.streamsCreated || 0,
+            streamsLimit: limits.streams,
+            coursesAccessed: usage?.coursesAccessed || 0,
+            coursesLimit: limits.courses,
+        };
+    } catch (error) {
+        console.error('Get user usage error:', error);
+        return { creditsUsed: 0, creditsLimit: 100, streamsCreated: 0, streamsLimit: 1, coursesAccessed: 0, coursesLimit: 3 };
+    }
+}
+
+export interface BillingInvoice {
+    id: string;
+    date: Date;
+    amount: number;
+    status: 'paid' | 'pending' | 'failed';
+    plan: string;
+    invoiceUrl?: string;
+}
+
+/**
+ * Get user's billing history
+ */
+export async function getBillingHistoryAction(userId: string, limit: number = 10): Promise<BillingInvoice[]> {
+    try {
+        const db = adminDb;
+
+        const snapshot = await db
+            .collection('users')
+            .doc(userId)
+            .collection('invoices')
+            .orderBy('date', 'desc')
+            .limit(limit)
+            .get();
+
+        if (snapshot.empty) return [];
+
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                date: data.date?.toDate() || new Date(),
+                amount: data.amount || 0,
+                status: data.status || 'paid',
+                plan: data.plan || 'Unknown',
+                invoiceUrl: data.invoiceUrl,
+            };
+        });
+    } catch (error) {
+        console.error('Get billing history error:', error);
+        return [];
+    }
+}
+
+// ============================================
+// Billing Cycle and Promo Actions
+// ============================================
+
+/**
+ * Change subscription billing cycle (monthly <-> yearly)
+ */
+export async function changeBillingCycleAction(
+    userId: string,
+    newCycle: 'monthly' | 'yearly'
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        // Get current subscription
+        const subDoc = await db.collection('subscriptions').doc(userId).get();
+        if (!subDoc.exists) {
+            return { success: false, error: 'No subscription found' };
+        }
+
+        const subscription = subDoc.data() as SubscriptionRecord;
+
+        if (subscription.status !== 'active') {
+            return { success: false, error: 'Subscription is not active' };
+        }
+
+        if (subscription.billingCycle === newCycle) {
+            return { success: true }; // No change needed
+        }
+
+        // Get tier pricing
+        const tier = SUBSCRIPTION_TIERS.find(t => t.id === subscription.tierId);
+        if (!tier) {
+            return { success: false, error: 'Invalid subscription tier' };
+        }
+
+        // Calculate new amount
+        const newAmount = newCycle === 'yearly'
+            ? (tier.yearlyPrice || tier.monthlyPrice * 10) * 100
+            : tier.monthlyPrice * 100;
+
+        // Update with payment gateway
+        const handler = await getGatewayHandler(subscription.gateway);
+        const pricing = getTierPricing(subscription.tierId);
+
+        if (!pricing) {
+            return { success: false, error: 'Pricing not configured' };
+        }
+
+        // Get new plan ID based on gateway and cycle
+        let newPlanId: string;
+        if (subscription.gateway === 'stripe' && pricing.stripe) {
+            newPlanId = newCycle === 'yearly'
+                ? pricing.stripe.yearlyPriceId
+                : pricing.stripe.monthlyPriceId;
+        } else if (pricing.nmi) {
+            newPlanId = pricing.nmi.planId;
+        } else {
+            return { success: false, error: 'Gateway pricing not configured' };
+        }
+
+        const result = await handler.updateSubscription(
+            subscription.gatewaySubscriptionId,
+            newPlanId
+        );
+
+        if (!result.success) {
+            return { success: false, error: result.error };
+        }
+
+        // Calculate new period end
+        const now = new Date();
+        const newPeriodEnd = new Date(now);
+        if (newCycle === 'yearly') {
+            newPeriodEnd.setFullYear(newPeriodEnd.getFullYear() + 1);
+        } else {
+            newPeriodEnd.setMonth(newPeriodEnd.getMonth() + 1);
+        }
+
+        // Update subscription record
+        await db.collection('subscriptions').doc(userId).update({
+            billingCycle: newCycle,
+            amount: newAmount,
+            currentPeriodEnd: newPeriodEnd,
+            updatedAt: new Date(),
+        });
+
+        revalidatePath('/subscription');
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Change billing cycle error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export interface PromoCode {
+    id: string;
+    code: string;
+    discountPercent: number;
+    discountAmount?: number;
+    description: string;
+    validUntil: Date;
+    maxUses: number;
+    currentUses: number;
+    applicableTiers: SubscriptionTierId[];
+}
+
+/**
+ * Validate and apply a promo code
+ */
+export async function applyPromoCodeAction(
+    userId: string,
+    code: string
+): Promise<{ success: boolean; error?: string; promo?: PromoCode }> {
+    try {
+        const db = adminDb;
+        const upperCode = code.toUpperCase().trim();
+
+        // Find active promo code
+        const promoSnapshot = await db
+            .collection('promoCodes')
+            .where('code', '==', upperCode)
+            .limit(1)
+            .get();
+
+        if (promoSnapshot.empty) {
+            return { success: false, error: 'Invalid promo code' };
+        }
+
+        const promoDoc = promoSnapshot.docs[0];
+        const promoData = promoDoc.data();
+
+        // Validate promo
+        const validUntil = promoData.validUntil?.toDate();
+        if (validUntil && validUntil < new Date()) {
+            return { success: false, error: 'Promo code has expired' };
+        }
+
+        if (promoData.maxUses > 0 && promoData.currentUses >= promoData.maxUses) {
+            return { success: false, error: 'Promo code usage limit reached' };
+        }
+
+        // Check if user already used this code
+        const usageCheck = await db
+            .collection('users')
+            .doc(userId)
+            .collection('usedPromoCodes')
+            .doc(promoDoc.id)
+            .get();
+
+        if (usageCheck.exists) {
+            return { success: false, error: 'You have already used this promo code' };
+        }
+
+        const promo: PromoCode = {
+            id: promoDoc.id,
+            code: promoData.code,
+            discountPercent: promoData.discountPercent || 0,
+            discountAmount: promoData.discountAmount,
+            description: promoData.description || '',
+            validUntil: validUntil || new Date(),
+            maxUses: promoData.maxUses || -1,
+            currentUses: promoData.currentUses || 0,
+            applicableTiers: promoData.applicableTiers || [],
+        };
+
+        // Record usage
+        await db
+            .collection('users')
+            .doc(userId)
+            .collection('usedPromoCodes')
+            .doc(promoDoc.id)
+            .set({
+                codeId: promoDoc.id,
+                code: upperCode,
+                appliedAt: new Date(),
+            });
+
+        // Increment usage count
+        await promoDoc.ref.update({
+            currentUses: (promoData.currentUses || 0) + 1,
+        });
+
+        // Store active promo on user for checkout
+        await db.collection('users').doc(userId).update({
+            activePromoCode: promo,
+            updatedAt: new Date(),
+        });
+
+        revalidatePath('/subscription');
+
+        return { success: true, promo };
+    } catch (error: any) {
+        console.error('Apply promo code error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export interface PaymentMethod {
+    id: string;
+    type: 'card' | 'bank';
+    brand: string;
+    lastFour: string;
+    expiryMonth: number;
+    expiryYear: number;
+    isDefault: boolean;
+}
+
+/**
+ * Get user's saved payment methods
+ */
+export async function getPaymentMethodAction(
+    userId: string
+): Promise<PaymentMethod | null> {
+    try {
+        const db = adminDb;
+
+        // Get subscription to find gateway customer ID
+        const subDoc = await db.collection('subscriptions').doc(userId).get();
+        if (!subDoc.exists) {
+            return null;
+        }
+
+        const subscription = subDoc.data() as SubscriptionRecord;
+
+        // Try to get from stored payment methods
+        const paymentDoc = await db
+            .collection('users')
+            .doc(userId)
+            .collection('paymentMethods')
+            .where('isDefault', '==', true)
+            .limit(1)
+            .get();
+
+        if (!paymentDoc.empty) {
+            const data = paymentDoc.docs[0].data();
+            return {
+                id: paymentDoc.docs[0].id,
+                type: data.type || 'card',
+                brand: data.brand || 'Unknown',
+                lastFour: data.lastFour || '****',
+                expiryMonth: data.expiryMonth || 12,
+                expiryYear: data.expiryYear || 2025,
+                isDefault: true,
+            };
+        }
+
+        // Fallback: try to get from gateway
+        if (subscription.gatewayCustomerId) {
+            const handler = await getGatewayHandler(subscription.gateway);
+            // Gateway-specific implementation would go here
+            // For now return null if not found locally
+        }
+
+        return null;
+    } catch (error) {
+        console.error('Get payment method error:', error);
+        return null;
+    }
+}
+
+/**
+ * Validate a promo code without applying it
+ */
+export async function validatePromoCodeAction(
+    code: string
+): Promise<{ valid: boolean; error?: string; discount?: number; description?: string }> {
+    try {
+        const db = adminDb;
+        const upperCode = code.toUpperCase().trim();
+
+        const promoSnapshot = await db
+            .collection('promoCodes')
+            .where('code', '==', upperCode)
+            .limit(1)
+            .get();
+
+        if (promoSnapshot.empty) {
+            return { valid: false, error: 'Invalid promo code' };
+        }
+
+        const promoData = promoSnapshot.docs[0].data();
+
+        const validUntil = promoData.validUntil?.toDate();
+        if (validUntil && validUntil < new Date()) {
+            return { valid: false, error: 'Promo code has expired' };
+        }
+
+        if (promoData.maxUses > 0 && promoData.currentUses >= promoData.maxUses) {
+            return { valid: false, error: 'Promo code usage limit reached' };
+        }
+
+        return {
+            valid: true,
+            discount: promoData.discountPercent || 0,
+            description: promoData.description || `${promoData.discountPercent}% discount`,
+        };
+    } catch (error) {
+        console.error('Validate promo code error:', error);
+        return { valid: false, error: 'Failed to validate code' };
+    }
+}
+
+// ============================================
+// Pause/Resume Subscription Actions
+// ============================================
+
+/**
+ * Pause a subscription (temporary hold)
+ */
+export async function pauseSubscriptionAction(
+    userId: string,
+    pauseUntil?: Date
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        const subDoc = await db.collection('subscriptions').doc(userId).get();
+        if (!subDoc.exists) {
+            return { success: false, error: 'No subscription found' };
+        }
+
+        const subscription = subDoc.data() as SubscriptionRecord;
+
+        if (subscription.status !== 'active') {
+            return { success: false, error: 'Only active subscriptions can be paused' };
+        }
+
+        // Calculate pause end date (default: 30 days)
+        const pauseEndDate = pauseUntil || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
+        // Update with gateway (if supported)
+        const handler = await getGatewayHandler(subscription.gateway);
+
+        // Note: Not all gateways support pause natively
+        // Some require canceling and resubscribing
+        try {
+            await handler.cancelSubscription(subscription.gatewaySubscriptionId);
+        } catch (e) {
+            // Gateway may not support pause, continue with local status update
+        }
+
+        // Update subscription record
+        await db.collection('subscriptions').doc(userId).update({
+            status: 'paused',
+            pausedAt: new Date(),
+            pauseUntil: pauseEndDate,
+            updatedAt: new Date(),
+        });
+
+        revalidatePath('/subscription');
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Pause subscription error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Resume a paused subscription
+ */
+export async function resumeSubscriptionAction(
+    userId: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        const subDoc = await db.collection('subscriptions').doc(userId).get();
+        if (!subDoc.exists) {
+            return { success: false, error: 'No subscription found' };
+        }
+
+        const subscription = subDoc.data() as SubscriptionRecord;
+
+        if (subscription.status !== 'paused') {
+            return { success: false, error: 'Subscription is not paused' };
+        }
+        // Try to resume with gateway if supported
+        const handler = await getGatewayHandler(subscription.gateway);
+
+        // Check if gateway supports native resume
+        if (handler.resumeSubscription && subscription.gatewaySubscriptionId) {
+            try {
+                await handler.resumeSubscription(subscription.gatewaySubscriptionId);
+            } catch (e) {
+                // Fall back to status update only
+                console.warn('Gateway resume failed, updating local status only');
+            }
+        }
+
+        // Calculate new period end
+        const now = new Date();
+        const newPeriodEnd = new Date(now);
+        if (subscription.billingCycle === 'yearly') {
+            newPeriodEnd.setFullYear(newPeriodEnd.getFullYear() + 1);
+        } else {
+            newPeriodEnd.setMonth(newPeriodEnd.getMonth() + 1);
+        }
+
+        // Update subscription record
+        await db.collection('subscriptions').doc(userId).update({
+            status: 'active',
+            pausedAt: null,
+            pauseUntil: null,
+            currentPeriodStart: now,
+            currentPeriodEnd: newPeriodEnd,
+            updatedAt: new Date(),
+        });
+
+        revalidatePath('/subscription');
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Resume subscription error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// ============================================
+// Referral System Actions
+// ============================================
+
+export interface ReferralStats {
+    referralCode: string;
+    totalReferrals: number;
+    successfulReferrals: number;
+    pendingReferrals: number;
+    creditsEarned: number;
+    rewardsTier: 'bronze' | 'silver' | 'gold';
+}
+
+/**
+ * Get user's referral statistics
+ */
+export async function getReferralStatsAction(
+    userId: string
+): Promise<ReferralStats | null> {
+    try {
+        const db = adminDb;
+
+        // Get or create referral code
+        const userDoc = await db.collection('users').doc(userId).get();
+        if (!userDoc.exists) return null;
+
+        const userData = userDoc.data();
+        let referralCode = userData?.referralCode;
+
+        // Generate referral code if doesn't exist
+        if (!referralCode) {
+            referralCode = generateReferralCode(userId);
+            await db.collection('users').doc(userId).update({
+                referralCode,
+                updatedAt: new Date(),
+            });
+        }
+
+        // Count referrals
+        const referralsSnapshot = await db
+            .collection('referrals')
+            .where('referrerId', '==', userId)
+            .get();
+
+        let successfulReferrals = 0;
+        let pendingReferrals = 0;
+
+        referralsSnapshot.docs.forEach(doc => {
+            const data = doc.data();
+            if (data.status === 'converted') {
+                successfulReferrals++;
+            } else if (data.status === 'pending') {
+                pendingReferrals++;
+            }
+        });
+
+        // Calculate rewards tier
+        let rewardsTier: 'bronze' | 'silver' | 'gold' = 'bronze';
+        if (successfulReferrals >= 10) rewardsTier = 'gold';
+        else if (successfulReferrals >= 5) rewardsTier = 'silver';
+
+        // Credits earned (10 credits per referral)
+        const creditsEarned = successfulReferrals * 10;
+
+        return {
+            referralCode,
+            totalReferrals: referralsSnapshot.size,
+            successfulReferrals,
+            pendingReferrals,
+            creditsEarned,
+            rewardsTier,
+        };
+    } catch (error) {
+        console.error('Get referral stats error:', error);
+        return null;
+    }
+}
+
+/**
+ * Generate a unique referral code
+ */
+function generateReferralCode(userId: string): string {
+    const shortId = userId.slice(-6).toUpperCase();
+    const random = Math.random().toString(36).substring(2, 5).toUpperCase();
+    return `REF-${shortId}-${random}`;
+}
+
+/**
+ * Track a referral signup
+ */
+export async function trackReferralAction(
+    referralCode: string,
+    newUserId: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        // Find referrer by code
+        const referrerSnapshot = await db
+            .collection('users')
+            .where('referralCode', '==', referralCode)
+            .limit(1)
+            .get();
+
+        if (referrerSnapshot.empty) {
+            return { success: false, error: 'Invalid referral code' };
+        }
+
+        const referrerId = referrerSnapshot.docs[0].id;
+
+        // Prevent self-referral
+        if (referrerId === newUserId) {
+            return { success: false, error: 'Cannot refer yourself' };
+        }
+
+        // Create referral record
+        await db.collection('referrals').add({
+            referrerId,
+            referredUserId: newUserId,
+            referralCode,
+            status: 'pending',
+            createdAt: new Date(),
+        });
+
+        // Store on new user
+        await db.collection('users').doc(newUserId).update({
+            referredBy: referrerId,
+            referralCode: referralCode,
+            updatedAt: new Date(),
+        });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Track referral error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Convert a referral when user subscribes
+ */
+export async function convertReferralAction(
+    userId: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        // Find pending referral for this user
+        const referralSnapshot = await db
+            .collection('referrals')
+            .where('referredUserId', '==', userId)
+            .where('status', '==', 'pending')
+            .limit(1)
+            .get();
+
+        if (referralSnapshot.empty) {
+            return { success: true }; // No referral to convert
+        }
+
+        const referralDoc = referralSnapshot.docs[0];
+        const referralData = referralDoc.data();
+
+        // Update referral status
+        await referralDoc.ref.update({
+            status: 'converted',
+            convertedAt: new Date(),
+        });
+
+        // Award credits to referrer
+        const referrerRef = db.collection('users').doc(referralData.referrerId);
+        const usageRef = referrerRef.collection('usage').doc('current');
+
+        const usageDoc = await usageRef.get();
+        const currentCredits = usageDoc.exists ? (usageDoc.data()?.creditsBonus || 0) : 0;
+
+        await usageRef.set({
+            creditsBonus: currentCredits + 10,
+            updatedAt: new Date(),
+        }, { merge: true });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Convert referral error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+
+
