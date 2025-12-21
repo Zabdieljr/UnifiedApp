@@ -354,30 +354,4 @@ export function EngagementChart({
     );
 }
 
-// Helper to generate mock time series data
-export function generateMockTimeSeriesData(
-    days: number,
-    baseValue: number,
-    variance: number
-): TimeSeriesDataPoint[] {
-    const data: TimeSeriesDataPoint[] = [];
-    const now = new Date();
 
-    for (let i = days - 1; i >= 0; i--) {
-        const date = new Date(now);
-        date.setDate(date.getDate() - i);
-
-        // Add some trend and randomness
-        const trend = (days - i) * 0.02;
-        const random = (Math.random() - 0.5) * variance;
-        const weekendDip = [0, 6].includes(date.getDay()) ? -variance * 0.3 : 0;
-
-        data.push({
-            date: date.toISOString().split('T')[0],
-            value: Math.max(0, Math.round(baseValue * (1 + trend) + random + weekendDip)),
-            label: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        });
-    }
-
-    return data;
-}

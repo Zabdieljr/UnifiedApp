@@ -90,7 +90,17 @@ export function usePermissions(): UsePermissionsReturn {
 
                 if (roleDoc.exists()) {
                     const roleData = roleDoc.data();
-                    const fetchedPermissions = roleData.permissions as RolePermissions;
+                    let fetchedPermissions = roleData.permissions as RolePermissions;
+
+                    // Merge with default permissions to handle missing keys (schema drift)
+                    const defaultRole = DEFAULT_ROLES.find(r => r.name === userRole);
+                    if (defaultRole) {
+                        fetchedPermissions = {
+                            ...defaultRole.permissions,
+                            ...fetchedPermissions
+                        };
+                    }
+
                     permissionsCache[userRole] = fetchedPermissions;
                     setPermissions(fetchedPermissions);
                 } else {

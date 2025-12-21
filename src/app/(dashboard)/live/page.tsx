@@ -251,9 +251,15 @@ export default function LivePage() {
     useEffect(() => {
         const loadStreams = async () => {
             setIsLoading(true);
-            await new Promise(resolve => setTimeout(resolve, 800));
-            setStreams(generateMockStreams());
-            setIsLoading(false);
+            try {
+                const { getLiveStreamsAction } = await import('@/app/actions/live-actions');
+                const data = await getLiveStreamsAction();
+                setStreams(data);
+            } catch (err) {
+                console.error('Failed to load streams', err);
+            } finally {
+                setIsLoading(false);
+            }
         };
         loadStreams();
     }, []);

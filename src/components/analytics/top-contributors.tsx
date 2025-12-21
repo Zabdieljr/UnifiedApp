@@ -238,32 +238,4 @@ export function TopContributors({
     );
 }
 
-// Helper function to generate mock contributors for testing
-export function generateMockContributors(): TopContributor[] {
-    const names = [
-        'Sarah Chen', 'Marcus Johnson', 'Emily Rodriguez', 'Alex Kim',
-        'Jordan Taylor', 'Casey Morgan', 'Riley Cooper', 'Quinn Adams',
-        'Morgan Lee', 'Taylor Smith'
-    ];
-    const roles = ['Admin', 'Moderator', 'Expert', 'Member'];
 
-    return names.map((name, index) => ({
-        rank: index + 1,
-        userId: `user-${index + 1}`,
-        displayName: name,
-        photoURL: undefined,
-        role: roles[Math.min(index, roles.length - 1)],
-        score: Math.round(5000 - (index * 450) + Math.random() * 100),
-        postsCount: Math.round(50 - index * 4 + Math.random() * 10),
-        commentsCount: Math.round(120 - index * 10 + Math.random() * 20),
-        helpfulAnswers: Math.round(30 - index * 2 + Math.random() * 5),
-        streak: Math.max(0, Math.round(21 - index * 2 + Math.random() * 3)),
-        badges: Array.from({ length: Math.max(0, 5 - index) }, (_, i) => ({
-            id: `badge-${i}`,
-            name: ['Expert', 'Helper', 'Active', 'Founder', 'Pioneer'][i],
-            icon: '🏆',
-            color: ANALYTICS_COLORS.primary,
-            earnedAt: new Date(),
-        })),
-    }));
-}
