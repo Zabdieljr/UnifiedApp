@@ -60,7 +60,7 @@ const renderMessageContent = (msg: Message, isSentByMe: boolean) => {
         <Dialog>
           <DialogTrigger asChild>
             <div className="relative aspect-video w-full max-w-[200px] cursor-pointer overflow-hidden rounded-lg">
-              <Image src={msg.fileUrl!} alt={msg.fileName || 'Chat image'} fill className="object-cover" />
+              <Image src={msg.fileUrl!} alt={msg.fileName || 'Chat image'} fill sizes="(max-width: 768px) 100vw, 200px" className="object-cover" />
             </div>
           </DialogTrigger>
           <DialogContent className="max-w-4xl p-2">
@@ -69,7 +69,7 @@ const renderMessageContent = (msg: Message, isSentByMe: boolean) => {
               <DialogDescription>A larger view of the image sent in the chat.</DialogDescription>
             </DialogHeader>
             <div className="relative aspect-video w-full">
-              <Image src={msg.fileUrl!} alt={msg.fileName || 'Chat image'} fill className="object-contain" />
+              <Image src={msg.fileUrl!} alt={msg.fileName || 'Chat image'} fill sizes="80vw" className="object-contain" />
             </div>
           </DialogContent>
         </Dialog>
@@ -494,7 +494,7 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
               <Card key={index} className="flex items-center p-2 gap-2 bg-background">
                 <div className="relative h-10 w-10 flex-shrink-0 rounded-md overflow-hidden">
                   {upload.file.type.startsWith('image/') ? (
-                    <Image src={URL.createObjectURL(upload.file)} alt={upload.file.name} fill className="object-cover" />
+                    <Image src={URL.createObjectURL(upload.file)} alt={upload.file.name} fill sizes="40px" className="object-cover" />
                   ) : (
                     <div className="h-full w-full bg-muted flex items-center justify-center">
                       <FileText className="h-5 w-5 text-muted-foreground" />
