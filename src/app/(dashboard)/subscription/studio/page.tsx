@@ -77,6 +77,7 @@ import {
     getPromotionsAction,
     getRecentSubscribersAction,
     togglePromotionAction,
+    createPromotionAction,
     Promotion,
     RecentSubscriber,
 } from '@/app/actions/subscription-actions';
@@ -227,7 +228,7 @@ function TierCard({
 }
 
 // Promo Card Component
-function PromoCard({ promo }: { promo: Promotion }) {
+function PromoCard({ promo, onToggle }: { promo: Promotion; onToggle: (id: string, isActive: boolean) => void }) {
     const usagePercent = (promo.usageCount / promo.maxUses) * 100;
     const isExpired = promo.validUntil < new Date();
 
@@ -245,7 +246,7 @@ function PromoCard({ promo }: { promo: Promotion }) {
                             </Badge>
                         )}
                     </div>
-                    <Switch checked={promo.isActive} />
+                    <Switch checked={promo.isActive} onCheckedChange={(checked) => onToggle(promo.id, checked)} />
                 </div>
 
                 <div className="flex items-center gap-4 mb-3">
@@ -288,6 +289,17 @@ export default function SubscriptionStudioPage() {
     const [editingTier, setEditingTier] = useState<PlanUI | null>(null);
     const [showFeatureEditor, setShowFeatureEditor] = useState(false);
     const [featureEditingTier, setFeatureEditingTier] = useState<{ id: SubscriptionTierId; name: string } | null>(null);
+    const [showPromoCreator, setShowPromoCreator] = useState(false);
+    const [isCreatingPromo, setIsCreatingPromo] = useState(false);
+    const [newPromo, setNewPromo] = useState({
+        code: '',
+        discount: 10,
+        type: 'percentage' as 'percentage' | 'fixed',
+        validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days from now
+        maxUses: 100,
+        firstTimeOnly: false,
+        description: '',
+    });
 
     // Fetch all data on mount
     useEffect(() => {
@@ -347,6 +359,72 @@ export default function SubscriptionStudioPage() {
                 t.id === tierId ? { ...t, isActive: tier.isActive } : t
             ));
             toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
+    };
+
+    const handleTogglePromotion = async (promoId: string, isActive: boolean) => {
+        const promo = promotions.find(p => p.id === promoId);
+        if (!promo) return;
+
+        // Optimistic update
+        setPromotions(prev => prev.map(p =>
+            p.id === promoId ? { ...p, isActive } : p
+        ));
+
+        const result = await togglePromotionAction(promoId, isActive);
+        if (result.success) {
+            toast({ title: isActive ? 'Promotion activated' : 'Promotion deactivated' });
+        } else {
+            // Revert on failure
+            setPromotions(prev => prev.map(p =>
+                p.id === promoId ? { ...p, isActive: promo.isActive } : p
+            ));
+            toast({ variant: 'destructive', title: 'Error', description: result.error });
+        }
+    };
+
+    const handleCreatePromotion = async () => {
+        if (!newPromo.code.trim()) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Promo code is required' });
+            return;
+        }
+
+        setIsCreatingPromo(true);
+        try {
+            const result = await createPromotionAction({
+                code: newPromo.code.toUpperCase(),
+                discount: newPromo.discount,
+                type: newPromo.type,
+                validUntil: newPromo.validUntil,
+                maxUses: newPromo.maxUses,
+                isActive: true,
+                firstTimeOnly: newPromo.firstTimeOnly,
+                description: newPromo.description,
+            });
+
+            if (result.success) {
+                toast({ title: 'Promotion created successfully' });
+                setShowPromoCreator(false);
+                // Reset form
+                setNewPromo({
+                    code: '',
+                    discount: 10,
+                    type: 'percentage',
+                    validUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                    maxUses: 100,
+                    firstTimeOnly: false,
+                    description: '',
+                });
+                // Reload promotions
+                const promos = await getPromotionsAction();
+                setPromotions(promos);
+            } else {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsCreatingPromo(false);
         }
     };
 
@@ -468,7 +546,7 @@ export default function SubscriptionStudioPage() {
                                 {promotions.filter(p => p.isActive).length} active codes
                             </p>
                         </div>
-                        <Button className="gap-2">
+                        <Button className="gap-2" onClick={() => setShowPromoCreator(true)}>
                             <Plus className="h-4 w-4" />
                             Create Promotion
                         </Button>
@@ -476,7 +554,7 @@ export default function SubscriptionStudioPage() {
 
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                         {promotions.map(promo => (
-                            <PromoCard key={promo.id} promo={promo} />
+                            <PromoCard key={promo.id} promo={promo} onToggle={handleTogglePromotion} />
                         ))}
                     </div>
                 </TabsContent>
@@ -669,6 +747,96 @@ export default function SubscriptionStudioPage() {
                     tierName={featureEditingTier.name}
                 />
             )}
+
+            {/* Create Promotion Dialog */}
+            <Dialog open={showPromoCreator} onOpenChange={setShowPromoCreator}>
+                <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>Create Promotion</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label>Promo Code</Label>
+                            <Input
+                                placeholder="e.g., SAVE20"
+                                value={newPromo.code}
+                                onChange={(e) => setNewPromo(prev => ({ ...prev, code: e.target.value.toUpperCase() }))}
+                            />
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>Discount Value</Label>
+                                <Input
+                                    type="number"
+                                    value={newPromo.discount}
+                                    onChange={(e) => setNewPromo(prev => ({ ...prev, discount: Number(e.target.value) }))}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Discount Type</Label>
+                                <Select
+                                    value={newPromo.type}
+                                    onValueChange={(value: 'percentage' | 'fixed') => setNewPromo(prev => ({ ...prev, type: value }))}
+                                >
+                                    <SelectTrigger>
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="percentage">Percentage (%)</SelectItem>
+                                        <SelectItem value="fixed">Fixed Amount ($)</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                <Label>Valid Until</Label>
+                                <Input
+                                    type="date"
+                                    value={newPromo.validUntil.toISOString().split('T')[0]}
+                                    onChange={(e) => setNewPromo(prev => ({ ...prev, validUntil: new Date(e.target.value) }))}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Max Uses</Label>
+                                <Input
+                                    type="number"
+                                    value={newPromo.maxUses}
+                                    onChange={(e) => setNewPromo(prev => ({ ...prev, maxUses: Number(e.target.value) }))}
+                                />
+                            </div>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Description (optional)</Label>
+                            <Textarea
+                                placeholder="Internal description for this promotion..."
+                                value={newPromo.description}
+                                onChange={(e) => setNewPromo(prev => ({ ...prev, description: e.target.value }))}
+                            />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Switch
+                                checked={newPromo.firstTimeOnly}
+                                onCheckedChange={(checked) => setNewPromo(prev => ({ ...prev, firstTimeOnly: checked }))}
+                            />
+                            <Label>First-time subscribers only</Label>
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setShowPromoCreator(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            onClick={handleCreatePromotion}
+                            disabled={isCreatingPromo}
+                            className="bg-gradient-to-r from-green-600 to-emerald-600"
+                        >
+                            {isCreatingPromo && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                            Create Promotion
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
