@@ -4,6 +4,7 @@ import { adminDb, adminAuth } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
 import { Consultation, ConsultantProfile, BookingRequest } from '@/types/video-consultation';
 import { FieldValue, Transaction } from 'firebase-admin/firestore';
+import { createNotificationAction } from '@/app/actions/notification-actions';
 
 // Mock experts to seed if none exist (for demo purposes)
 const MOCK_EXPERTS: ConsultantProfile[] = [
@@ -245,6 +246,18 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
         // Revalidate path only if the transaction was successful
         if (transactionResult.success) {
             revalidatePath('/video-consultations');
+
+            // Send notification to the expert
+            createNotificationAction({
+                userId: expert.userId,
+                type: 'consultation_booked',
+                priority: 'urgent',
+                title: 'New Consultation Booked',
+                message: `${userName} booked a session: ${topic}`,
+                actorId: userId,
+                actorName: userName,
+                actionUrl: `/consultations/${transactionResult.consultationId}`,
+            }).catch(console.error);
         }
 
         return transactionResult;

@@ -71,13 +71,39 @@ function applyBrandToDOM(brand: BrandConfig, resolvedTheme: string | undefined) 
     const root = document.documentElement;
     const isDark = resolvedTheme === 'dark';
 
-    // Use dark colors if available and in dark mode, otherwise use regular colors
-    const colors = (isDark && brand.theme.darkColors) ? brand.theme.darkColors : brand.theme.colors;
+    // Get all color keys from the default config (or the current brand config)
+    const keys = Object.keys(brand.theme.colors) as (keyof ColorPalette)[];
 
-    // Apply colors as HSL values
-    Object.entries(colors).forEach(([key, value]) => {
+    keys.forEach(key => {
         const cssVar = `--${key.replace(/([A-Z])/g, '-$1').toLowerCase()}`;
-        root.style.setProperty(cssVar, hexToHsl(value));
+        let value: string | undefined;
+
+        if (isDark) {
+            // In dark mode:
+            // 1. Try specific dark override
+            value = brand.theme.darkColors?.[key];
+
+            // 2. If missing, decide based on key type
+            if (!value) {
+                // Heuristic: Preserve brand identity colors, reset surfaces to system defaults
+                // Primary, accent, and rings typically should stay consistent unless overridden
+                // Backgrounds, cards, popovers, borders, and foregrounds should revert to globals.css defaults (dark ones)
+                if (['primary', 'primaryForeground', 'accent', 'accentForeground', 'ring', 'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'].includes(key as string)) {
+                    value = brand.theme.colors[key];
+                }
+                // Else: value remains undefined (background, card, foreground, etc.) -> removeProperty
+            }
+        } else {
+            // Light mode: use defined colors
+            value = brand.theme.colors[key];
+        }
+
+        if (value) {
+            root.style.setProperty(cssVar, hexToHsl(value));
+        } else {
+            // Remove the property to let globals.css (tailwind classes) take over
+            root.style.removeProperty(cssVar);
+        }
     });
 
     // Apply typography
