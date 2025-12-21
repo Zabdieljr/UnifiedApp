@@ -39,13 +39,13 @@ export function RecordVoiceDialog({ chatId, children }: RecordVoiceDialogProps) 
       return () => URL.revokeObjectURL(url);
     }
   }, [audioBlob]);
-  
+
   useEffect(() => {
-      // Reset state when dialog is closed
-      if(!isOpen) {
-          resetRecording();
-          setAudioUrl(null);
-      }
+    // Reset state when dialog is closed
+    if (!isOpen) {
+      resetRecording();
+      setAudioUrl(null);
+    }
   }, [isOpen, resetRecording]);
 
   const handleSend = async () => {
@@ -53,42 +53,42 @@ export function RecordVoiceDialog({ chatId, children }: RecordVoiceDialogProps) 
     setIsSending(true);
 
     try {
-        const storage = getStorage();
-        const sRef = storageRef(storage, `chat/${user.uid}/${Date.now()}.webm`);
-        await uploadBytes(sRef, audioBlob);
-        const downloadURL = await getDownloadURL(sRef);
-        
-        const db = getDatabase();
-        const messagesRef = dbRef(db, `chats/${chatId}/messages`);
-        const newMessageRef = push(messagesRef);
-        
-        const chatRoomRef = dbRef(db, `chatRooms/${chatId}`);
-        const otherParticipantId = Object.keys((await get(chatRoomRef)).val().participantIds).find(id => id !== user.uid);
-        const unreadCountRef = dbRef(db, `chatRooms/${chatId}/unreadCounts/${otherParticipantId}`);
-        const currentUnread = (await get(unreadCountRef)).val() || 0;
+      const storage = getStorage();
+      const sRef = storageRef(storage, `chat/${user.uid}/${Date.now()}.webm`);
+      await uploadBytes(sRef, audioBlob);
+      const downloadURL = await getDownloadURL(sRef);
 
-        const updates: Record<string, any> = {};
-        updates[`/chats/${chatId}/messages/${newMessageRef.key}`] = {
-            senderId: user.uid,
-            content: "Voice Message",
-            timestamp: serverTimestamp(),
-            type: 'audio',
-            fileUrl: downloadURL,
-            fileName: 'voice-message.webm'
-        };
-        updates[`/chatRooms/${chatId}/lastMessage`] = '🎤 Voice Message';
-        updates[`/chatRooms/${chatId}/updatedAt`] = serverTimestamp();
-        updates[`/chatRooms/${chatId}/unreadCounts/${otherParticipantId}`] = currentUnread + 1;
-        
-        await update(dbRef(db), updates);
-        
-        toast({ title: "Voice message sent!" });
-        setIsOpen(false);
+      const db = getDatabase();
+      const messagesRef = dbRef(db, `chats/${chatId}/messages`);
+      const newMessageRef = push(messagesRef);
+
+      const chatRoomRef = dbRef(db, `chatRooms/${chatId}`);
+      const otherParticipantId = Object.keys((await get(chatRoomRef)).val().participantIds).find(id => id !== user.uid);
+      const unreadCountRef = dbRef(db, `chatRooms/${chatId}/unreadCounts/${otherParticipantId}`);
+      const currentUnread = (await get(unreadCountRef)).val() || 0;
+
+      const updates: Record<string, any> = {};
+      updates[`/chats/${chatId}/messages/${newMessageRef.key}`] = {
+        senderId: user.uid,
+        content: "Voice Message",
+        timestamp: serverTimestamp(),
+        type: 'audio',
+        fileUrl: downloadURL,
+        fileName: 'voice-message.webm'
+      };
+      updates[`/chatRooms/${chatId}/lastMessage`] = '🎤 Voice Message';
+      updates[`/chatRooms/${chatId}/updatedAt`] = serverTimestamp();
+      updates[`/chatRooms/${chatId}/unreadCounts/${otherParticipantId}`] = currentUnread + 1;
+
+      await update(dbRef(db), updates);
+
+      toast({ title: "Voice message sent!" });
+      setIsOpen(false);
     } catch (error) {
-        console.error("Failed to send voice message:", error);
-        toast({ variant: 'destructive', title: "Error", description: "Failed to send voice message." });
+      console.error("Failed to send voice message:", error);
+      toast({ variant: 'destructive', title: "Error", description: "Failed to send voice message." });
     } finally {
-        setIsSending(false);
+      setIsSending(false);
     }
   };
 
@@ -103,21 +103,21 @@ export function RecordVoiceDialog({ chatId, children }: RecordVoiceDialogProps) 
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col items-center justify-center gap-4 py-8">
-            {!audioBlob ? (
-                 <Button
-                    size="icon"
-                    className="w-20 h-20 rounded-full"
-                    variant={isRecording ? 'destructive' : 'default'}
-                    onClick={isRecording ? stopRecording : startRecording}
-                >
-                    {isRecording ? <StopCircle className="h-10 w-10" /> : <Mic className="h-10 w-10" />}
-                </Button>
-            ) : (
-                <div className='w-full'>
-                    <audio src={audioUrl || ''} controls className="w-full" />
-                </div>
-            )}
-           
+          {!audioBlob ? (
+            <Button
+              size="icon"
+              className="w-20 h-20 rounded-full"
+              variant={isRecording ? 'destructive' : 'default'}
+              onClick={isRecording ? stopRecording : startRecording}
+            >
+              {isRecording ? <StopCircle className="h-10 w-10" /> : <Mic className="h-10 w-10" />}
+            </Button>
+          ) : (
+            <div className='w-full'>
+              {audioUrl && <audio src={audioUrl} controls className="w-full" />}
+            </div>
+          )}
+
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setIsOpen(false)} disabled={isSending}>
