@@ -1393,5 +1393,183 @@ export async function convertReferralAction(
     }
 }
 
+// ============================================
+// Promotions Actions (for Studio)
+// ============================================
 
+export interface Promotion {
+    id: string;
+    code: string;
+    discount: number;
+    type: 'percentage' | 'fixed';
+    validUntil: Date;
+    usageCount: number;
+    maxUses: number;
+    isActive: boolean;
+    firstTimeOnly?: boolean;
+    description?: string;
+    applicableTiers?: SubscriptionTierId[];
+    createdAt?: Date;
+    updatedAt?: Date;
+}
 
+/**
+ * Get all promotions/promo codes
+ */
+export async function getPromotionsAction(): Promise<Promotion[]> {
+    try {
+        const db = adminDb;
+        const snapshot = await db
+            .collection('promoCodes')
+            .orderBy('createdAt', 'desc')
+            .get();
+
+        if (snapshot.empty) {
+            return [];
+        }
+
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                code: data.code || '',
+                discount: data.discountPercent || data.discountAmount || 0,
+                type: data.discountPercent ? 'percentage' : 'fixed',
+                validUntil: data.validUntil?.toDate() || new Date(),
+                usageCount: data.currentUses || 0,
+                maxUses: data.maxUses || 999,
+                isActive: data.isActive !== false,
+                firstTimeOnly: data.firstTimeOnly || false,
+                description: data.description || '',
+                applicableTiers: data.applicableTiers || [],
+                createdAt: data.createdAt?.toDate(),
+                updatedAt: data.updatedAt?.toDate(),
+            };
+        });
+    } catch (error) {
+        console.error('Get promotions error:', error);
+        return [];
+    }
+}
+
+/**
+ * Create a new promotion
+ */
+export async function createPromotionAction(
+    promo: Omit<Promotion, 'id' | 'usageCount' | 'createdAt' | 'updatedAt'>
+): Promise<{ success: boolean; promoId?: string; error?: string }> {
+    try {
+        const db = adminDb;
+
+        // Check for duplicate code
+        const existing = await db
+            .collection('promoCodes')
+            .where('code', '==', promo.code.toUpperCase())
+            .get();
+
+        if (!existing.empty) {
+            return { success: false, error: 'Promo code already exists' };
+        }
+
+        const now = new Date();
+        const docRef = await db.collection('promoCodes').add({
+            code: promo.code.toUpperCase(),
+            discountPercent: promo.type === 'percentage' ? promo.discount : null,
+            discountAmount: promo.type === 'fixed' ? promo.discount : null,
+            description: promo.description || '',
+            validUntil: promo.validUntil,
+            maxUses: promo.maxUses,
+            currentUses: 0,
+            applicableTiers: promo.applicableTiers || [],
+            isActive: promo.isActive,
+            firstTimeOnly: promo.firstTimeOnly || false,
+            createdAt: now,
+            updatedAt: now,
+        });
+
+        revalidatePath('/subscription/studio');
+        return { success: true, promoId: docRef.id };
+    } catch (error: any) {
+        console.error('Create promotion error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Toggle promotion active status
+ */
+export async function togglePromotionAction(
+    promoId: string,
+    isActive: boolean
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+        await db.collection('promoCodes').doc(promoId).update({
+            isActive,
+            updatedAt: new Date(),
+        });
+
+        revalidatePath('/subscription/studio');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Toggle promotion error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// ============================================
+// Recent Subscribers (for Studio)
+// ============================================
+
+export interface RecentSubscriber {
+    id: string;
+    name: string;
+    email: string;
+    tier: string;
+    date: Date;
+}
+
+/**
+ * Get recent subscribers for Studio dashboard
+ */
+export async function getRecentSubscribersAction(limit: number = 10): Promise<RecentSubscriber[]> {
+    try {
+        const db = adminDb;
+
+        // Get recent subscriptions
+        const subsSnapshot = await db
+            .collection('subscriptions')
+            .orderBy('createdAt', 'desc')
+            .limit(limit)
+            .get();
+
+        if (subsSnapshot.empty) {
+            return [];
+        }
+
+        // Get user details for each subscription
+        const subscribers: RecentSubscriber[] = [];
+
+        for (const doc of subsSnapshot.docs) {
+            const subData = doc.data();
+            const userId = subData.userId;
+
+            // Get user info
+            const userDoc = await db.collection('users').doc(userId).get();
+            const userData = userDoc.exists ? userDoc.data() : null;
+
+            subscribers.push({
+                id: doc.id,
+                name: userData?.displayName || userData?.name || 'Unknown User',
+                email: userData?.email || 'No email',
+                tier: subData.tierId || 'Unknown',
+                date: subData.createdAt?.toDate() || new Date(),
+            });
+        }
+
+        return subscribers;
+    } catch (error) {
+        console.error('Get recent subscribers error:', error);
+        return [];
+    }
+}

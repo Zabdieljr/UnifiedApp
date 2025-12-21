@@ -73,6 +73,13 @@ import {
     seedDefaultPlansAction,
     PlanRecord,
 } from '@/app/actions/plan-actions';
+import {
+    getPromotionsAction,
+    getRecentSubscribersAction,
+    togglePromotionAction,
+    Promotion,
+    RecentSubscriber,
+} from '@/app/actions/subscription-actions';
 
 // Stats data
 const STATS = [
@@ -107,39 +114,6 @@ const TIER_COLORS: Record<string, string> = {
     harvest: '#F59E0B',
 };
 
-
-// Mock promotions
-const MOCK_PROMOTIONS = [
-    {
-        id: 'promo1',
-        code: 'NEWYEAR2025',
-        discount: 25,
-        type: 'percentage',
-        validUntil: new Date(2025, 1, 1),
-        usageCount: 342,
-        maxUses: 1000,
-        isActive: true,
-    },
-    {
-        id: 'promo2',
-        code: 'FIRSTMONTH',
-        discount: 50,
-        type: 'percentage',
-        validUntil: new Date(2025, 6, 1),
-        usageCount: 89,
-        maxUses: 500,
-        isActive: true,
-        firstTimeOnly: true,
-    },
-];
-
-// Recent subscribers
-const RECENT_SUBSCRIBERS = [
-    { id: 's1', name: 'Sarah Chen', email: 'sarah@example.com', tier: 'Bloom', date: new Date(Date.now() - 2 * 60 * 60 * 1000) },
-    { id: 's2', name: 'Alex Rivera', email: 'alex@example.com', tier: 'Sprout', date: new Date(Date.now() - 5 * 60 * 60 * 1000) },
-    { id: 's3', name: 'Marcus Johnson', email: 'marcus@example.com', tier: 'Harvest', date: new Date(Date.now() - 8 * 60 * 60 * 1000) },
-    { id: 's4', name: 'Emily Rodriguez', email: 'emily@example.com', tier: 'Bloom', date: new Date(Date.now() - 12 * 60 * 60 * 1000) },
-];
 
 // Tier Card Component
 function TierCard({
@@ -253,7 +227,7 @@ function TierCard({
 }
 
 // Promo Card Component
-function PromoCard({ promo }: { promo: typeof MOCK_PROMOTIONS[0] }) {
+function PromoCard({ promo }: { promo: Promotion }) {
     const usagePercent = (promo.usageCount / promo.maxUses) * 100;
     const isExpired = promo.validUntil < new Date();
 
@@ -307,32 +281,42 @@ function PromoCard({ promo }: { promo: typeof MOCK_PROMOTIONS[0] }) {
 export default function SubscriptionStudioPage() {
     const { toast } = useToast();
     const [tiers, setTiers] = useState<PlanUI[]>([]);
+    const [promotions, setPromotions] = useState<Promotion[]>([]);
+    const [recentSubscribers, setRecentSubscribers] = useState<RecentSubscriber[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showTierEditor, setShowTierEditor] = useState(false);
     const [editingTier, setEditingTier] = useState<PlanUI | null>(null);
     const [showFeatureEditor, setShowFeatureEditor] = useState(false);
     const [featureEditingTier, setFeatureEditingTier] = useState<{ id: SubscriptionTierId; name: string } | null>(null);
 
-    // Fetch plans on mount
+    // Fetch all data on mount
     useEffect(() => {
-        async function loadPlans() {
+        async function loadData() {
             setIsLoading(true);
             try {
-                const plans = await getPlansAction();
-                // Map to PlanUI format
+                const [plans, promos, subscribers] = await Promise.all([
+                    getPlansAction(),
+                    getPromotionsAction(),
+                    getRecentSubscribersAction(5),
+                ]);
+
+                // Map plans to PlanUI format
                 setTiers(plans.map(p => ({
                     ...p,
                     features: p.features.map((f: { name: string }) => f.name),
                     color: TIER_COLORS[p.id] || '#6B7280',
                 })));
+
+                setPromotions(promos);
+                setRecentSubscribers(subscribers);
             } catch (error) {
-                console.error('Failed to load plans:', error);
-                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load plans' });
+                console.error('Failed to load data:', error);
+                toast({ variant: 'destructive', title: 'Error', description: 'Failed to load studio data' });
             } finally {
                 setIsLoading(false);
             }
         }
-        loadPlans();
+        loadData();
     }, [toast]);
 
     const handleEditTier = (tier: PlanUI) => {
@@ -481,7 +465,7 @@ export default function SubscriptionStudioPage() {
                         <div>
                             <h3 className="text-lg font-semibold">Active Promotions</h3>
                             <p className="text-sm text-muted-foreground">
-                                {MOCK_PROMOTIONS.filter(p => p.isActive).length} active codes
+                                {promotions.filter(p => p.isActive).length} active codes
                             </p>
                         </div>
                         <Button className="gap-2">
@@ -491,7 +475,7 @@ export default function SubscriptionStudioPage() {
                     </div>
 
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {MOCK_PROMOTIONS.map(promo => (
+                        {promotions.map(promo => (
                             <PromoCard key={promo.id} promo={promo} />
                         ))}
                     </div>
@@ -514,7 +498,7 @@ export default function SubscriptionStudioPage() {
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {RECENT_SUBSCRIBERS.map(sub => (
+                                {recentSubscribers.map(sub => (
                                     <div
                                         key={sub.id}
                                         className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 transition-colors"
