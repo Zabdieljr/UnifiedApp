@@ -123,6 +123,8 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                                 src={activeCourse.thumbnailUrl}
                                 alt={activeCourse.title}
                                 fill
+                                priority={true}
+                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 600px"
                                 className="object-cover transition-transform duration-500 group-hover:scale-110"
                             />
                             {/* Gradient Overlay */}
@@ -195,6 +197,7 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                                         src={activeCourse.instructor.avatarUrl || '/placeholder-user.jpg'}
                                         alt={activeCourse.instructor.name}
                                         fill
+                                        sizes="32px"
                                         className="object-cover"
                                     />
                                 </div>
@@ -226,8 +229,8 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                             key={idx}
                             onClick={() => setActiveIndex(idx)}
                             className={`h-2 rounded-full transition-all duration-300 ${idx === activeIndex
-                                    ? 'w-8 bg-primary'
-                                    : 'w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50'
+                                ? 'w-8 bg-primary'
+                                : 'w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50'
                                 }`}
                         />
                     ))}
