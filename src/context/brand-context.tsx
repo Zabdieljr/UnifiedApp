@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { useTheme } from 'next-themes';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { useFirestore, useUser } from '@/firebase';
 import {
@@ -66,9 +67,12 @@ function hexToHsl(hex: string): string {
 /**
  * Apply brand colors to CSS custom properties
  */
-function applyBrandToDOM(brand: BrandConfig) {
+function applyBrandToDOM(brand: BrandConfig, resolvedTheme: string | undefined) {
     const root = document.documentElement;
-    const colors = brand.theme.colors;
+    const isDark = resolvedTheme === 'dark';
+
+    // Use dark colors if available and in dark mode, otherwise use regular colors
+    const colors = (isDark && brand.theme.darkColors) ? brand.theme.darkColors : brand.theme.colors;
 
     // Apply colors as HSL values
     Object.entries(colors).forEach(([key, value]) => {
@@ -94,6 +98,7 @@ function applyBrandToDOM(brand: BrandConfig) {
 export function BrandProvider({ children }: { children: React.ReactNode }) {
     const firestore = useFirestore();
     const { user } = useUser();
+    const { resolvedTheme } = useTheme();
 
     const [brand, setBrand] = useState<BrandConfig>(DEFAULT_BRAND_CONFIG);
     const [savedBrand, setSavedBrand] = useState<BrandConfig>(DEFAULT_BRAND_CONFIG);
@@ -140,10 +145,10 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
                     };
                     setBrand(mergedBrand);
                     setSavedBrand(mergedBrand);
-                    applyBrandToDOM(mergedBrand);
+                    applyBrandToDOM(mergedBrand, resolvedTheme);
                 } else {
                     // No brand config exists, use defaults
-                    applyBrandToDOM(DEFAULT_BRAND_CONFIG);
+                    applyBrandToDOM(DEFAULT_BRAND_CONFIG, resolvedTheme);
                 }
             } catch (err) {
                 console.error('Error loading brand config:', err);
@@ -154,14 +159,14 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         }
 
         loadBrand();
-    }, [firestore]);
+    }, [firestore, resolvedTheme]);
 
-    // Apply brand changes to DOM whenever brand updates
+    // Apply brand changes to DOM whenever brand updates or theme changes
     useEffect(() => {
         if (!isLoading) {
-            applyBrandToDOM(brand);
+            applyBrandToDOM(brand, resolvedTheme);
         }
-    }, [brand, isLoading]);
+    }, [brand, isLoading, resolvedTheme]);
 
     // Update entire brand
     const updateBrand = useCallback(async (updates: Partial<BrandConfig>) => {
