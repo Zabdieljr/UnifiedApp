@@ -944,8 +944,131 @@ export async function validatePromoCodeAction(
 // Pause/Resume Subscription Actions
 // ============================================
 
+// Pause feature limits per tier
+const PAUSE_LIMITS_PER_TIER: Record<SubscriptionTierId, number> = {
+    seed: 2,
+    sprout: 2,
+    bloom: 3,
+    harvest: 4,
+};
+
+export interface PauseFeatureSettings {
+    enabled: boolean;
+    updatedAt: Date;
+    updatedBy: string;
+}
+
 /**
- * Pause a subscription (temporary hold)
+ * Get pause feature settings (admin configurable)
+ */
+export async function getPauseFeatureSettingsAction(): Promise<PauseFeatureSettings> {
+    try {
+        const db = adminDb;
+        const doc = await db.collection('settings').doc('pause-feature').get();
+
+        if (!doc.exists) {
+            // Default: enabled
+            return { enabled: true, updatedAt: new Date(), updatedBy: 'system' };
+        }
+
+        const data = doc.data();
+        return {
+            enabled: data?.enabled !== false,
+            updatedAt: data?.updatedAt?.toDate() || new Date(),
+            updatedBy: data?.updatedBy || 'system',
+        };
+    } catch (error) {
+        console.error('Get pause settings error:', error);
+        return { enabled: true, updatedAt: new Date(), updatedBy: 'system' };
+    }
+}
+
+/**
+ * Toggle pause feature (Admin only)
+ */
+export async function togglePauseFeatureAction(
+    enabled: boolean,
+    adminUserId: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        await db.collection('settings').doc('pause-feature').set({
+            enabled,
+            updatedAt: new Date(),
+            updatedBy: adminUserId,
+        });
+
+        revalidatePath('/subscription');
+        revalidatePath('/admin/settings');
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Toggle pause feature error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export interface PauseUsageInfo {
+    pausesUsedThisYear: number;
+    pausesAllowed: number;
+    remainingPauses: number;
+    canPause: boolean;
+    featureEnabled: boolean;
+    lastPauseDate?: Date;
+}
+
+/**
+ * Get user's pause usage for the year
+ */
+export async function getPauseUsageAction(userId: string): Promise<PauseUsageInfo> {
+    try {
+        const db = adminDb;
+
+        // Check if feature is enabled
+        const settings = await getPauseFeatureSettingsAction();
+
+        // Get subscription to determine tier
+        const subDoc = await db.collection('subscriptions').doc(userId).get();
+        const subscription = subDoc.exists ? subDoc.data() as SubscriptionRecord : null;
+        const tierId: SubscriptionTierId = subscription?.tierId || 'seed';
+
+        // Get pause usage for current year
+        const currentYear = new Date().getFullYear();
+        const usageDoc = await db
+            .collection('users')
+            .doc(userId)
+            .collection('pauseHistory')
+            .doc(String(currentYear))
+            .get();
+
+        const usageData = usageDoc.exists ? usageDoc.data() : null;
+        const pausesUsedThisYear = usageData?.count || 0;
+        const pausesAllowed = PAUSE_LIMITS_PER_TIER[tierId];
+        const remainingPauses = Math.max(0, pausesAllowed - pausesUsedThisYear);
+
+        return {
+            pausesUsedThisYear,
+            pausesAllowed,
+            remainingPauses,
+            canPause: settings.enabled && remainingPauses > 0 && subscription?.status === 'active',
+            featureEnabled: settings.enabled,
+            lastPauseDate: usageData?.lastPauseDate?.toDate(),
+        };
+    } catch (error) {
+        console.error('Get pause usage error:', error);
+        return {
+            pausesUsedThisYear: 0,
+            pausesAllowed: 2,
+            remainingPauses: 2,
+            canPause: false,
+            featureEnabled: true,
+        };
+    }
+}
+
+/**
+ * Pause a subscription (temporary hold) with tier-based limits
  */
 export async function pauseSubscriptionAction(
     userId: string,
@@ -953,6 +1076,12 @@ export async function pauseSubscriptionAction(
 ): Promise<{ success: boolean; error?: string }> {
     try {
         const db = adminDb;
+
+        // Check if feature is enabled
+        const settings = await getPauseFeatureSettingsAction();
+        if (!settings.enabled) {
+            return { success: false, error: 'Subscription pausing is currently disabled.' };
+        }
 
         const subDoc = await db.collection('subscriptions').doc(userId).get();
         if (!subDoc.exists) {
@@ -965,14 +1094,27 @@ export async function pauseSubscriptionAction(
             return { success: false, error: 'Only active subscriptions can be paused' };
         }
 
+        // Check pause limit for tier
+        const currentYear = new Date().getFullYear();
+        const usageRef = db.collection('users').doc(userId).collection('pauseHistory').doc(String(currentYear));
+        const usageDoc = await usageRef.get();
+
+        const pausesUsed = usageDoc.exists ? (usageDoc.data()?.count || 0) : 0;
+        const pauseLimit = PAUSE_LIMITS_PER_TIER[subscription.tierId] || 2;
+
+        if (pausesUsed >= pauseLimit) {
+            return {
+                success: false,
+                error: `You have used all ${pauseLimit} pauses for this year. Upgrade your plan for more pauses.`
+            };
+        }
+
         // Calculate pause end date (default: 30 days)
         const pauseEndDate = pauseUntil || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
         // Update with gateway (if supported)
         const handler = await getGatewayHandler(subscription.gateway);
 
-        // Note: Not all gateways support pause natively
-        // Some require canceling and resubscribing
         try {
             await handler.cancelSubscription(subscription.gatewaySubscriptionId);
         } catch (e) {
@@ -986,6 +1128,14 @@ export async function pauseSubscriptionAction(
             pauseUntil: pauseEndDate,
             updatedAt: new Date(),
         });
+
+        // Track pause usage
+        await usageRef.set({
+            count: pausesUsed + 1,
+            lastPauseDate: new Date(),
+            year: currentYear,
+            updatedAt: new Date(),
+        }, { merge: true });
 
         revalidatePath('/subscription');
 
