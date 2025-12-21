@@ -12,9 +12,9 @@ import {
 } from '@/types/analytics';
 import { getAnalyticsDataAction, AnalyticsData } from '@/app/actions/analytics-actions';
 import { HealthScoreRing } from '@/components/analytics/health-score-ring';
-import { ActivityHeatmap, generateMockHeatmapData } from '@/components/analytics/activity-heatmap';
-import { TopContributors, generateMockContributors } from '@/components/analytics/top-contributors';
-import { EngagementChart, Sparkline, generateMockTimeSeriesData } from '@/components/analytics/engagement-chart';
+import { ActivityHeatmap } from '@/components/analytics/activity-heatmap';
+import { TopContributors } from '@/components/analytics/top-contributors';
+import { EngagementChart, Sparkline } from '@/components/analytics/engagement-chart';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -121,53 +121,12 @@ function StatCard({
     );
 }
 
-// Generate mock dashboard data (in real app, this would come from an API)
-// Generate mock dashboard data (in real app, this would come from an API)
-function generateMockDashboardData(): AnalyticsData {
-    // Generate mock trends
-    const memberGrowthTrend = generateMockTimeSeriesData(30, 50, 30);
-    const engagementTrend = generateMockTimeSeriesData(30, 200, 50);
-
-    return {
-        // Growth Stats
-        totalMembers: 2847,
-        newMembersThisMonth: 412,
-        memberGrowthRate: 17.3,
-        retentionRate: 97.9,
-        memberGrowthTrend,
-
-        // Engagement Stats
-        totalPosts: 1247,
-        postsGrowthRate: 12.5,
-        totalComments: 4892,
-        totalReactions: 12340,
-        reactionsGrowthRate: 8.4,
-        engagementTrend,
-
-        // Health & Analysis
-        healthScore: {
-            overall: 78,
-            engagement: 82,
-            growth: 71,
-            retention: 85,
-            contentQuality: 74,
-            calculatedAt: new Date(),
-        },
-        previousHealthScore: 72,
-
-        // Complex Data
-        topContributors: generateMockContributors(),
-        activityHeatmap: generateMockHeatmapData(),
-    };
-}
-
 export default function AnalyticsDashboardPage() {
     const { user } = useUser();
     const [period, setPeriod] = useState<AnalyticsPeriod>('30d');
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [data, setData] = useState<AnalyticsData | null>(null);
-    const [useMockData, setUseMockData] = useState(false);
 
     // Load data
     useEffect(() => {
@@ -177,17 +136,11 @@ export default function AnalyticsDashboardPage() {
                 const result = await getAnalyticsDataAction(period);
                 if (result.data) {
                     setData(result.data);
-                    setUseMockData(false);
                 } else {
-                    // Fall back to mock data if real data fails
-                    console.log('Using mock data due to error:', result.error);
-                    setData(generateMockDashboardData());
-                    setUseMockData(true);
+                    console.error('Failed to load analytics data:', result.error);
                 }
             } catch (error) {
                 console.error('Error loading analytics:', error);
-                setData(generateMockDashboardData());
-                setUseMockData(true);
             }
             setIsLoading(false);
         };
@@ -200,7 +153,6 @@ export default function AnalyticsDashboardPage() {
             const result = await getAnalyticsDataAction(period);
             if (result.data) {
                 setData(result.data);
-                setUseMockData(false);
             }
         } catch (error) {
             console.error('Error refreshing analytics:', error);
