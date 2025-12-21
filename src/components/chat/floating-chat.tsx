@@ -1,41 +1,15 @@
 
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, CornerRightUp } from 'lucide-react';
 import { ChatWidget } from './chat-widget';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useChatStore } from '@/hooks/use-chat-store';
 import { useUser } from '@/firebase';
-import { useRTDBValue } from '@/hooks/use-rtdb';
+import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { Badge } from '../ui/badge';
-
-function useTotalUnreadCount(userId?: string) {
-  const { data: chatIds } = useRTDBValue<Record<string, boolean>>(userId ? `userChats/${userId}` : null);
-  const { data: allChatRooms } = useRTDBValue<any>('chatRooms'); // Listen to the parent node
-  const [totalUnread, setTotalUnread] = useState(0);
-
-  useEffect(() => {
-    if (!chatIds || !allChatRooms || !userId) {
-      setTotalUnread(0);
-      return;
-    }
-
-    let count = 0;
-    Object.keys(chatIds).forEach(chatId => {
-      const room = allChatRooms[chatId];
-      if (room && room.unreadCounts && room.unreadCounts[userId]) {
-        count += room.unreadCounts[userId];
-      }
-    });
-
-    setTotalUnread(count);
-
-  }, [chatIds, allChatRooms, userId]);
-
-  return totalUnread;
-}
 
 
 export function FloatingChat() {
@@ -82,20 +56,20 @@ export function FloatingChat() {
         className="relative"
       >
         <motion.div animate={totalUnreadCount > 0 ? bounceAnimation : {}}>
-            <Button
-              size="icon"
-              className="rounded-full w-14 h-14 shadow-lg"
-              onClick={handleToggle}
-              aria-label={isChatOpen ? 'Close chat' : 'Open chat'}
-            >
-              {isChatOpen ? <CornerRightUp className="h-6 w-6" /> : <MessageSquare className="h-6 w-6" />}
-            </Button>
+          <Button
+            size="icon"
+            className="rounded-full w-14 h-14 shadow-lg"
+            onClick={handleToggle}
+            aria-label={isChatOpen ? 'Close chat' : 'Open chat'}
+          >
+            {isChatOpen ? <CornerRightUp className="h-6 w-6" /> : <MessageSquare className="h-6 w-6" />}
+          </Button>
         </motion.div>
-         {totalUnreadCount > 0 && !isChatOpen && (
-            <Badge className="absolute -top-1 -right-1 h-6 w-6 flex items-center justify-center pointer-events-none">
-                {totalUnreadCount}
-            </Badge>
-         )}
+        {totalUnreadCount > 0 && !isChatOpen && (
+          <Badge className="absolute -top-1 -right-1 h-6 w-6 flex items-center justify-center pointer-events-none">
+            {totalUnreadCount}
+          </Badge>
+        )}
       </motion.div>
     </div>
   );
