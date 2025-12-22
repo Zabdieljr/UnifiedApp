@@ -172,7 +172,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
       }
 
       // 2. Expert Profile Update (if Advisor)
-      if (values.role === 'Advisor' || values.role === 'expert') {
+      if (values.role === 'Advisor') {
         const { promoteToExpertAction } = await import('@/app/actions/consultation-actions');
 
         const expertPayload = {
