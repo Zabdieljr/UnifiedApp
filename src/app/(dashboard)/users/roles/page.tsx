@@ -52,11 +52,15 @@ export default function RolesPage() {
     };
 
     const handlePermissionChange = (roleName: string, permission: PermissionKey, action: Action, value: boolean) => {
+        // Skip communityActions - it has a different structure
+        if (permission === 'communityActions') return;
+
         setRoles(prevRoles =>
             prevRoles.map(role => {
                 if (role.name === roleName) {
                     const newPermissions = { ...role.permissions };
-                    newPermissions[permission] = { ...newPermissions[permission], [action]: value };
+                    const currentPerm = newPermissions[permission] as { view: boolean; edit: boolean; delete: boolean };
+                    newPermissions[permission] = { ...currentPerm, [action]: value } as any;
                     return { ...role, permissions: newPermissions };
                 }
                 return role;
@@ -184,35 +188,38 @@ export default function RolesPage() {
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
-                                                {Object.keys(role.permissions).map(key => {
-                                                    const permKey = key as PermissionKey;
-                                                    return (
-                                                        <TableRow key={permKey}>
-                                                            <TableCell className='font-medium'>{permKey}</TableCell>
-                                                            <TableCell className='text-center'>
-                                                                <Checkbox
-                                                                    checked={role.permissions[permKey].view}
-                                                                    onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'view', !!checked)}
-                                                                    disabled={isSaving}
-                                                                />
-                                                            </TableCell>
-                                                            <TableCell className='text-center'>
-                                                                <Checkbox
-                                                                    checked={role.permissions[permKey].edit}
-                                                                    onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'edit', !!checked)}
-                                                                    disabled={isSaving}
-                                                                />
-                                                            </TableCell>
-                                                            <TableCell className='text-center'>
-                                                                <Checkbox
-                                                                    checked={role.permissions[permKey].delete}
-                                                                    onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'delete', !!checked)}
-                                                                    disabled={isSaving}
-                                                                />
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    );
-                                                })}
+                                                {Object.keys(role.permissions)
+                                                    .filter(key => key !== 'communityActions')
+                                                    .map(key => {
+                                                        const permKey = key as PermissionKey;
+                                                        const perm = role.permissions[permKey] as { view: boolean; edit: boolean; delete: boolean } | undefined;
+                                                        return (
+                                                            <TableRow key={permKey}>
+                                                                <TableCell className='font-medium'>{permKey}</TableCell>
+                                                                <TableCell className='text-center'>
+                                                                    <Checkbox
+                                                                        checked={perm?.view ?? false}
+                                                                        onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'view', !!checked)}
+                                                                        disabled={isSaving}
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell className='text-center'>
+                                                                    <Checkbox
+                                                                        checked={perm?.edit ?? false}
+                                                                        onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'edit', !!checked)}
+                                                                        disabled={isSaving}
+                                                                    />
+                                                                </TableCell>
+                                                                <TableCell className='text-center'>
+                                                                    <Checkbox
+                                                                        checked={perm?.delete ?? false}
+                                                                        onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'delete', !!checked)}
+                                                                        disabled={isSaving}
+                                                                    />
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        );
+                                                    })}
                                             </TableBody>
                                         </Table>
                                     </AccordionContent>
