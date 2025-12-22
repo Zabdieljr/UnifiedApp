@@ -9,25 +9,44 @@ export interface Permission {
 }
 
 export interface RolePermissions {
+    // Core features
     Dashboard: Permission;
-    CRM: Permission;
+    Settings: Permission;
+
+    // Community & Social
+    Community: Permission;
+    Messages: Permission;       // Chat/DMs
+    Notifications: Permission;  // Alerts & notifications
+    Bookmarks: Permission;      // Saved items
+    Members: Permission;        // Member directory
+
+    // Content Management
     Contents: Permission;
     Topics: Permission;
+    Media: Permission;
+
+    // Live Features
+    LiveStreaming: Permission;
+
+    // Learning & Commerce
+    Academy: Permission;
+    Shop: Permission;
+    Credits: Permission;
+
+    // Agricultural Features
     'Moon Phase': Permission;
     Pests: Permission;
     'Pest ID': Permission;
     Consultations: Permission;
     Advisors: Permission;
     Sponsors: Permission;
-    Media: Permission;
+
+    // Admin Features
+    CRM: Permission;
     Users: Permission;
-    Settings: Permission;
-    Community: Permission;
-    // New features
-    LiveStreaming: Permission;
-    Academy: Permission;
-    Shop: Permission;
-    Credits: Permission;
+    Moderation: Permission;     // Reports & moderation queue
+    Analytics: Permission;      // Dashboard analytics
+    AI: Permission;             // AI features (Consultant, Feed Summary)
 }
 
 export interface Role {
@@ -40,6 +59,12 @@ export interface Role {
     updatedAt?: any;
 }
 
+// Helper to create a full permission object with all keys set to false
+const noAccess: Permission = { view: false, edit: false, delete: false };
+const viewOnly: Permission = { view: true, edit: false, delete: false };
+const viewEdit: Permission = { view: true, edit: true, delete: false };
+const fullAccess: Permission = { view: true, edit: true, delete: true };
+
 // Default roles configuration
 export const DEFAULT_ROLES: Role[] = [
     {
@@ -47,24 +72,31 @@ export const DEFAULT_ROLES: Role[] = [
         description: 'Has unrestricted access to all features, including user management and system settings.',
         isSystem: true,
         permissions: {
-            Dashboard: { view: true, edit: true, delete: true },
-            CRM: { view: true, edit: true, delete: true },
-            Contents: { view: true, edit: true, delete: true },
-            Topics: { view: true, edit: true, delete: true },
-            'Moon Phase': { view: true, edit: true, delete: true },
-            Pests: { view: true, edit: true, delete: true },
-            'Pest ID': { view: true, edit: true, delete: true },
-            Consultations: { view: true, edit: true, delete: true },
-            Advisors: { view: true, edit: true, delete: true },
-            Sponsors: { view: true, edit: true, delete: true },
-            Media: { view: true, edit: true, delete: true },
-            Users: { view: true, edit: true, delete: true },
-            Settings: { view: true, edit: true, delete: true },
-            Community: { view: true, edit: true, delete: true },
-            LiveStreaming: { view: true, edit: true, delete: true },
-            Academy: { view: true, edit: true, delete: true },
-            Shop: { view: true, edit: true, delete: true },
-            Credits: { view: true, edit: true, delete: true },
+            Dashboard: fullAccess,
+            Settings: fullAccess,
+            Community: fullAccess,
+            Messages: fullAccess,
+            Notifications: fullAccess,
+            Bookmarks: fullAccess,
+            Members: fullAccess,
+            Contents: fullAccess,
+            Topics: fullAccess,
+            Media: fullAccess,
+            LiveStreaming: fullAccess,
+            Academy: fullAccess,
+            Shop: fullAccess,
+            Credits: fullAccess,
+            'Moon Phase': fullAccess,
+            Pests: fullAccess,
+            'Pest ID': fullAccess,
+            Consultations: fullAccess,
+            Advisors: fullAccess,
+            Sponsors: fullAccess,
+            CRM: fullAccess,
+            Users: fullAccess,
+            Moderation: fullAccess,
+            Analytics: fullAccess,
+            AI: fullAccess,
         },
     },
     {
@@ -72,24 +104,31 @@ export const DEFAULT_ROLES: Role[] = [
         description: 'Can manage CRM, consultations, and the content library. Cannot manage users or system-level settings.',
         isSystem: true,
         permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: true, edit: true, delete: false },
-            Contents: { view: true, edit: true, delete: true },
-            Topics: { view: true, edit: true, delete: true },
-            'Moon Phase': { view: true, edit: false, delete: false },
-            Pests: { view: true, edit: true, delete: true },
-            'Pest ID': { view: true, edit: false, delete: false },
-            Consultations: { view: true, edit: true, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: true, delete: true },
-            LiveStreaming: { view: true, edit: true, delete: false },
-            Academy: { view: true, edit: true, delete: false },
-            Shop: { view: true, edit: false, delete: false },
-            Credits: { view: false, edit: false, delete: false },
+            Dashboard: viewOnly,
+            Settings: viewEdit,
+            Community: fullAccess,
+            Messages: viewEdit,
+            Notifications: viewOnly,
+            Bookmarks: viewEdit,
+            Members: viewOnly,
+            Contents: fullAccess,
+            Topics: fullAccess,
+            Media: noAccess,
+            LiveStreaming: viewEdit,
+            Academy: viewEdit,
+            Shop: viewOnly,
+            Credits: noAccess,
+            'Moon Phase': viewOnly,
+            Pests: fullAccess,
+            'Pest ID': viewOnly,
+            Consultations: viewEdit,
+            Advisors: noAccess,
+            Sponsors: noAccess,
+            CRM: viewEdit,
+            Users: noAccess,
+            Moderation: viewEdit,
+            Analytics: viewOnly,
+            AI: viewOnly,
         },
     },
     {
@@ -97,24 +136,63 @@ export const DEFAULT_ROLES: Role[] = [
         description: 'Can manage and moderate content like Topics and Contents. Cannot manage users or CRM.',
         isSystem: true,
         permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: true, edit: true, delete: true },
-            Topics: { view: true, edit: true, delete: true },
-            'Moon Phase': { view: true, edit: false, delete: false },
-            Pests: { view: true, edit: true, delete: true },
-            'Pest ID': { view: true, edit: false, delete: false },
-            Consultations: { view: true, edit: true, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: true, edit: true, delete: true },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: true, delete: true },
-            LiveStreaming: { view: true, edit: true, delete: true },
-            Academy: { view: true, edit: true, delete: true },
-            Shop: { view: true, edit: true, delete: true },
-            Credits: { view: false, edit: false, delete: false },
+            Dashboard: viewOnly,
+            Settings: viewEdit,
+            Community: fullAccess,
+            Messages: viewEdit,
+            Notifications: viewOnly,
+            Bookmarks: viewEdit,
+            Members: viewOnly,
+            Contents: fullAccess,
+            Topics: fullAccess,
+            Media: fullAccess,
+            LiveStreaming: fullAccess,
+            Academy: fullAccess,
+            Shop: fullAccess,
+            Credits: noAccess,
+            'Moon Phase': viewOnly,
+            Pests: fullAccess,
+            'Pest ID': viewOnly,
+            Consultations: viewEdit,
+            Advisors: noAccess,
+            Sponsors: noAccess,
+            CRM: noAccess,
+            Users: noAccess,
+            Moderation: fullAccess,
+            Analytics: noAccess,
+            AI: viewOnly,
+        },
+    },
+    {
+        name: 'Farmer',
+        description: 'Can view the library, submit consultations, and manage their own profile and settings.',
+        isSystem: true,
+        permissions: {
+            Dashboard: viewOnly,
+            Settings: viewEdit,  // Everyone gets Settings
+            Community: viewEdit,
+            Messages: viewEdit,
+            Notifications: viewOnly,
+            Bookmarks: viewEdit,
+            Members: viewOnly,
+            Contents: noAccess,
+            Topics: noAccess,
+            Media: noAccess,
+            LiveStreaming: viewOnly,
+            Academy: viewOnly,
+            Shop: viewOnly,
+            Credits: viewOnly,
+            'Moon Phase': viewOnly,
+            Pests: noAccess,
+            'Pest ID': viewOnly,
+            Consultations: viewEdit,
+            Advisors: noAccess,
+            Sponsors: noAccess,
+            CRM: noAccess,
+            Users: noAccess,
+            Moderation: noAccess,
+            Analytics: noAccess,
+            AI: viewOnly,
         },
     },
     {
@@ -122,24 +200,31 @@ export const DEFAULT_ROLES: Role[] = [
         description: 'Can view the library, submit consultations, and manage their own profile and settings.',
         isSystem: true,
         permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: false, edit: false, delete: false },
-            Topics: { view: false, edit: false, delete: false },
-            'Moon Phase': { view: true, edit: false, delete: false },
-            Pests: { view: false, edit: false, delete: false },
-            'Pest ID': { view: true, edit: false, delete: false },
-            Consultations: { view: true, edit: true, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: true, delete: false },
-            LiveStreaming: { view: true, edit: false, delete: false },
-            Academy: { view: true, edit: false, delete: false },
-            Shop: { view: true, edit: false, delete: false },
-            Credits: { view: true, edit: false, delete: false },
+            Dashboard: viewOnly,
+            Settings: viewEdit,  // Everyone gets Settings
+            Community: viewEdit,
+            Messages: viewEdit,
+            Notifications: viewOnly,
+            Bookmarks: viewEdit,
+            Members: viewOnly,
+            Contents: noAccess,
+            Topics: noAccess,
+            Media: noAccess,
+            LiveStreaming: viewOnly,
+            Academy: viewOnly,
+            Shop: viewOnly,
+            Credits: viewOnly,
+            'Moon Phase': viewOnly,
+            Pests: noAccess,
+            'Pest ID': viewOnly,
+            Consultations: viewEdit,
+            Advisors: noAccess,
+            Sponsors: noAccess,
+            CRM: noAccess,
+            Users: noAccess,
+            Moderation: noAccess,
+            Analytics: noAccess,
+            AI: viewOnly,
         },
     },
     {
@@ -147,49 +232,63 @@ export const DEFAULT_ROLES: Role[] = [
         description: 'Can view dashboard analytics and manage sponsor information.',
         isSystem: true,
         permissions: {
-            Dashboard: { view: true, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: false, edit: false, delete: false },
-            Topics: { view: false, edit: false, delete: false },
-            'Moon Phase': { view: false, edit: false, delete: false },
-            Pests: { view: false, edit: false, delete: false },
-            'Pest ID': { view: false, edit: false, delete: false },
-            Consultations: { view: false, edit: false, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: true, edit: true, delete: true },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: true, edit: true, delete: false },
-            Community: { view: true, edit: false, delete: false },
-            LiveStreaming: { view: true, edit: false, delete: false },
-            Academy: { view: true, edit: false, delete: false },
-            Shop: { view: true, edit: false, delete: false },
-            Credits: { view: false, edit: false, delete: false },
+            Dashboard: viewOnly,
+            Settings: viewEdit,  // Everyone gets Settings
+            Community: viewOnly,
+            Messages: viewEdit,
+            Notifications: viewOnly,
+            Bookmarks: viewEdit,
+            Members: viewOnly,
+            Contents: noAccess,
+            Topics: noAccess,
+            Media: noAccess,
+            LiveStreaming: viewOnly,
+            Academy: viewOnly,
+            Shop: viewOnly,
+            Credits: noAccess,
+            'Moon Phase': noAccess,
+            Pests: noAccess,
+            'Pest ID': noAccess,
+            Consultations: noAccess,
+            Advisors: noAccess,
+            Sponsors: fullAccess,
+            CRM: noAccess,
+            Users: noAccess,
+            Moderation: noAccess,
+            Analytics: viewOnly,
+            AI: noAccess,
         },
     },
     {
         name: 'pending',
-        description: 'Default role for new users. No access until an admin assigns a role.',
+        description: 'Default role for new users. Limited access until an admin assigns a role.',
         isSystem: true,
         permissions: {
-            Dashboard: { view: false, edit: false, delete: false },
-            CRM: { view: false, edit: false, delete: false },
-            Contents: { view: false, edit: false, delete: false },
-            Topics: { view: false, edit: false, delete: false },
-            'Moon Phase': { view: false, edit: false, delete: false },
-            Pests: { view: false, edit: false, delete: false },
-            'Pest ID': { view: false, edit: false, delete: false },
-            Consultations: { view: false, edit: false, delete: false },
-            Advisors: { view: false, edit: false, delete: false },
-            Sponsors: { view: false, edit: false, delete: false },
-            Media: { view: false, edit: false, delete: false },
-            Users: { view: false, edit: false, delete: false },
-            Settings: { view: false, edit: false, delete: false },
-            Community: { view: false, edit: false, delete: false },
-            LiveStreaming: { view: false, edit: false, delete: false },
-            Academy: { view: false, edit: false, delete: false },
-            Shop: { view: false, edit: false, delete: false },
-            Credits: { view: false, edit: false, delete: false },
+            Dashboard: noAccess,
+            Settings: viewEdit,  // Pending users can still access their settings
+            Community: noAccess,
+            Messages: noAccess,
+            Notifications: noAccess,
+            Bookmarks: noAccess,
+            Members: noAccess,
+            Contents: noAccess,
+            Topics: noAccess,
+            Media: noAccess,
+            LiveStreaming: noAccess,
+            Academy: noAccess,
+            Shop: noAccess,
+            Credits: noAccess,
+            'Moon Phase': noAccess,
+            Pests: noAccess,
+            'Pest ID': noAccess,
+            Consultations: noAccess,
+            Advisors: noAccess,
+            Sponsors: noAccess,
+            CRM: noAccess,
+            Users: noAccess,
+            Moderation: noAccess,
+            Analytics: noAccess,
+            AI: noAccess,
         },
     },
 ];

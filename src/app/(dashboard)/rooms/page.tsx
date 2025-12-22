@@ -36,6 +36,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Mock data generator for rooms
 function generateMockRooms(): LiveRoom[] {
@@ -343,150 +344,152 @@ export default function RoomsLobbyPage() {
     const scheduledCount = rooms.filter(r => r.status === 'scheduled').length;
 
     return (
-        <div className="space-y-6">
-            {/* Hero Header */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 p-8 text-white">
-                <div className="absolute inset-0 opacity-10">
-                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
-                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
-                </div>
-
-                {/* Floating audio waves decoration */}
-                <div className="absolute right-8 top-1/2 -translate-y-1/2 hidden md:flex items-end gap-1 opacity-30">
-                    {[0.4, 0.7, 1, 0.8, 0.5, 0.9, 0.6].map((h, i) => (
-                        <motion.div
-                            key={i}
-                            className="w-2 rounded-full bg-white"
-                            animate={{ height: [`${h * 40}px`, `${h * 80}px`, `${h * 40}px`] }}
-                            transition={{ duration: 1, repeat: Infinity, delay: i * 0.1 }}
-                        />
-                    ))}
-                </div>
-
-                <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                                <Radio className="h-6 w-6" />
-                            </div>
-                            <div>
-                                <h1 className="text-3xl font-bold">Live Rooms</h1>
-                                <p className="text-white/80">
-                                    Join audio conversations happening right now
-                                </p>
-                            </div>
-                        </div>
-
-                        {/* Stats */}
-                        <div className="flex items-center gap-4 mt-4">
-                            {liveCount > 0 && (
-                                <Badge className="bg-white/20 text-white border-white/30 gap-2">
-                                    <span className="relative flex h-2 w-2">
-                                        <span className="animate-ping absolute h-full w-full rounded-full bg-red-400" />
-                                        <span className="relative rounded-full h-2 w-2 bg-red-500" />
-                                    </span>
-                                    {liveCount} Live Now
-                                </Badge>
-                            )}
-                            {scheduledCount > 0 && (
-                                <Badge className="bg-white/20 text-white border-white/30 gap-1">
-                                    <Calendar className="h-3 w-3" />
-                                    {scheduledCount} Upcoming
-                                </Badge>
-                            )}
-                        </div>
+        <RoleBasedGuard feature="LiveStreaming">
+            <div className="space-y-6">
+                {/* Hero Header */}
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-600 via-emerald-600 to-teal-600 p-8 text-white">
+                    <div className="absolute inset-0 opacity-10">
+                        <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
+                        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
                     </div>
 
-                    <Button
-                        size="lg"
-                        onClick={() => setShowCreateDialog(true)}
-                        className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl"
-                    >
-                        <Plus className="h-5 w-5" />
-                        Start a Room
-                    </Button>
-                </div>
-            </div>
-
-            {/* Search and Filters */}
-            <div className="flex flex-col sm:flex-row gap-4">
-                <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="Search rooms..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="pl-10 h-11"
-                    />
-                </div>
-
-                <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <TabsList className="h-11">
-                        <TabsTrigger value="all" className="gap-2">
-                            <Sparkles className="h-4 w-4" />
-                            All
-                        </TabsTrigger>
-                        <TabsTrigger value="live" className="gap-2">
-                            <Zap className="h-4 w-4" />
-                            Live
-                        </TabsTrigger>
-                        <TabsTrigger value="scheduled" className="gap-2">
-                            <Calendar className="h-4 w-4" />
-                            Scheduled
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
-            </div>
-
-            {/* Rooms Grid */}
-            {isLoading ? (
-                <div className="grid gap-6 md:grid-cols-2">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <Skeleton key={i} className="h-[280px] rounded-xl" />
-                    ))}
-                </div>
-            ) : filteredRooms.length === 0 ? (
-                <Card className="text-center py-16">
-                    <CardContent>
-                        <Radio className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                        <h3 className="text-lg font-semibold mb-2">No rooms found</h3>
-                        <p className="text-muted-foreground mb-4">
-                            {searchQuery
-                                ? 'Try a different search term'
-                                : 'Be the first to start a conversation!'
-                            }
-                        </p>
-                        {!searchQuery && (
-                            <Button
-                                onClick={() => setShowCreateDialog(true)}
-                                className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
-                            >
-                                <Plus className="h-4 w-4 mr-2" />
-                                Start a Room
-                            </Button>
-                        )}
-                    </CardContent>
-                </Card>
-            ) : (
-                <div className="grid gap-6 md:grid-cols-2">
-                    <AnimatePresence mode="popLayout">
-                        {filteredRooms.map((room) => (
-                            <RoomCard
-                                key={room.id}
-                                room={room}
-                                onJoin={() => handleJoinRoom(room.id)}
+                    {/* Floating audio waves decoration */}
+                    <div className="absolute right-8 top-1/2 -translate-y-1/2 hidden md:flex items-end gap-1 opacity-30">
+                        {[0.4, 0.7, 1, 0.8, 0.5, 0.9, 0.6].map((h, i) => (
+                            <motion.div
+                                key={i}
+                                className="w-2 rounded-full bg-white"
+                                animate={{ height: [`${h * 40}px`, `${h * 80}px`, `${h * 40}px`] }}
+                                transition={{ duration: 1, repeat: Infinity, delay: i * 0.1 }}
                             />
                         ))}
-                    </AnimatePresence>
-                </div>
-            )}
+                    </div>
 
-            {/* Create Room Dialog */}
-            <CreateRoomDialog
-                open={showCreateDialog}
-                onOpenChange={setShowCreateDialog}
-                onCreateRoom={handleCreateRoom}
-            />
-        </div>
+                    <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div>
+                            <div className="flex items-center gap-3 mb-2">
+                                <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                                    <Radio className="h-6 w-6" />
+                                </div>
+                                <div>
+                                    <h1 className="text-3xl font-bold">Live Rooms</h1>
+                                    <p className="text-white/80">
+                                        Join audio conversations happening right now
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Stats */}
+                            <div className="flex items-center gap-4 mt-4">
+                                {liveCount > 0 && (
+                                    <Badge className="bg-white/20 text-white border-white/30 gap-2">
+                                        <span className="relative flex h-2 w-2">
+                                            <span className="animate-ping absolute h-full w-full rounded-full bg-red-400" />
+                                            <span className="relative rounded-full h-2 w-2 bg-red-500" />
+                                        </span>
+                                        {liveCount} Live Now
+                                    </Badge>
+                                )}
+                                {scheduledCount > 0 && (
+                                    <Badge className="bg-white/20 text-white border-white/30 gap-1">
+                                        <Calendar className="h-3 w-3" />
+                                        {scheduledCount} Upcoming
+                                    </Badge>
+                                )}
+                            </div>
+                        </div>
+
+                        <Button
+                            size="lg"
+                            onClick={() => setShowCreateDialog(true)}
+                            className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl"
+                        >
+                            <Plus className="h-5 w-5" />
+                            Start a Room
+                        </Button>
+                    </div>
+                </div>
+
+                {/* Search and Filters */}
+                <div className="flex flex-col sm:flex-row gap-4">
+                    <div className="relative flex-1">
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search rooms..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="pl-10 h-11"
+                        />
+                    </div>
+
+                    <Tabs value={activeTab} onValueChange={setActiveTab}>
+                        <TabsList className="h-11">
+                            <TabsTrigger value="all" className="gap-2">
+                                <Sparkles className="h-4 w-4" />
+                                All
+                            </TabsTrigger>
+                            <TabsTrigger value="live" className="gap-2">
+                                <Zap className="h-4 w-4" />
+                                Live
+                            </TabsTrigger>
+                            <TabsTrigger value="scheduled" className="gap-2">
+                                <Calendar className="h-4 w-4" />
+                                Scheduled
+                            </TabsTrigger>
+                        </TabsList>
+                    </Tabs>
+                </div>
+
+                {/* Rooms Grid */}
+                {isLoading ? (
+                    <div className="grid gap-6 md:grid-cols-2">
+                        {Array.from({ length: 4 }).map((_, i) => (
+                            <Skeleton key={i} className="h-[280px] rounded-xl" />
+                        ))}
+                    </div>
+                ) : filteredRooms.length === 0 ? (
+                    <Card className="text-center py-16">
+                        <CardContent>
+                            <Radio className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                            <h3 className="text-lg font-semibold mb-2">No rooms found</h3>
+                            <p className="text-muted-foreground mb-4">
+                                {searchQuery
+                                    ? 'Try a different search term'
+                                    : 'Be the first to start a conversation!'
+                                }
+                            </p>
+                            {!searchQuery && (
+                                <Button
+                                    onClick={() => setShowCreateDialog(true)}
+                                    className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
+                                >
+                                    <Plus className="h-4 w-4 mr-2" />
+                                    Start a Room
+                                </Button>
+                            )}
+                        </CardContent>
+                    </Card>
+                ) : (
+                    <div className="grid gap-6 md:grid-cols-2">
+                        <AnimatePresence mode="popLayout">
+                            {filteredRooms.map((room) => (
+                                <RoomCard
+                                    key={room.id}
+                                    room={room}
+                                    onJoin={() => handleJoinRoom(room.id)}
+                                />
+                            ))}
+                        </AnimatePresence>
+                    </div>
+                )}
+
+                {/* Create Room Dialog */}
+                <CreateRoomDialog
+                    open={showCreateDialog}
+                    onOpenChange={setShowCreateDialog}
+                    onCreateRoom={handleCreateRoom}
+                />
+            </div>
+        </RoleBasedGuard>
     );
 }

@@ -39,6 +39,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Group notifications by date
 function groupByDate(notifications: NotificationDoc[]): Record<string, NotificationDoc[]> {
@@ -188,227 +189,229 @@ export default function NotificationsPage() {
     }
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
-                            <Bell className="h-5 w-5 text-white" />
-                        </div>
-                        Notifications
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        {unreadCount > 0 ? `${unreadCount} unread notifications` : 'All caught up!'}
-                    </p>
-                </div>
+        <RoleBasedGuard feature="Notifications">
+            <div className="space-y-6">
+                {/* Header */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center">
+                                <Bell className="h-5 w-5 text-white" />
+                            </div>
+                            Notifications
+                        </h1>
+                        <p className="text-muted-foreground mt-1">
+                            {unreadCount > 0 ? `${unreadCount} unread notifications` : 'All caught up!'}
+                        </p>
+                    </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                    <Button variant="outline" onClick={fetchNotifications} disabled={isLoading} className="gap-2">
-                        <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
-                        Refresh
-                    </Button>
-                    <Button variant="outline" onClick={handleCreateTest} disabled={isActionLoading} className="gap-2">
-                        <Plus className="h-4 w-4" />
-                        Test
-                    </Button>
-                    {unreadCount > 0 && (
-                        <Button variant="outline" onClick={handleMarkAllRead} disabled={isActionLoading} className="gap-2">
-                            <CheckCheck className="h-4 w-4" />
-                            Mark all as read
+                    <div className="flex items-center gap-2 flex-wrap">
+                        <Button variant="outline" onClick={fetchNotifications} disabled={isLoading} className="gap-2">
+                            <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
+                            Refresh
                         </Button>
-                    )}
-                    <Button variant="outline" onClick={handleClearAll} disabled={isActionLoading || notifications.length === 0} className="gap-2">
-                        <Trash2 className="h-4 w-4" />
-                        Clear all
-                    </Button>
-                    <Button variant="outline" asChild>
-                        <Link href="/settings/notifications" className="gap-2">
-                            <Settings className="h-4 w-4" />
-                            Settings
-                        </Link>
-                    </Button>
-                </div>
-            </div>
-
-            <div className="grid lg:grid-cols-4 gap-6">
-                {/* Filters sidebar */}
-                <Card className="lg:col-span-1">
-                    <CardHeader>
-                        <CardTitle className="text-sm flex items-center gap-2">
-                            <Filter className="h-4 w-4" />
-                            Filters
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex items-center justify-between">
-                            <Label htmlFor="unread-only" className="text-sm">Unread only</Label>
-                            <Switch
-                                id="unread-only"
-                                checked={showUnreadOnly}
-                                onCheckedChange={setShowUnreadOnly}
-                            />
-                        </div>
-
-                        <Separator />
-
-                        <div className="space-y-2">
-                            <Label className="text-sm text-muted-foreground">Type</Label>
-                            <div className="space-y-1">
-                                <Button
-                                    variant={selectedType === 'all' ? 'secondary' : 'ghost'}
-                                    className="w-full justify-start text-sm"
-                                    onClick={() => setSelectedType('all')}
-                                >
-                                    All notifications
-                                </Button>
-                                {uniqueTypes.slice(0, 8).map(type => {
-                                    const config = NOTIFICATION_CONFIG[type];
-                                    return (
-                                        <Button
-                                            key={type}
-                                            variant={selectedType === type ? 'secondary' : 'ghost'}
-                                            className="w-full justify-start text-sm gap-2"
-                                            onClick={() => setSelectedType(type)}
-                                        >
-                                            <span>{config.icon}</span>
-                                            {config.defaultTitle}
-                                        </Button>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Notifications list */}
-                <div className="lg:col-span-3 space-y-6">
-                    {isLoading ? (
-                        <Card className="py-16 text-center">
-                            <Loader2 className="h-8 w-8 mx-auto mb-4 animate-spin text-muted-foreground" />
-                            <p className="text-muted-foreground">Loading notifications...</p>
-                        </Card>
-                    ) : Object.keys(groupedNotifications).length > 0 ? (
-                        Object.entries(groupedNotifications).map(([dateGroup, notifs]) => (
-                            <div key={dateGroup}>
-                                <h3 className="text-sm font-medium text-muted-foreground mb-3">{dateGroup}</h3>
-                                <Card>
-                                    <CardContent className="p-0 divide-y">
-                                        <AnimatePresence>
-                                            {notifs.map((notification, i) => {
-                                                const config = getNotificationConfig(notification.type);
-                                                const timestamp = notification.timestamp instanceof Date
-                                                    ? notification.timestamp
-                                                    : new Date(notification.timestamp);
-                                                return (
-                                                    <motion.div
-                                                        key={notification.id}
-                                                        initial={{ opacity: 0, y: 10 }}
-                                                        animate={{ opacity: 1, y: 0 }}
-                                                        exit={{ opacity: 0, height: 0 }}
-                                                        transition={{ delay: i * 0.02 }}
-                                                        className={cn(
-                                                            "flex gap-4 p-4 transition-colors group",
-                                                            !notification.isRead && "bg-primary/5"
-                                                        )}
-                                                    >
-                                                        {/* Icon/Avatar */}
-                                                        {notification.actorName ? (
-                                                            <Avatar className="h-10 w-10 shrink-0">
-                                                                <AvatarImage src={notification.actorPhotoURL} />
-                                                                <AvatarFallback style={{ backgroundColor: `${config.color}20`, color: config.color }}>
-                                                                    {notification.actorName.split(' ').map(n => n[0]).join('')}
-                                                                </AvatarFallback>
-                                                            </Avatar>
-                                                        ) : (
-                                                            <div
-                                                                className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0"
-                                                                style={{ backgroundColor: `${config.color}20` }}
-                                                            >
-                                                                {config.icon}
-                                                            </div>
-                                                        )}
-
-                                                        {/* Content */}
-                                                        <div className="flex-1 min-w-0">
-                                                            <div className="flex items-start justify-between gap-2">
-                                                                <div>
-                                                                    <p className={cn(
-                                                                        "font-medium",
-                                                                        !notification.isRead && "text-foreground"
-                                                                    )}>
-                                                                        {notification.title}
-                                                                    </p>
-                                                                    <p className="text-sm text-muted-foreground mt-0.5">
-                                                                        {notification.message}
-                                                                    </p>
-                                                                </div>
-                                                                <span className="text-xs text-muted-foreground shrink-0">
-                                                                    {formatNotificationTime(timestamp)}
-                                                                </span>
-                                                            </div>
-
-                                                            {/* Actions */}
-                                                            <div className="flex items-center gap-2 mt-3 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
-                                                                {!notification.isRead && (
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="h-7 text-xs"
-                                                                        onClick={() => handleMarkRead(notification.id)}
-                                                                    >
-                                                                        <Check className="h-3 w-3 mr-1" />
-                                                                        Mark as read
-                                                                    </Button>
-                                                                )}
-                                                                {notification.actionUrl && (
-                                                                    <Button
-                                                                        size="sm"
-                                                                        variant="outline"
-                                                                        className="h-7 text-xs"
-                                                                        asChild
-                                                                    >
-                                                                        <Link href={notification.actionUrl}>View</Link>
-                                                                    </Button>
-                                                                )}
-                                                                <Button
-                                                                    size="sm"
-                                                                    variant="ghost"
-                                                                    className="h-7 text-xs ml-auto"
-                                                                    onClick={() => handleArchive(notification.id)}
-                                                                >
-                                                                    <Trash2 className="h-3 w-3" />
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Unread indicator */}
-                                                        {!notification.isRead && (
-                                                            <div className="h-2 w-2 rounded-full bg-primary shrink-0 mt-2" />
-                                                        )}
-                                                    </motion.div>
-                                                );
-                                            })}
-                                        </AnimatePresence>
-                                    </CardContent>
-                                </Card>
-                            </div>
-                        ))
-                    ) : (
-                        <Card className="py-16 text-center">
-                            <BellOff className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
-                            <h3 className="text-lg font-medium mb-2">No notifications</h3>
-                            <p className="text-muted-foreground mb-4">
-                                {showUnreadOnly ? "No unread notifications" : "You're all caught up!"}
-                            </p>
-                            <Button variant="outline" onClick={handleCreateTest} className="gap-2">
-                                <Plus className="h-4 w-4" />
-                                Create Test Notification
+                        <Button variant="outline" onClick={handleCreateTest} disabled={isActionLoading} className="gap-2">
+                            <Plus className="h-4 w-4" />
+                            Test
+                        </Button>
+                        {unreadCount > 0 && (
+                            <Button variant="outline" onClick={handleMarkAllRead} disabled={isActionLoading} className="gap-2">
+                                <CheckCheck className="h-4 w-4" />
+                                Mark all as read
                             </Button>
-                        </Card>
-                    )}
+                        )}
+                        <Button variant="outline" onClick={handleClearAll} disabled={isActionLoading || notifications.length === 0} className="gap-2">
+                            <Trash2 className="h-4 w-4" />
+                            Clear all
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href="/settings/notifications" className="gap-2">
+                                <Settings className="h-4 w-4" />
+                                Settings
+                            </Link>
+                        </Button>
+                    </div>
+                </div>
+
+                <div className="grid lg:grid-cols-4 gap-6">
+                    {/* Filters sidebar */}
+                    <Card className="lg:col-span-1">
+                        <CardHeader>
+                            <CardTitle className="text-sm flex items-center gap-2">
+                                <Filter className="h-4 w-4" />
+                                Filters
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="flex items-center justify-between">
+                                <Label htmlFor="unread-only" className="text-sm">Unread only</Label>
+                                <Switch
+                                    id="unread-only"
+                                    checked={showUnreadOnly}
+                                    onCheckedChange={setShowUnreadOnly}
+                                />
+                            </div>
+
+                            <Separator />
+
+                            <div className="space-y-2">
+                                <Label className="text-sm text-muted-foreground">Type</Label>
+                                <div className="space-y-1">
+                                    <Button
+                                        variant={selectedType === 'all' ? 'secondary' : 'ghost'}
+                                        className="w-full justify-start text-sm"
+                                        onClick={() => setSelectedType('all')}
+                                    >
+                                        All notifications
+                                    </Button>
+                                    {uniqueTypes.slice(0, 8).map(type => {
+                                        const config = NOTIFICATION_CONFIG[type];
+                                        return (
+                                            <Button
+                                                key={type}
+                                                variant={selectedType === type ? 'secondary' : 'ghost'}
+                                                className="w-full justify-start text-sm gap-2"
+                                                onClick={() => setSelectedType(type)}
+                                            >
+                                                <span>{config.icon}</span>
+                                                {config.defaultTitle}
+                                            </Button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+
+                    {/* Notifications list */}
+                    <div className="lg:col-span-3 space-y-6">
+                        {isLoading ? (
+                            <Card className="py-16 text-center">
+                                <Loader2 className="h-8 w-8 mx-auto mb-4 animate-spin text-muted-foreground" />
+                                <p className="text-muted-foreground">Loading notifications...</p>
+                            </Card>
+                        ) : Object.keys(groupedNotifications).length > 0 ? (
+                            Object.entries(groupedNotifications).map(([dateGroup, notifs]) => (
+                                <div key={dateGroup}>
+                                    <h3 className="text-sm font-medium text-muted-foreground mb-3">{dateGroup}</h3>
+                                    <Card>
+                                        <CardContent className="p-0 divide-y">
+                                            <AnimatePresence>
+                                                {notifs.map((notification, i) => {
+                                                    const config = getNotificationConfig(notification.type);
+                                                    const timestamp = notification.timestamp instanceof Date
+                                                        ? notification.timestamp
+                                                        : new Date(notification.timestamp);
+                                                    return (
+                                                        <motion.div
+                                                            key={notification.id}
+                                                            initial={{ opacity: 0, y: 10 }}
+                                                            animate={{ opacity: 1, y: 0 }}
+                                                            exit={{ opacity: 0, height: 0 }}
+                                                            transition={{ delay: i * 0.02 }}
+                                                            className={cn(
+                                                                "flex gap-4 p-4 transition-colors group",
+                                                                !notification.isRead && "bg-primary/5"
+                                                            )}
+                                                        >
+                                                            {/* Icon/Avatar */}
+                                                            {notification.actorName ? (
+                                                                <Avatar className="h-10 w-10 shrink-0">
+                                                                    <AvatarImage src={notification.actorPhotoURL} />
+                                                                    <AvatarFallback style={{ backgroundColor: `${config.color}20`, color: config.color }}>
+                                                                        {notification.actorName.split(' ').map(n => n[0]).join('')}
+                                                                    </AvatarFallback>
+                                                                </Avatar>
+                                                            ) : (
+                                                                <div
+                                                                    className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0"
+                                                                    style={{ backgroundColor: `${config.color}20` }}
+                                                                >
+                                                                    {config.icon}
+                                                                </div>
+                                                            )}
+
+                                                            {/* Content */}
+                                                            <div className="flex-1 min-w-0">
+                                                                <div className="flex items-start justify-between gap-2">
+                                                                    <div>
+                                                                        <p className={cn(
+                                                                            "font-medium",
+                                                                            !notification.isRead && "text-foreground"
+                                                                        )}>
+                                                                            {notification.title}
+                                                                        </p>
+                                                                        <p className="text-sm text-muted-foreground mt-0.5">
+                                                                            {notification.message}
+                                                                        </p>
+                                                                    </div>
+                                                                    <span className="text-xs text-muted-foreground shrink-0">
+                                                                        {formatNotificationTime(timestamp)}
+                                                                    </span>
+                                                                </div>
+
+                                                                {/* Actions */}
+                                                                <div className="flex items-center gap-2 mt-3 opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity">
+                                                                    {!notification.isRead && (
+                                                                        <Button
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            className="h-7 text-xs"
+                                                                            onClick={() => handleMarkRead(notification.id)}
+                                                                        >
+                                                                            <Check className="h-3 w-3 mr-1" />
+                                                                            Mark as read
+                                                                        </Button>
+                                                                    )}
+                                                                    {notification.actionUrl && (
+                                                                        <Button
+                                                                            size="sm"
+                                                                            variant="outline"
+                                                                            className="h-7 text-xs"
+                                                                            asChild
+                                                                        >
+                                                                            <Link href={notification.actionUrl}>View</Link>
+                                                                        </Button>
+                                                                    )}
+                                                                    <Button
+                                                                        size="sm"
+                                                                        variant="ghost"
+                                                                        className="h-7 text-xs ml-auto"
+                                                                        onClick={() => handleArchive(notification.id)}
+                                                                    >
+                                                                        <Trash2 className="h-3 w-3" />
+                                                                    </Button>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Unread indicator */}
+                                                            {!notification.isRead && (
+                                                                <div className="h-2 w-2 rounded-full bg-primary shrink-0 mt-2" />
+                                                            )}
+                                                        </motion.div>
+                                                    );
+                                                })}
+                                            </AnimatePresence>
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                            ))
+                        ) : (
+                            <Card className="py-16 text-center">
+                                <BellOff className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
+                                <h3 className="text-lg font-medium mb-2">No notifications</h3>
+                                <p className="text-muted-foreground mb-4">
+                                    {showUnreadOnly ? "No unread notifications" : "You're all caught up!"}
+                                </p>
+                                <Button variant="outline" onClick={handleCreateTest} className="gap-2">
+                                    <Plus className="h-4 w-4" />
+                                    Create Test Notification
+                                </Button>
+                            </Card>
+                        )}
+                    </div>
                 </div>
             </div>
-        </div>
+        </RoleBasedGuard>
     );
 }
