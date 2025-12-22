@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore } from '@/firebase';
+import { useUser, db } from '@/firebase';
 import { getConsultationByIdAction } from '@/app/actions/consultation-actions';
 import { Consultation } from '@/types/video-consultation';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,6 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     const { id } = use(params);
     const router = useRouter();
     const { user } = useUser();
-    const firestore = useFirestore();
     const { toast } = useToast();
 
     const [consultation, setConsultation] = useState<Consultation | null>(null);
@@ -83,7 +82,8 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
 
     // Initialize WebRTC
     useEffect(() => {
-        if (!consultation || !user || !firestore) return;
+        if (!consultation || !user) return;
+        console.log('[WebRTC] Starting setup for consultation:', id);
 
         let pc: RTCPeerConnection;
         let unsubscribeOffer: (() => void) | undefined;
@@ -129,7 +129,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                 };
 
                 // Signaling via Firestore
-                const callDocRef = doc(firestore, 'calls', id);
+                const callDocRef = doc(db, 'calls', id);
                 const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
                 const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
 
@@ -220,7 +220,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                 localStream.getTracks().forEach(track => track.stop());
             }
         };
-    }, [consultation, user, firestore, id, toast]);
+    }, [consultation, user, id, toast]);
 
     // Timer
     useEffect(() => {
@@ -253,9 +253,9 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         }
 
         // Clean up Firestore signaling data
-        if (firestore) {
+        if (db) {
             try {
-                const callDocRef = doc(firestore, 'calls', id);
+                const callDocRef = doc(db, 'calls', id);
                 const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
                 const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
 

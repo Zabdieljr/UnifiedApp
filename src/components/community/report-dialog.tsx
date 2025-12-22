@@ -75,6 +75,14 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
+  // All hooks must be called before any early returns
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: { reason: '', customReason: '' },
+  });
+
+  const selectedReason = form.watch('reason');
+
   // Check if user has report permission
   const canReport = hasCommunityAction('report');
 
@@ -82,13 +90,6 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
   if (!canReport) {
     return null;
   }
-
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: { reason: '', customReason: '' },
-  });
-
-  const selectedReason = form.watch('reason');
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
