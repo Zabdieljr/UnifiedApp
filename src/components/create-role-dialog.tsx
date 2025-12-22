@@ -28,7 +28,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Plus, Shield } from 'lucide-react';
 import { createRoleAction, RolePermissions } from '@/app/actions/role-actions';
-import { DEFAULT_ROLES } from '@/app/actions/role-constants';
+import { DEFAULT_ROLES, CommunityActions } from '@/app/actions/role-constants';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -80,12 +80,28 @@ const FEATURES: (keyof RolePermissions)[] = [
     'AI',
 ];
 
+// Community action labels for UI
+const COMMUNITY_ACTIONS: { key: keyof CommunityActions; label: string }[] = [
+    { key: 'post', label: 'Create Posts' },
+    { key: 'comment', label: 'Add Comments' },
+    { key: 'reply', label: 'Reply to Comments' },
+    { key: 'react', label: 'Add Reactions' },
+    { key: 'viewProfiles', label: 'View Profiles' },
+    { key: 'bookmark', label: 'Bookmark Content' },
+    { key: 'follow', label: 'Follow Users' },
+    { key: 'message', label: 'Send Messages' },
+];
+
 // Default empty permissions
 const getEmptyPermissions = (): RolePermissions => {
     const permissions: any = {};
     FEATURES.forEach(feature => {
         permissions[feature] = { view: false, edit: false, delete: false };
     });
+    permissions.communityActions = {
+        post: false, comment: false, reply: false, react: false,
+        viewProfiles: false, bookmark: false, follow: false, message: false,
+    };
     return permissions as RolePermissions;
 };
 
@@ -118,6 +134,19 @@ export function CreateRoleDialog({ onRoleCreated }: CreateRoleDialogProps) {
                 ...prev[feature],
                 [action]: value,
             },
+        }));
+    };
+
+    const handleCommunityActionChange = (
+        action: keyof CommunityActions,
+        value: boolean
+    ) => {
+        setPermissions(prev => ({
+            ...prev,
+            communityActions: {
+                ...(prev.communityActions || {}),
+                [action]: value,
+            } as CommunityActions,
         }));
     };
 
@@ -220,38 +249,59 @@ export function CreateRoleDialog({ onRoleCreated }: CreateRoleDialogProps) {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {FEATURES.map(feature => (
-                                            <TableRow key={feature}>
-                                                <TableCell className="font-medium">{feature}</TableCell>
-                                                <TableCell className="text-center">
-                                                    <Checkbox
-                                                        checked={permissions[feature].view}
-                                                        onCheckedChange={(checked) =>
-                                                            handlePermissionChange(feature, 'view', !!checked)
-                                                        }
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="text-center">
-                                                    <Checkbox
-                                                        checked={permissions[feature].edit}
-                                                        onCheckedChange={(checked) =>
-                                                            handlePermissionChange(feature, 'edit', !!checked)
-                                                        }
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="text-center">
-                                                    <Checkbox
-                                                        checked={permissions[feature].delete}
-                                                        onCheckedChange={(checked) =>
-                                                            handlePermissionChange(feature, 'delete', !!checked)
-                                                        }
-                                                    />
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
+                                        {FEATURES.map(feature => {
+                                            const perm = permissions[feature] as Permission;
+                                            return (
+                                                <TableRow key={feature}>
+                                                    <TableCell className="font-medium">{feature}</TableCell>
+                                                    <TableCell className="text-center">
+                                                        <Checkbox
+                                                            checked={perm?.view ?? false}
+                                                            onCheckedChange={(checked) =>
+                                                                handlePermissionChange(feature, 'view', !!checked)
+                                                            }
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="text-center">
+                                                        <Checkbox
+                                                            checked={perm?.edit ?? false}
+                                                            onCheckedChange={(checked) =>
+                                                                handlePermissionChange(feature, 'edit', !!checked)
+                                                            }
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="text-center">
+                                                        <Checkbox
+                                                            checked={perm?.delete ?? false}
+                                                            onCheckedChange={(checked) =>
+                                                                handlePermissionChange(feature, 'delete', !!checked)
+                                                            }
+                                                        />
+                                                    </TableCell>
+                                                </TableRow>
+                                            )
+                                        })}
                                     </TableBody>
                                 </Table>
                             </ScrollArea>
+                        </div>
+
+                        {/* Community Actions */}
+                        <div className="space-y-2">
+                            <FormLabel>Community Actions</FormLabel>
+                            <div className="border rounded-md p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
+                                {COMMUNITY_ACTIONS.map(action => (
+                                    <label key={action.key} className="flex items-center gap-2 text-sm cursor-pointer">
+                                        <Checkbox
+                                            checked={permissions.communityActions?.[action.key] ?? false}
+                                            onCheckedChange={(checked) =>
+                                                handleCommunityActionChange(action.key, !!checked)
+                                            }
+                                        />
+                                        {action.label}
+                                    </label>
+                                ))}
+                            </div>
                         </div>
 
                         <DialogFooter>

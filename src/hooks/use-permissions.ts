@@ -4,13 +4,14 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRole } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '@/firebase';
-import { RolePermissions, Permission, DEFAULT_ROLES } from '@/app/actions/role-constants';
+import { RolePermissions, Permission, DEFAULT_ROLES, CommunityActions } from '@/app/actions/role-constants';
 
 // Cache for role permissions to avoid repeated Firestore reads
 const permissionsCache: Record<string, RolePermissions> = {};
 
-export type PermissionKey = keyof RolePermissions;
+export type PermissionKey = keyof Omit<RolePermissions, 'communityActions'>;
 export type PermissionAction = 'view' | 'edit' | 'delete';
+export type CommunityActionKey = keyof CommunityActions;
 
 export interface UsePermissionsReturn {
     /**
@@ -20,6 +21,13 @@ export interface UsePermissionsReturn {
      * @returns boolean - Whether the user has the permission.
      */
     hasPermission: (feature: PermissionKey, action: PermissionAction) => boolean;
+
+    /**
+     * Check if the current user can perform a specific community action.
+     * @param action - The community action to check (e.g., 'post', 'comment', 'react').
+     * @returns boolean - Whether the user can perform based on their role's communityActions.
+     */
+    hasCommunityAction: (action: CommunityActionKey) => boolean;
 
     /**
      * Get all permissions for a specific feature.
@@ -152,6 +160,16 @@ export function usePermissions(): UsePermissionsReturn {
         [permissions]
     );
 
+    const hasCommunityAction = useCallback(
+        (action: CommunityActionKey): boolean => {
+            if (!permissions) return false;
+            const communityActions = permissions.communityActions;
+            if (!communityActions) return false;
+            return communityActions[action] === true;
+        },
+        [permissions]
+    );
+
     const getFeaturePermissions = useCallback(
         (feature: PermissionKey): Permission | null => {
             if (!permissions) return null;
@@ -162,12 +180,13 @@ export function usePermissions(): UsePermissionsReturn {
 
     return useMemo(() => ({
         hasPermission,
+        hasCommunityAction,
         getFeaturePermissions,
         permissions,
         isLoading: isRoleLoading || isLoading,
         error,
         roleName: userRole,
-    }), [hasPermission, getFeaturePermissions, permissions, isRoleLoading, isLoading, error, userRole]);
+    }), [hasPermission, hasCommunityAction, getFeaturePermissions, permissions, isRoleLoading, isLoading, error, userRole]);
 }
 
 /**
