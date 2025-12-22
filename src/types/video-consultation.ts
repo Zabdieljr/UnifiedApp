@@ -157,6 +157,10 @@ export interface BookingRequest {
     topic: string;
     description?: string;
     timezone: string;
+    paymentMethod?: 'credits' | 'card';
+    paymentDetails?: {
+        paymentMethodId?: string;
+    };
 }
 
 /**

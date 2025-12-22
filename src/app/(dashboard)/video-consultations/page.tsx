@@ -9,6 +9,9 @@ import {
     CONSULTATION_DURATIONS,
     BookingRequest
 } from '@/types/video-consultation';
+import { PaymentMethod } from '@/types/credits';
+import { getExpertsAction, getUserConsultationsAction, bookConsultationAction, getUserCreditsAction } from '@/app/actions/consultation-actions';
+import { getPaymentMethodsAction } from '@/app/actions/credit-actions';
 import { ConsultationCard } from '@/components/consultations/consultation-card';
 import { ConsultationBooking } from '@/components/consultations/consultation-booking';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -194,10 +197,6 @@ function ConsultantCard({ consultant, onBook }: { consultant: ConsultantProfile;
     );
 }
 
-import { getExpertsAction, getUserConsultationsAction, bookConsultationAction, getUserCreditsAction } from '@/app/actions/consultation-actions';
-
-// ... imports ...
-
 export default function VideoConsultationsPage() {
     const router = useRouter();
     const { user } = useUser();
@@ -205,6 +204,7 @@ export default function VideoConsultationsPage() {
     const [consultants, setConsultants] = useState<ConsultantProfile[]>([]);
     const [consultations, setConsultations] = useState<Consultation[]>([]);
     const [userCredits, setUserCredits] = useState<number>(0);
+    const [paymentMethods, setPaymentMethods] = useState<PaymentMethod[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedConsultant, setSelectedConsultant] = useState<ConsultantProfile | null>(null);
@@ -214,15 +214,25 @@ export default function VideoConsultationsPage() {
         setIsLoading(true);
 
         try {
-            const [expertsRes, consultationsRes, creditsRes] = await Promise.all([
+            const [expertsRes, consultationsRes] = await Promise.all([
                 getExpertsAction(),
                 getUserConsultationsAction(user.uid),
-                getUserCreditsAction(user.uid)
             ]);
 
+            if (user.uid) {
+                // Fetch user data in parallel
+                const [creditsResult, paymentMethodsResult] = await Promise.all([
+                    getUserCreditsAction(user.uid),
+                    getPaymentMethodsAction(user.uid)
+                ]);
+
+                if (creditsResult.credits !== undefined) {
+                    setUserCredits(creditsResult.credits);
+                }
+                setPaymentMethods(paymentMethodsResult);
+            }
             if (expertsRes.experts) setConsultants(expertsRes.experts);
             if (consultationsRes.consultations) setConsultations(consultationsRes.consultations);
-            setUserCredits(creditsRes.credits);
 
         } catch (error) {
             console.error(error);
@@ -379,6 +389,8 @@ export default function VideoConsultationsPage() {
                     onBook={handleBook}
                     onClose={() => setSelectedConsultant(null)}
                     userCredits={userCredits}
+                    paymentMethods={paymentMethods}
+                    onTopUp={() => router.push('/credits')}
                 />
             )}
         </div>

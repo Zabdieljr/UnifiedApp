@@ -25,7 +25,7 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/members', label: 'Members', icon: UserSearch, permission: 'Members' },
   { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'LiveStreaming' },
   { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' },
-  { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'Consultations' },
+  { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'VideoCalls' },
   { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' },
   { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard', alwaysShow: true },
   { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard', alwaysShow: true },

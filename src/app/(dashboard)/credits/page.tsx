@@ -206,17 +206,17 @@ export default function CreditsPage() {
         setCheckoutOpen(true);
     };
 
-    const handleCheckoutComplete = () => {
+    const handleCheckoutComplete = (newBalance?: number) => {
         if (selectedPackage && wallet) {
-            const newBalance = wallet.balance + selectedPackage.credits + selectedPackage.bonusCredits;
-            setWallet({ ...wallet, balance: newBalance });
+            const updatedBalance = newBalance ?? (wallet.balance + selectedPackage.credits + selectedPackage.bonusCredits);
+            setWallet({ ...wallet, balance: updatedBalance });
 
             const newTx: CreditTransaction = {
                 id: `tx-${Date.now()}`,
                 userId: 'current-user',
                 type: 'purchase',
                 amount: selectedPackage.credits + selectedPackage.bonusCredits,
-                balance: newBalance,
+                balance: updatedBalance,
                 description: `Purchased ${selectedPackage.name} Pack`,
                 metadata: { packageId: selectedPackage.id },
                 createdAt: new Date(),

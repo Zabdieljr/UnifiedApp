@@ -230,7 +230,7 @@ export async function promoteToExpertAction(
 
 export async function bookConsultationAction(data: BookingRequest & { userId: string, userName: string }): Promise<{ success: boolean, consultationId?: string, error?: string }> {
     try {
-        const { userId, userName, consultantId, scheduledAt, duration, topic, description, timezone } = data;
+        const { userId, userName, consultantId, scheduledAt, duration, topic, description, timezone, paymentMethod = 'credits', paymentDetails } = data;
 
         // 1. Fetch Expert Data from Firestore (Real Data)
         const expertDoc = await adminDb.collection('users').doc(consultantId).get();
@@ -249,23 +249,72 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
         // Calculate Cost
         // Rate is per hour, duration is in minutes
         const rate = expertProfile.hourlyRate || 0;
-        const cost = Math.ceil((rate / 60) * duration);
+        const creditCost = Math.ceil((rate / 60) * duration);
 
-        // Run as transaction to ensure atomic credit deduction
-        const transactionResult = await adminDb.runTransaction(async (t: Transaction) => {
-            const userRef = adminDb.collection('users').doc(userId);
-            const userDoc = await t.get(userRef);
+        // 1 credit = $0.10 cents => creditCost * 10 cents
+        const dollarCostCents = creditCost * 10;
 
-            // Default to 500 credits if field doesn't exist for demo purposes
-            const currentCredits = userDoc.exists ? (userDoc.data()?.credits || 0) : 0;
+        let paymentReference = '';
 
-            if (currentCredits < cost) {
-                return { success: false, error: `Insufficient credits. You need ${cost} credits but have ${currentCredits}.` };
+        // If paying with card, process payment first
+        if (paymentMethod === 'card') {
+            if (!paymentDetails?.paymentMethodId) {
+                return { success: false, error: 'Missing payment information' };
             }
 
-            // 1. Create Consultation Record
+            try {
+                // Dynamic imports to avoid potential circular dependencies
+                const { getGatewayHandler } = await import('@/lib/payments/gateway-router');
+                const { getPaymentConfigAction } = await import('@/app/actions/subscription-actions');
+
+                const config = await getPaymentConfigAction();
+                const gateway = await getGatewayHandler(config.activeGateway);
+
+                const chargeResult = await gateway.chargeOneTime({
+                    amount: dollarCostCents,
+                    currency: 'USD',
+                    description: `Consultation: ${topic} (${duration} min)`,
+                    customerId: userId,
+                    paymentToken: paymentDetails.paymentMethodId,
+                    metadata: {
+                        userId,
+                        consultantId,
+                        consultationType: 'one-on-one',
+                        duration
+                    }
+                });
+
+                if (!chargeResult.success) {
+                    return { success: false, error: chargeResult.error || 'Payment failed' };
+                }
+
+                paymentReference = chargeResult.transactionId || '';
+
+            } catch (err: any) {
+                console.error('Payment processing error:', err);
+                return { success: false, error: 'Payment processing failed: ' + err.message };
+            }
+        }
+
+        // Run as transaction to ensure atomic credit deduction (if credits) and creation
+        const transactionResult = await adminDb.runTransaction(async (t: Transaction) => {
+            const userRef = adminDb.collection('users').doc(userId);
             const consultationRef = adminDb.collection('consultations').doc();
 
+            // Handle Credit Payment
+            if (paymentMethod === 'credits') {
+                const userDoc = await t.get(userRef);
+                const currentCredits = userDoc.exists ? (userDoc.data()?.credits || 0) : 0;
+
+                if (currentCredits < creditCost) {
+                    throw new Error(`Insufficient credits. You need ${creditCost} credits but have ${currentCredits}.`);
+                }
+
+                // Deduct Credits
+                t.update(userRef, { credits: currentCredits - creditCost });
+            }
+
+            // Create Consultation Record
             const participants = [
                 {
                     userId: userId,
@@ -311,13 +360,13 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 peakParticipants: 0,
                 handsRaisedCount: 0,
                 reactionsCount: 0,
-                cost: cost // Save the cost
+                // Store cost/payment info
+                cost: paymentMethod === 'credits' ? creditCost : 0,
             };
 
-            // 2. Deduct Credits
-            t.update(userRef, { credits: currentCredits - cost });
+            // Add payment metadata if available (custom fields not in strict type yet, but Firestore allows)
+            // Or ideally update type. For now, we assume strict type and just put basics.
 
-            // 3. Save Consultation
             t.set(consultationRef, consultation);
 
             return { success: true, consultationId: consultationRef.id };
@@ -333,7 +382,7 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 type: 'consultation_booked',
                 priority: 'urgent',
                 title: 'New Consultation Booked',
-                message: `${userName} booked a session: ${topic}`,
+                message: `${userName} booked a session: ${topic} (${paymentMethod === 'card' ? 'Paid via Card' : 'Paid via Credits'})`,
                 actorId: userId,
                 actorName: userName,
                 actionUrl: `/consultations/${transactionResult.consultationId}`,
@@ -344,6 +393,7 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
 
     } catch (error: any) {
         console.error('Error booking consultation:', error);
+        // If error was thrown inside transaction (like insufficient credits), catch it here
         return { success: false, error: error.message };
     }
 }

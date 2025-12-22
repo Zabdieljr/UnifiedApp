@@ -27,6 +27,7 @@ export interface RolePermissions {
 
     // Live Features
     LiveStreaming: Permission;
+    VideoCalls: Permission;     // 1-on-1 video consultations
 
     // Learning & Commerce
     Academy: Permission;
@@ -83,6 +84,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: fullAccess,
             Media: fullAccess,
             LiveStreaming: fullAccess,
+            VideoCalls: fullAccess,
             Academy: fullAccess,
             Shop: fullAccess,
             Credits: fullAccess,
@@ -115,6 +117,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: fullAccess,
             Media: noAccess,
             LiveStreaming: viewEdit,
+            VideoCalls: viewEdit,
             Academy: viewEdit,
             Shop: viewOnly,
             Credits: noAccess,
@@ -147,6 +150,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: fullAccess,
             Media: fullAccess,
             LiveStreaming: fullAccess,
+            VideoCalls: viewEdit,
             Academy: fullAccess,
             Shop: fullAccess,
             Credits: noAccess,
@@ -179,6 +183,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: noAccess,
             Media: noAccess,
             LiveStreaming: viewOnly,
+            VideoCalls: viewEdit,
             Academy: viewOnly,
             Shop: viewOnly,
             Credits: viewOnly,
@@ -211,6 +216,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: noAccess,
             Media: noAccess,
             LiveStreaming: viewOnly,
+            VideoCalls: viewEdit,
             Academy: viewOnly,
             Shop: viewOnly,
             Credits: viewOnly,
@@ -243,6 +249,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: noAccess,
             Media: noAccess,
             LiveStreaming: viewOnly,
+            VideoCalls: noAccess,
             Academy: viewOnly,
             Shop: viewOnly,
             Credits: noAccess,
@@ -275,6 +282,7 @@ export const DEFAULT_ROLES: Role[] = [
             Topics: noAccess,
             Media: noAccess,
             LiveStreaming: noAccess,
+            VideoCalls: noAccess,
             Academy: noAccess,
             Shop: noAccess,
             Credits: noAccess,
