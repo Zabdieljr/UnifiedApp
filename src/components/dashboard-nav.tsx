@@ -17,7 +17,7 @@ import { useUser } from '@/firebase';
 // Navigation links with permission requirements
 // Each link maps to a permission key from RolePermissions
 const allLinks: { href: string; label: string; icon: any; permission: PermissionKey; alwaysShow?: boolean }[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
+  { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard', alwaysShow: true },
   { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
   { href: '/messages', label: 'Messages', icon: Mail, permission: 'Messages' },
   { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Notifications' },
@@ -27,8 +27,8 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' },
   { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'Consultations' },
   { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' },
-  { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard' },
-  { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard' },
+  { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard', alwaysShow: true },
+  { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard', alwaysShow: true },
   { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' },
   { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' },
   { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Analytics' },
