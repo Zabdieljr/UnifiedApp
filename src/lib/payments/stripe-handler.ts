@@ -404,7 +404,7 @@ export class StripeHandler implements GatewayHandler {
                 currency: params.currency.toLowerCase(),
                 description: params.description,
                 metadata: params.metadata || {},
-                customer: params.customerId, // Add customer ID
+                customer: params.customerId || undefined, // Add customer ID (handle empty string)
                 // If we have a payment token (saved card), use it
                 ...(params.paymentToken && {
                     payment_method: params.paymentToken,
