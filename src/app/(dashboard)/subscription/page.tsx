@@ -56,10 +56,9 @@ import { PlanComparison } from '@/components/subscription/plan-comparison';
 import { PauseSubscriptionDialog } from '@/components/subscription/pause-subscription-dialog';
 import { ReferralCard } from '@/components/subscription/referral-card';
 import { useSubscription } from '@/context/subscription-context';
-import { useUser } from '@/firebase';
 import { Skeleton } from '@/components/ui/skeleton';
 import confetti from 'canvas-confetti';
-import { getUserUsageAction, getBillingHistoryAction, UserUsage, BillingInvoice } from '@/app/actions/subscription-actions';
+import { UserUsage, BillingInvoice } from '@/app/actions/subscription-actions';
 
 // Default usage data (fallback)
 const DEFAULT_USAGE: UserUsage = {
