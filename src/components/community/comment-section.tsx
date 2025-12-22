@@ -17,6 +17,7 @@ import { Loader2, ShieldAlert, Heart, Smile, ThumbsUp, Laugh, Sparkles, ThumbsDo
 import { Skeleton } from '../ui/skeleton';
 import { Post } from './post-card';
 import { useToast } from '@/hooks/use-toast';
+import { usePermissions, CommunityActionKey } from '@/hooks/use-permissions';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -75,7 +76,15 @@ async function deleteCommentAndChildren(postId: string, commentId: string, fires
   return repliesSnapshot.size + 1; // Return total number of deleted comments
 }
 
-function CommentItem({ comment, post, onAction, children, onAddComment }: { comment: Comment, post: Post, onAction: () => void, children?: ReactNode, onAddComment: (values: z.infer<typeof commentFormSchema>) => Promise<void> }) {
+function CommentItem({ comment, post, onAction, children, onAddComment, canReply = true, canReact = true }: {
+  comment: Comment,
+  post: Post,
+  onAction: () => void,
+  children?: ReactNode,
+  onAddComment: (values: z.infer<typeof commentFormSchema>) => Promise<void>,
+  canReply?: boolean,
+  canReact?: boolean,
+}) {
   const { user, userRole } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -262,23 +271,27 @@ function CommentItem({ comment, post, onAction, children, onAddComment }: { comm
                 <Heart className={cn("h-3 w-3", hasLiked && "fill-current")} />
                 {likesCount > 0 && <span>{likesCount}</span>}
               </button>
-              <span>·</span>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button disabled={isReacting} className="font-medium hover:underline flex items-center gap-1">
-                    <Smile className="h-3 w-3" />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-1">
-                  <div className="flex gap-1">
-                    {Object.entries(reactionEmojis).map(([name, icon]) => (
-                      <Button key={name} variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={() => handleReaction(name)}>
-                        {icon}
-                      </Button>
-                    ))}
-                  </div>
-                </PopoverContent>
-              </Popover>
+              {canReact && (
+                <>
+                  <span>·</span>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button disabled={isReacting} className="font-medium hover:underline flex items-center gap-1">
+                        <Smile className="h-3 w-3" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-1">
+                      <div className="flex gap-1">
+                        {Object.entries(reactionEmojis).map(([name, icon]) => (
+                          <Button key={name} variant="ghost" size="icon" className="h-7 w-7 rounded-full" onClick={() => handleReaction(name)}>
+                            {icon}
+                          </Button>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </>
+              )}
               {visibleReactions.length > 0 && (
                 <span className="flex items-center gap-1">
                   {visibleReactions.slice(0, 3).map(({ emoji }) => (
@@ -286,8 +299,12 @@ function CommentItem({ comment, post, onAction, children, onAddComment }: { comm
                   ))}
                 </span>
               )}
-              <span>·</span>
-              <button onClick={() => setIsReplying(!isReplying)} className="font-medium hover:underline">Reply</button>
+              {canReply && (
+                <>
+                  <span>·</span>
+                  <button onClick={() => setIsReplying(!isReplying)} className="font-medium hover:underline">Reply</button>
+                </>
+              )}
             </>
           )}
           {canDelete && (
@@ -412,10 +429,17 @@ const CommentForm = ({ postId, parentId = null, onCommentSubmitted, onCancel, au
   );
 };
 
-const renderCommentsRecursive = (comments: (Comment & { children: any[] })[], post: Post, onAction: () => void, onAddComment: (values: z.infer<typeof commentFormSchema>) => Promise<void>) => {
+const renderCommentsRecursive = (
+  comments: (Comment & { children: any[] })[],
+  post: Post,
+  onAction: () => void,
+  onAddComment: (values: z.infer<typeof commentFormSchema>) => Promise<void>,
+  canReply: boolean = true,
+  canReact: boolean = true
+) => {
   return comments.map(comment => (
-    <CommentItem key={comment.id} comment={comment} post={post} onAction={onAction} onAddComment={onAddComment}>
-      {comment.children && comment.children.length > 0 && renderCommentsRecursive(comment.children, post, onAction, onAddComment)}
+    <CommentItem key={comment.id} comment={comment} post={post} onAction={onAction} onAddComment={onAddComment} canReply={canReply} canReact={canReact}>
+      {comment.children && comment.children.length > 0 && renderCommentsRecursive(comment.children, post, onAction, onAddComment, canReply, canReact)}
     </CommentItem>
   ));
 };
@@ -425,6 +449,12 @@ export function CommentSection({ post }: { post: Post }) {
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const { hasCommunityAction } = usePermissions();
+
+  // Permission checks
+  const canComment = hasCommunityAction('comment');
+  const canReply = hasCommunityAction('reply');
+  const canReact = hasCommunityAction('react');
 
   const commentsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -521,7 +551,14 @@ export function CommentSection({ post }: { post: Post }) {
 
   return (
     <div className="space-y-6 pt-4">
-      <CommentForm postId={post.id} onCommentSubmitted={handleCreateComment} />
+      {/* Only show comment form if user has comment permission */}
+      {canComment ? (
+        <CommentForm postId={post.id} onCommentSubmitted={handleCreateComment} />
+      ) : user ? (
+        <p className="text-sm text-center text-muted-foreground py-2 bg-muted/50 rounded-md">
+          You don't have permission to comment.
+        </p>
+      ) : null}
 
       {isLoading ? (
         <div className="space-y-4">
@@ -535,7 +572,7 @@ export function CommentSection({ post }: { post: Post }) {
         </div>
       ) : commentsTree.length > 0 ? (
         <div className="space-y-4">
-          {renderCommentsRecursive(commentsTree, post, () => { }, handleCreateComment)}
+          {renderCommentsRecursive(commentsTree, post, () => { }, handleCreateComment, canReply, canReact)}
         </div>
       ) : (
         <p className="text-sm text-center text-muted-foreground py-4">No comments yet. Be the first to reply!</p>

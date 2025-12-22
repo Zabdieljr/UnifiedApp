@@ -152,8 +152,9 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   const likesCount = optimisticLikes.length;
 
   const isAuthor = user?.uid === post.authorId;
-  const { hasPermission } = usePermissions();
+  const { hasPermission, hasCommunityAction } = usePermissions();
   const canModerate = hasPermission('Community', 'delete'); // Moderators/Admins can delete posts
+  const canReact = hasCommunityAction('react');
 
   const handleLike = async () => {
     if (!user) {
@@ -486,29 +487,31 @@ export function PostCard({ post, priority = false }: PostCardProps) {
             <MessageCircle className="mr-2 h-4 w-4" />
             Comment
           </Button>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" className="flex-1" disabled={isReacting || !user}>
-                <Smile className="mr-2 h-4 w-4" />
-                React
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-1">
-              <div className="flex gap-1">
-                {Object.entries(reactionEmojis).map(([name, icon]) => (
-                  <Button
-                    key={name}
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 rounded-full"
-                    onClick={() => handleReaction(name)}
-                  >
-                    {icon}
-                  </Button>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
+          {canReact && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" className="flex-1" disabled={isReacting || !user}>
+                  <Smile className="mr-2 h-4 w-4" />
+                  React
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-1">
+                <div className="flex gap-1">
+                  {Object.entries(reactionEmojis).map(([name, icon]) => (
+                    <Button
+                      key={name}
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 rounded-full"
+                      onClick={() => handleReaction(name)}
+                    >
+                      {icon}
+                    </Button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex-1">
