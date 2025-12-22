@@ -1,7 +1,7 @@
 
 'use server';
 
-import { adminDb, adminRtdb, adminStorage } from '@/lib/firebase/admin-app';
+import admin, { adminDb, adminRtdb, adminStorage } from '@/lib/firebase/admin-app';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
 import { serverTimestamp } from 'firebase/database';
@@ -54,12 +54,12 @@ export async function getOrCreateChat(values: z.infer<typeof chatActionSchema>):
       },
       participants: {
         [currentUserId]: {
-            displayName: currentUserData?.displayName || 'Unknown User',
-            photoURL: currentUserData?.photoURL || null,
+          displayName: currentUserData?.displayName || 'Unknown User',
+          photoURL: currentUserData?.photoURL || null,
         },
         [targetUserId]: {
-            displayName: targetUserData?.displayName || 'Unknown User',
-            photoURL: targetUserData?.photoURL || null,
+          displayName: targetUserData?.displayName || 'Unknown User',
+          photoURL: targetUserData?.photoURL || null,
         }
       },
       createdAt: serverTimestamp(),
@@ -79,25 +79,25 @@ export async function getOrCreateChat(values: z.infer<typeof chatActionSchema>):
 }
 
 
-export async function clearChatAction(chatId: string): Promise<{ success?: boolean, error?: string}> {
-    if (!chatId) {
-        return { error: 'Chat ID is required.' };
-    }
-    try {
-        const messagesRef = adminRtdb.ref(`chats/${chatId}/messages`);
-        await messagesRef.remove();
-        
-        const chatRoomRef = adminRtdb.ref(`chatRooms/${chatId}`);
-        await chatRoomRef.update({
-            lastMessage: null,
-            updatedAt: serverTimestamp()
-        });
+export async function clearChatAction(chatId: string): Promise<{ success?: boolean, error?: string }> {
+  if (!chatId) {
+    return { error: 'Chat ID is required.' };
+  }
+  try {
+    const messagesRef = adminRtdb.ref(`chats/${chatId}/messages`);
+    await messagesRef.remove();
 
-        return { success: true };
-    } catch (error: any) {
-        console.error(`Error clearing chat ${chatId}:`, error);
-        return { error: `Failed to clear chat: ${error.message}` };
-    }
+    const chatRoomRef = adminRtdb.ref(`chatRooms/${chatId}`);
+    await chatRoomRef.update({
+      lastMessage: null,
+      updatedAt: serverTimestamp()
+    });
+
+    return { success: true };
+  } catch (error: any) {
+    console.error(`Error clearing chat ${chatId}:`, error);
+    return { error: `Failed to clear chat: ${error.message}` };
+  }
 }
 
 
@@ -115,7 +115,7 @@ export async function addReactionToMessageAction(values: z.infer<typeof reaction
   }
 
   const { chatId, messageId, userId, reaction } = validated.data;
-  
+
   try {
     const reactionPath = `chats/${chatId}/messages/${messageId}/reactions/${reaction}/${userId}`;
     const reactionRef = adminRtdb.ref(reactionPath);
@@ -127,7 +127,7 @@ export async function addReactionToMessageAction(values: z.infer<typeof reaction
     } else {
       await reactionRef.set(true);
     }
-    
+
     return { success: true };
   } catch (error: any) {
     console.error("Error adding reaction:", error);
@@ -135,54 +135,101 @@ export async function addReactionToMessageAction(values: z.infer<typeof reaction
   }
 }
 
+interface SendMessageParams {
+  chatId: string;
+  userId: string;
+  content: string;
+  type?: 'text' | 'image' | 'video' | 'file' | 'audio';
+  fileUrl?: string;
+  fileName?: string;
+  replyToId?: string;
+}
+
+export async function sendMessageAction({ chatId, userId, content, type = 'text', fileUrl, fileName, replyToId }: SendMessageParams) {
+  try {
+    const messageRef = adminRtdb.ref(`chats/${chatId}/messages`).push();
+
+    const messageData: any = {
+      senderId: userId,
+      content: content.trim(),
+      timestamp: admin.database.ServerValue.TIMESTAMP,
+      type,
+      readBy: { [userId]: true }
+    };
+
+    if (fileUrl) messageData.fileUrl = fileUrl;
+    if (fileName) messageData.fileName = fileName;
+    if (replyToId) messageData.replyToId = replyToId;
+
+    await messageRef.set(messageData);
+
+    // Update chat room's last message and updatedAt
+    await adminRtdb.ref(`chatRooms/${chatId}`).update({
+      lastMessage: {
+        senderId: userId,
+        content: content.trim(),
+        timestamp: admin.database.ServerValue.TIMESTAMP,
+        type,
+      },
+      updatedAt: admin.database.ServerValue.TIMESTAMP,
+    });
+
+    revalidatePath(`/chat/${chatId}`);
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error sending message:", error);
+    return { error: `Failed to send message: ${error.message}` };
+  }
+}
+
 const deleteMessageSchema = z.object({
-    chatId: z.string(),
-    messageId: z.string(),
-    userId: z.string(),
+  chatId: z.string(),
+  messageId: z.string(),
+  userId: z.string(),
 });
 
 export async function deleteMessageAction(values: z.infer<typeof deleteMessageSchema>) {
-    const validated = deleteMessageSchema.safeParse(values);
-    if (!validated.success) {
-        return { error: 'Invalid data for message deletion.' };
+  const validated = deleteMessageSchema.safeParse(values);
+  if (!validated.success) {
+    return { error: 'Invalid data for message deletion.' };
+  }
+
+  const { chatId, messageId, userId } = validated.data;
+
+  try {
+    const messageRef = adminRtdb.ref(`chats/${chatId}/messages/${messageId}`);
+    const snapshot = await messageRef.get();
+
+    if (!snapshot.exists()) {
+      return { error: 'Message not found.' };
     }
 
-    const { chatId, messageId, userId } = validated.data;
+    const messageData = snapshot.val();
 
-    try {
-        const messageRef = adminRtdb.ref(`chats/${chatId}/messages/${messageId}`);
-        const snapshot = await messageRef.get();
-
-        if (!snapshot.exists()) {
-            return { error: 'Message not found.' };
-        }
-
-        const messageData = snapshot.val();
-
-        if (messageData.senderId !== userId) {
-            return { error: 'You can only delete your own messages.' };
-        }
-
-        // If there's a file, delete it from storage
-        if (messageData.fileUrl) {
-            try {
-                // Correctly extract file path from URL
-                const decodedUrl = decodeURIComponent(messageData.fileUrl);
-                const pathName = new URL(decodedUrl).pathname;
-                const filePath = pathName.substring(pathName.indexOf('/o/') + 3);
-                await adminStorage.file(filePath).delete();
-            } catch (storageError: any) {
-                // Log the error but don't block message deletion if file deletion fails
-                console.error(`Failed to delete file from storage: ${messageData.fileUrl}`, storageError);
-            }
-        }
-
-        await messageRef.remove();
-        
-        return { success: true };
-    } catch (error: any) {
-        console.error("Error deleting message:", error);
-        return { error: `Failed to delete message: ${error.message}` };
+    if (messageData.senderId !== userId) {
+      return { error: 'You can only delete your own messages.' };
     }
+
+    // If there's a file, delete it from storage
+    if (messageData.fileUrl) {
+      try {
+        // Correctly extract file path from URL
+        const decodedUrl = decodeURIComponent(messageData.fileUrl);
+        const pathName = new URL(decodedUrl).pathname;
+        const filePath = pathName.substring(pathName.indexOf('/o/') + 3);
+        await adminStorage.file(filePath).delete();
+      } catch (storageError: any) {
+        // Log the error but don't block message deletion if file deletion fails
+        console.error(`Failed to delete file from storage: ${messageData.fileUrl}`, storageError);
+      }
+    }
+
+    await messageRef.remove();
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error deleting message:", error);
+    return { error: `Failed to delete message: ${error.message}` };
+  }
 }
 

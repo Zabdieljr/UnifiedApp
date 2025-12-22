@@ -14,9 +14,10 @@ import { Progress } from '@/components/ui/progress';
 interface CourseCardProps {
     course: Course;
     progress?: number; // 0-100 if enrolled
+    priority?: boolean;
 }
 
-export function CourseCard({ course, progress }: CourseCardProps) {
+export function CourseCard({ course, progress, priority = false }: CourseCardProps) {
     const isEnrolled = progress !== undefined;
 
     return (
@@ -33,6 +34,7 @@ export function CourseCard({ course, progress }: CourseCardProps) {
                             fill
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
                             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                            priority={priority}
                         />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                             <PlayCircle className="w-12 h-12 text-white drop-shadow-lg scale-90 group-hover:scale-100 transition-transform" />

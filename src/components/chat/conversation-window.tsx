@@ -41,6 +41,7 @@ interface Message {
   fileName?: string;
   readBy?: Record<string, boolean>;
   reactions?: Record<string, Record<string, boolean>>;
+  replyToId?: string;
 }
 
 interface UploadProgress {
@@ -117,6 +118,7 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
   const { user } = useUser();
   const { setActiveChatId } = useChatStore();
   const [newMessage, setNewMessage] = useState('');
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
   const { data: messages, isLoading } = useRTDBList<Message>(`chats/${chatId}/messages`);
   const { data: chatRoom } = useRTDBValue<any>(`chatRooms/${chatId}`);
   const [isSending, setIsSending] = useState(false);
@@ -228,6 +230,7 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
 
       if (fileUrl) messageData.fileUrl = fileUrl;
       if (fileName) messageData.fileName = fileName;
+      if (replyTo) messageData.replyToId = replyTo.id;
 
       await set(newMessageRef, messageData);
 
@@ -243,6 +246,7 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
 
       await update(chatRoomRef, chatRoomUpdates);
       if (type === 'text') setNewMessage('');
+      setReplyTo(null);
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Send Error', description: error.message });
     } finally {
@@ -261,6 +265,13 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
       fileInputRef.current.accept = type === 'image' ? 'image/*' : type === 'video' ? 'video/*' : '*/*';
       fileInputRef.current.click();
     }
+  };
+
+  const handleReply = (msg: Message) => {
+    setReplyTo(msg);
+    // Prefer textual input focus
+    const inputEl = document.querySelector('input[type="text"]') as HTMLInputElement;
+    if (inputEl) inputEl.focus();
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -434,18 +445,35 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
                     const isReadByOther = isSentByMe && otherParticipantId && msg.readBy?.[otherParticipantId];
                     const showTail = msgIndex === group.messages.length - 1 || group.messages[msgIndex + 1]?.senderId !== msg.senderId;
 
+                    // Find replied-to message
+                    const replyTarget = msg.replyToId ? messages?.find(m => m.id === msg.replyToId) : null;
+
                     return (
-                      <ChatBubble
-                        key={msg.id}
-                        content={renderMessageContent(msg, isSentByMe)}
-                        timestamp={msg.timestamp}
-                        isSentByMe={isSentByMe}
-                        isRead={!!isReadByOther}
-                        showTail={showTail}
-                        reactions={msg.reactions}
-                        onReact={(r) => handleReaction(msg.id, r)}
-                        onDelete={isSentByMe ? () => handleDeleteMessage(msg.id) : undefined}
-                      />
+                      <div key={msg.id} className={cn("flex flex-col mb-1", isSentByMe ? "items-end" : "items-start")}>
+                        {replyTarget && (
+                          <div className={cn(
+                            "text-xs text-muted-foreground mb-1 px-2 border-l-2 border-primary/30 ml-2 flex items-center gap-1 cursor-pointer hover:opacity-100 opacity-70 transition-opacity",
+                            isSentByMe ? "items-end mr-2 border-r-2 border-l-0 text-right flex-row-reverse" : ""
+                          )}>
+                            <Reply className="h-3 w-3" />
+                            <span className="font-medium bg-muted/50 px-1 rounded">{replyTarget.senderId === user?.uid ? 'You' : otherParticipant?.displayName}</span>
+                            <span className="truncate max-w-[150px] italic">
+                              {replyTarget.type === 'text' ? replyTarget.content : `[${replyTarget.type}]`}
+                            </span>
+                          </div>
+                        )}
+                        <ChatBubble
+                          content={renderMessageContent(msg, isSentByMe)}
+                          timestamp={msg.timestamp}
+                          isSentByMe={isSentByMe}
+                          isRead={!!isReadByOther}
+                          showTail={showTail}
+                          reactions={msg.reactions}
+                          onReact={(r) => handleReaction(msg.id, r)}
+                          onReply={() => handleReply(msg)}
+                          onDelete={isSentByMe ? () => handleDeleteMessage(msg.id) : undefined}
+                        />
+                      </div>
                     )
                   })}
                 </div>
@@ -472,6 +500,29 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
 
       {/* Input Area */}
       <div className="p-4 bg-background border-t">
+        <AnimatePresence>
+          {replyTo && (
+            <motion.div
+              initial={{ opacity: 0, y: 10, height: 0 }}
+              animate={{ opacity: 1, y: 0, height: 'auto' }}
+              exit={{ opacity: 0, y: 10, height: 0 }}
+              className="flex items-center justify-between bg-muted/30 p-2 mb-2 rounded-lg border-l-4 border-primary"
+            >
+              <div className="flex flex-col text-sm ml-2">
+                <span className="font-semibold text-primary/80">
+                  Replying to {replyTo.senderId === user?.uid ? 'yourself' : otherParticipant?.displayName}
+                </span>
+                <span className="text-muted-foreground truncate max-w-[200px] text-xs">
+                  {replyTo.type === 'text' ? replyTo.content : `[${replyTo.type}]`}
+                </span>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setReplyTo(null)} className="h-6 w-6 rounded-full hover:bg-muted">
+                <X className="h-4 w-4" />
+              </Button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {uploads.length > 0 && (
           <div className="mb-4 flex gap-3 overflow-x-auto pb-2">
             {uploads.map((u, i) => (
