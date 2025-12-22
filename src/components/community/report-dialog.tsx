@@ -31,6 +31,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { createReportAction } from '@/app/actions/report-actions';
+import { usePermissions } from '@/hooks/use-permissions';
 
 const reportReasons = [
   'Spam',
@@ -69,9 +70,18 @@ interface ReportDialogProps {
 
 export function ReportDialog({ type, contentId, postId, reportedUserId, children }: ReportDialogProps) {
   const { user } = useUser();
+  const { hasCommunityAction } = usePermissions();
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+
+  // Check if user has report permission
+  const canReport = hasCommunityAction('report');
+
+  // If user doesn't have report permission, don't render the trigger
+  if (!canReport) {
+    return null;
+  }
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),

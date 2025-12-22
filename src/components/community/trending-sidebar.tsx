@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import type { Post } from './post-card';
+import { useActiveUsers } from '@/hooks/use-active-users';
 
 interface TrendingPost {
     id: string;
@@ -97,6 +98,7 @@ function TrendingPostItem({ post, rank }: { post: TrendingPost; rank: number }) 
 
 export function TrendingSidebar() {
     const firestore = useFirestore();
+    const { activeUsers, isLoading: isLoadingActiveUsers } = useActiveUsers(8);
 
     // Fetch recent posts for trending calculation
     const postsQuery = useMemoFirebase(() => {
@@ -132,13 +134,6 @@ export function TrendingSidebar() {
             .sort((a, b) => b.engagementScore - a.engagementScore)
             .slice(0, 5);
     }, [posts]);
-
-    // Mock active users (would come from presence system in production)
-    const activeUsers = [
-        { name: 'María García', avatar: '', online: true },
-        { name: 'Juan López', avatar: '', online: true },
-        { name: 'Ana Martínez', avatar: '', online: false },
-    ];
 
     if (isLoading) {
         return (
@@ -198,30 +193,48 @@ export function TrendingSidebar() {
                             <Users className="h-4 w-4 text-white" />
                         </div>
                         Active Now
+                        {activeUsers.length > 0 && (
+                            <Badge variant="secondary" className="ml-auto text-xs">
+                                {activeUsers.length}
+                            </Badge>
+                        )}
                     </CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex flex-wrap gap-2">
-                        {activeUsers.map((user, index) => (
-                            <div
-                                key={index}
-                                className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/50 text-sm"
-                            >
-                                <div className="relative">
-                                    <Avatar className="h-5 w-5">
-                                        <AvatarImage src={user.avatar} alt={user.name} />
-                                        <AvatarFallback className="text-[10px]">
-                                            {user.name.split(' ').map(n => n[0]).join('')}
-                                        </AvatarFallback>
-                                    </Avatar>
-                                    {user.online && (
-                                        <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full border border-background" />
-                                    )}
-                                </div>
-                                <span className="truncate max-w-[80px]">{user.name.split(' ')[0]}</span>
-                            </div>
-                        ))}
-                    </div>
+                    {isLoadingActiveUsers ? (
+                        <div className="flex gap-2">
+                            {[1, 2, 3].map((i) => (
+                                <Skeleton key={i} className="h-8 w-20 rounded-full" />
+                            ))}
+                        </div>
+                    ) : activeUsers.length > 0 ? (
+                        <div className="flex flex-wrap gap-2">
+                            {activeUsers.map((user) => (
+                                <Link
+                                    key={user.id}
+                                    href={`/profile/${user.id}`}
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/50 text-sm hover:bg-muted transition-colors"
+                                >
+                                    <div className="relative">
+                                        <Avatar className="h-5 w-5">
+                                            <AvatarImage src={user.avatar} alt={user.name} />
+                                            <AvatarFallback className="text-[10px]">
+                                                {user.name.split(' ').map(n => n[0]).join('')}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        {user.online && (
+                                            <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full border border-background" />
+                                        )}
+                                    </div>
+                                    <span className="truncate max-w-[80px]">{user.name.split(' ')[0]}</span>
+                                </Link>
+                            ))}
+                        </div>
+                    ) : (
+                        <p className="text-sm text-muted-foreground text-center py-2">
+                            No one online right now
+                        </p>
+                    )}
                 </CardContent>
             </Card>
 

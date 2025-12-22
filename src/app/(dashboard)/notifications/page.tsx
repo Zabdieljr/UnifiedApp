@@ -15,7 +15,6 @@ import {
     markAllNotificationsReadAction,
     archiveNotificationAction,
     clearAllNotificationsAction,
-    createTestNotificationAction,
 } from '@/app/actions/notification-actions';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -31,7 +30,6 @@ import {
     Trash2,
     Filter,
     BellOff,
-    Plus,
     Loader2,
     RefreshCw,
 } from 'lucide-react';
@@ -151,20 +149,6 @@ export default function NotificationsPage() {
         setIsActionLoading(false);
     };
 
-    const handleCreateTest = async () => {
-        if (!user?.uid) return;
-        setIsActionLoading(true);
-        const types: NotificationType[] = ['follow', 'comment', 'like', 'message', 'achievement', 'credit_earned'];
-        const randomType = types[Math.floor(Math.random() * types.length)];
-        const result = await createTestNotificationAction(user.uid, randomType);
-        if (result.error) {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
-        } else {
-            toast({ title: 'Created', description: `Test ${randomType} notification created.` });
-            fetchNotifications();
-        }
-        setIsActionLoading(false);
-    };
 
     // Filter notifications
     const filteredNotifications = notifications.filter(n => {
@@ -210,25 +194,13 @@ export default function NotificationsPage() {
                             <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
                             Refresh
                         </Button>
-                        <Button variant="outline" onClick={handleCreateTest} disabled={isActionLoading} className="gap-2">
-                            <Plus className="h-4 w-4" />
-                            Test
-                        </Button>
-                        {unreadCount > 0 && (
-                            <Button variant="outline" onClick={handleMarkAllRead} disabled={isActionLoading} className="gap-2">
-                                <CheckCheck className="h-4 w-4" />
-                                Mark all as read
-                            </Button>
-                        )}
                         <Button variant="outline" onClick={handleClearAll} disabled={isActionLoading || notifications.length === 0} className="gap-2">
                             <Trash2 className="h-4 w-4" />
                             Clear all
                         </Button>
-                        <Button variant="outline" asChild>
-                            <Link href="/settings/notifications" className="gap-2">
-                                <Settings className="h-4 w-4" />
-                                Settings
-                            </Link>
+                        <Button variant="default">
+                            <Settings className="h-4 w-4 mr-2" />
+                            Settings
                         </Button>
                     </div>
                 </div>
@@ -403,10 +375,6 @@ export default function NotificationsPage() {
                                 <p className="text-muted-foreground mb-4">
                                     {showUnreadOnly ? "No unread notifications" : "You're all caught up!"}
                                 </p>
-                                <Button variant="outline" onClick={handleCreateTest} className="gap-2">
-                                    <Plus className="h-4 w-4" />
-                                    Create Test Notification
-                                </Button>
                             </Card>
                         )}
                     </div>
