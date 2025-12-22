@@ -35,6 +35,8 @@ import {
 } from '@/components/ui/select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { getAdvisorsAction, updateUserAction } from '@/app/actions';
+import { getRolesAction } from '@/app/actions/role-actions';
+import { Role } from '@/app/actions/role-constants';
 import { useToast } from '@/hooks/use-toast';
 import { UserData } from './users-table';
 import { useUser, useFirestore } from '@/firebase';
@@ -46,7 +48,7 @@ const formSchema = z.object({
   uid: z.string().min(1),
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email(),
-  role: z.enum(['Admin', 'Farmer', 'Advisor', 'Moderator', 'Sponsor', 'pending']),
+  role: z.string(),
   farmName: z.string().optional(),
   farmLocation: z.string().optional(),
   mainCrops: z.string().optional(), // Input as comma-separated string
@@ -70,6 +72,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
   const { toast } = useToast();
   const { user: currentUser } = useUser();
   const [advisors, setAdvisors] = useState<Advisor[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [fullUserData, setFullUserData] = useState<any>(null);
   const firestore = useFirestore();
 
@@ -97,9 +100,17 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
   useEffect(() => {
     async function fetchInitialData() {
       if (isOpen && firestore) {
-        const advisorResult = await getAdvisorsAction();
+        // Fetch advisors and roles in parallel
+        const [advisorResult, rolesResult] = await Promise.all([
+          getAdvisorsAction(),
+          getRolesAction()
+        ]);
+
         if (advisorResult.advisors) {
           setAdvisors(advisorResult.advisors);
+        }
+        if (rolesResult.roles) {
+          setRoles(rolesResult.roles);
         }
 
         const userDocRef = doc(firestore, "users", userToEdit.uid);
@@ -273,12 +284,22 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="pending">pending</SelectItem>
-                      <SelectItem value="Farmer">Farmer</SelectItem>
-                      <SelectItem value="Advisor">Advisor (Expert)</SelectItem>
-                      <SelectItem value="Moderator">Moderator</SelectItem>
-                      <SelectItem value="Sponsor">Sponsor</SelectItem>
-                      <SelectItem value="Admin">Admin</SelectItem>
+                      {roles.length > 0 ? (
+                        roles.map((role) => (
+                          <SelectItem key={role.name} value={role.name}>
+                            {role.name}{role.name === 'Advisor' ? ' (Expert)' : ''}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <>
+                          <SelectItem value="pending">pending</SelectItem>
+                          <SelectItem value="Farmer">Farmer</SelectItem>
+                          <SelectItem value="Advisor">Advisor (Expert)</SelectItem>
+                          <SelectItem value="Moderator">Moderator</SelectItem>
+                          <SelectItem value="Sponsor">Sponsor</SelectItem>
+                          <SelectItem value="Admin">Admin</SelectItem>
+                        </>
+                      )}
                     </SelectContent>
                   </Select>
                   <FormMessage />

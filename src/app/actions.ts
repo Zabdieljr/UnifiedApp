@@ -67,7 +67,7 @@ const createUserSchema = z.object({
     name: z.string().min(2),
     email: z.string().email(),
     password: z.string().min(6),
-    role: z.enum(['Admin', 'Farmer', 'Advisor', 'Moderator', 'Sponsor', 'pending']).default('pending'),
+    role: z.string().default('pending'),
 });
 
 export async function createUserAction(values: z.infer<typeof createUserSchema>) {
@@ -119,7 +119,7 @@ const updateUserSchema = z.object({
     uid: z.string().min(1),
     name: z.string().min(2),
     email: z.string().email(),
-    role: z.enum(['Admin', 'Farmer', 'Advisor', 'Moderator', 'Sponsor', 'pending']),
+    role: z.string(),
     farmName: z.string().optional(),
     farmLocation: z.string().optional(),
     mainCrops: z.string().optional(),
