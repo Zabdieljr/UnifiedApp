@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getRolesAction, saveRolesAction, seedRolesAction, Role, RolePermissions } from '@/app/actions/role-actions';
-import { DEFAULT_ROLES } from '@/app/actions/role-constants';
+import { DEFAULT_ROLES, CommunityActions } from '@/app/actions/role-constants';
 import { CreateRoleDialog } from '@/components/create-role-dialog';
 
 type PermissionKey = keyof RolePermissions;
@@ -67,6 +67,44 @@ export default function RolesPage() {
             })
         );
     };
+
+    // Handler for community action changes
+    const handleCommunityActionChange = (roleName: string, actionKey: keyof CommunityActions, value: boolean) => {
+        setRoles(prevRoles =>
+            prevRoles.map(role => {
+                if (role.name === roleName) {
+                    const currentCommunityActions = role.permissions.communityActions || {
+                        post: false, comment: false, reply: false, react: false,
+                        viewProfiles: false, bookmark: false, follow: false, message: false, report: false,
+                    };
+                    return {
+                        ...role,
+                        permissions: {
+                            ...role.permissions,
+                            communityActions: {
+                                ...currentCommunityActions,
+                                [actionKey]: value,
+                            },
+                        },
+                    };
+                }
+                return role;
+            })
+        );
+    };
+
+    // Community action labels for UI
+    const COMMUNITY_ACTIONS: { key: keyof CommunityActions; label: string }[] = [
+        { key: 'post', label: 'Create Posts' },
+        { key: 'comment', label: 'Add Comments' },
+        { key: 'reply', label: 'Reply to Comments' },
+        { key: 'react', label: 'Add Reactions' },
+        { key: 'viewProfiles', label: 'View Profiles' },
+        { key: 'bookmark', label: 'Bookmark Content' },
+        { key: 'follow', label: 'Follow Users' },
+        { key: 'message', label: 'Send Messages' },
+        { key: 'report', label: 'Report Content' },
+    ];
 
     const handleSaveChanges = async () => {
         setIsSaving(true);
@@ -222,6 +260,29 @@ export default function RolesPage() {
                                                     })}
                                             </TableBody>
                                         </Table>
+
+                                        {/* Community Actions Section */}
+                                        <div className="mt-6 pt-6 border-t">
+                                            <h4 className="text-sm font-semibold mb-4 text-muted-foreground">Community Actions</h4>
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                                                {COMMUNITY_ACTIONS.map(({ key, label }) => (
+                                                    <div key={key} className="flex items-center space-x-2">
+                                                        <Checkbox
+                                                            id={`${role.name}-${key}`}
+                                                            checked={role.permissions.communityActions?.[key] ?? false}
+                                                            onCheckedChange={(checked) => handleCommunityActionChange(role.name, key, !!checked)}
+                                                            disabled={isSaving}
+                                                        />
+                                                        <label
+                                                            htmlFor={`${role.name}-${key}`}
+                                                            className="text-sm font-medium cursor-pointer"
+                                                        >
+                                                            {label}
+                                                        </label>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
                                     </AccordionContent>
                                 </AccordionItem>
                             ))}
