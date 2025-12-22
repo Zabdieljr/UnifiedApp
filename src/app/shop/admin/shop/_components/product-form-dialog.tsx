@@ -58,18 +58,9 @@ const formSchema = z.object({
   sku: z.string().regex(/^\d{10}$/, 'SKU must be a 10-digit number.'),
   categoryId: z.string().min(1, 'Category is required.'),
   price: z.coerce.number().min(0.01, 'Price must be a positive number.'),
-  // Relaxed validations for debugging and added safe coercion
-  discountPrice: z.union([z.number(), z.string(), z.undefined(), z.null()]).transform(val => {
-    if (val === '' || val === undefined || val === null) return undefined;
-    const num = Number(val);
-    return isNaN(num) ? undefined : num;
-  }).pipe(z.number().positive().optional().or(z.literal(0))),
-  affiliatePrice: z.union([z.number(), z.string(), z.undefined(), z.null()]).transform(val => {
-    if (val === '' || val === undefined || val === null) return undefined;
-    const num = Number(val);
-    return isNaN(num) ? undefined : num;
-  }).pipe(z.number().positive().optional().or(z.literal(0))),
-  description: z.string().optional(), // Made optional for debugging
+  discountPrice: z.coerce.number().optional().nullable(),
+  affiliatePrice: z.coerce.number().optional().nullable(),
+  description: z.string().optional(),
   image: z.any(),
   featured: z.boolean().default(false),
   status: z.enum(['active', 'draft']).default('draft'),
@@ -376,10 +367,22 @@ export function ProductFormDialog({
           </DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit, (errors) => {
-            console.error('Form Validation Errors:', errors);
-            toast({ variant: "destructive", title: "Validation Error", description: "Please check the form for errors." });
-          })} className="space-y-6 max-h-[80vh] overflow-y-auto pr-6 pl-1">
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            console.log('Form submitted, current values:', form.getValues());
+            console.log('Form state:', form.formState);
+            form.handleSubmit(
+              (data) => {
+                console.log('Validation passed, calling onSubmit with:', data);
+                onSubmit(data);
+              },
+              (errors) => {
+                console.error('Form Validation Errors:', errors);
+                console.error('Current form values:', form.getValues());
+                toast({ variant: "destructive", title: "Validation Error", description: Object.keys(errors).length ? `Issues with: ${Object.keys(errors).join(', ')}` : "Please check the form for errors." });
+              }
+            )();
+          }} className="space-y-6 max-h-[80vh] overflow-y-auto pr-6 pl-1">
             <FormField
               control={form.control}
               name="name"
@@ -694,7 +697,7 @@ export function ProductFormDialog({
                   Cancel
                 </Button>
               </DialogClose>
-              <Button type="submit" disabled={isSaving || !form.formState.isDirty}>
+              <Button type="submit" disabled={isSaving}>
                 {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isSaving ? 'Saving...' : 'Save Product'}
               </Button>
