@@ -117,7 +117,7 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
           <div className="hidden md:block">
             <SearchBar />
           </div>
-          <Link href="/cart">
+          <Link href="/shop/cart">
             <Button variant="ghost" size="icon" className="relative" aria-label="Shopping Cart">
               {isCartLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />

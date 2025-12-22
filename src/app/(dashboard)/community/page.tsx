@@ -23,6 +23,7 @@ import {
 import { TopicBrowser } from '@/components/community/topic-browser';
 import { TrendingSidebar } from '@/components/community/trending-sidebar';
 import { FeaturedAcademySpotlight } from '@/components/academy/featured-academy-spotlight';
+import { ShopSpotlight } from '@/components/shop/shop-spotlight';
 import { useSearchParams } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -256,8 +257,11 @@ export default function CommunityPage() {
         {/* Topic Browser */}
         <TopicBrowser />
 
-        {/* Featured Academy Spotlight - Steve Jobs Level Innovation */}
-        <FeaturedAcademySpotlight maxCourses={5} />
+        {/* Spotlights Row - Academy on Left, Shop on Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <FeaturedAcademySpotlight maxCourses={5} />
+          <ShopSpotlight maxProducts={5} />
+        </div>
 
         {/* Search and View Toggle */}
         <div className="flex flex-col sm:flex-row gap-3">

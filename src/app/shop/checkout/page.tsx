@@ -78,7 +78,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (isClient && cartItems.length === 0) {
-      router.replace('/cart');
+      router.replace('/shop/cart');
     }
   }, [cartItems, router, isClient]);
 
