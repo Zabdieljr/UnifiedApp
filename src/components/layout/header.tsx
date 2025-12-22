@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { useCart } from '@/lib/shop/cart-context';
 import { useAuth, useUser } from '@/firebase';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarWithStatus } from '@/components/ui/avatar-with-status';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +28,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { SearchBar } from '@/app/shop/_components/search-bar';
 import { usePermissions } from '@/hooks/use-permissions';
+import { StatusToggleMenu } from '@/components/ui/status-toggle-menu';
 
 type HeaderConfig = {
   siteName: string;
@@ -136,11 +138,14 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
           ) : user ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-8 w-8 rounded-full">
-                  <Avatar className="h-8 w-8">
-                    <AvatarImage src={user.photoURL || undefined} alt={user.displayName || user.email || ''} />
-                    <AvatarFallback>{getInitials(user.email)}</AvatarFallback>
-                  </Avatar>
+                <Button variant="ghost" className="relative h-8 w-8 rounded-full p-0">
+                  <AvatarWithStatus
+                    src={user.photoURL}
+                    fallback={getInitials(user.email)}
+                    alt={user.displayName || user.email || ''}
+                    size="md"
+                    showToggle={false}
+                  />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="w-56" align="end" forceMount>
@@ -155,6 +160,8 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
                     {userRole && <Badge variant="secondary" className="mt-2 w-fit">{userRole}</Badge>}
                   </div>
                 </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <StatusToggleMenu />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.push('/shop/profile')}>
                   <User className="mr-2 h-4 w-4" />
