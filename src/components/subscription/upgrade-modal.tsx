@@ -59,20 +59,26 @@ export function UpgradeModal({
         return tierOrder.indexOf(t.id) > tierOrder.indexOf(currentTier);
     });
 
+
     const handleUpgrade = async () => {
         setIsProcessing(true);
-
-        // Simulate processing
-        await new Promise(r => setTimeout(r, 1500));
-
-        toast({
-            title: '🎉 Upgrade Successful!',
-            description: `Welcome to ${selectedTier}! Your new features are now unlocked.`,
-        });
-
-        onUpgrade?.(selectedTier, billingCycle);
-        setIsProcessing(false);
-        onOpenChange(false);
+        try {
+            await onUpgrade?.(selectedTier, billingCycle);
+            toast({
+                title: '🎉 Upgrade Successful!',
+                description: `You have successfully upgraded to ${selectedTier}.`,
+            });
+            onOpenChange(false);
+        } catch (error: any) {
+            console.error('Upgrade failed:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Upgrade Failed',
+                description: error.message || 'Something went wrong. Please try again.',
+            });
+        } finally {
+            setIsProcessing(false);
+        }
     };
 
     const selectedTierData = SUBSCRIPTION_TIERS.find(t => t.id === selectedTier);

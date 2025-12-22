@@ -62,17 +62,17 @@ const MOCK_EXPERTS: ConsultantProfile[] = [
     }
 ];
 
+
 export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[], error?: string }> {
     try {
+        // Query for both 'expert' and 'Advisor' roles
+        // Firestore 'in' query supports up to 10 values
         const snapshot = await adminDb.collection('users')
-            .where('role', '==', 'expert')
+            .where('role', 'in', ['expert', 'Advisor'])
             .get();
 
         if (snapshot.empty) {
-            console.log('[getExpertsAction] No experts found in pending/approved state.');
-            // Fallback for demo if absolutely no experts exist, but log it clearly
-            // Per "Jensen Standard", we prefer empty real data over fake data in production, 
-            // but we can leave a commented out fallback for the developer.
+            console.log('[getExpertsAction] No experts found.');
             return { experts: [] };
         }
 
@@ -90,7 +90,7 @@ export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[]
                 availability: data.expertProfile?.availability || [],
                 badges: data.expertProfile?.badges || [],
                 responseTime: data.expertProfile?.responseTime || '24 hours',
-                photoURL: data.photoURL
+                photoURL: data.photoURL || null
             } as ConsultantProfile;
         });
 
@@ -185,17 +185,70 @@ export async function getConsultationByIdAction(consultationId: string): Promise
     }
 }
 
+export async function promoteToExpertAction(
+    userId: string,
+    profile: Partial<ConsultantProfile>
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const userRef = adminDb.collection('users').doc(userId);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return { success: false, error: 'User not found' };
+        }
+
+        await userRef.update({
+            role: 'Advisor', // Ensure they have the correct role
+            expertProfile: {
+                title: profile.title || 'Consultant',
+                specialties: profile.specialty || [],
+                bio: profile.bio || '',
+                hourlyRate: profile.hourlyRate || 100,
+                rating: 5.0, // Default start rating
+                totalConsultations: 0,
+                badges: ['verified'],
+                availability: profile.availability || [
+                    { dayOfWeek: 1, startTime: '09:00', endTime: '17:00', isAvailable: true },
+                    { dayOfWeek: 2, startTime: '09:00', endTime: '17:00', isAvailable: true },
+                    { dayOfWeek: 3, startTime: '09:00', endTime: '17:00', isAvailable: true },
+                    { dayOfWeek: 4, startTime: '09:00', endTime: '17:00', isAvailable: true },
+                    { dayOfWeek: 5, startTime: '09:00', endTime: '17:00', isAvailable: true },
+                ]
+            },
+            updatedAt: new Date()
+        });
+
+        revalidatePath('/video-consultations');
+        revalidatePath('/users');
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error promoting user:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 export async function bookConsultationAction(data: BookingRequest & { userId: string, userName: string }): Promise<{ success: boolean, consultationId?: string, error?: string }> {
     try {
         const { userId, userName, consultantId, scheduledAt, duration, topic, description, timezone } = data;
 
-        // Find expert details
-        const expert = MOCK_EXPERTS.find(e => e.userId === consultantId);
-        if (!expert) return { success: false, error: 'Expert not found' };
+        // 1. Fetch Expert Data from Firestore (Real Data)
+        const expertDoc = await adminDb.collection('users').doc(consultantId).get();
+
+        if (!expertDoc.exists) {
+            return { success: false, error: 'Expert not found' };
+        }
+
+        const expertData = expertDoc.data();
+        if (!expertData?.expertProfile) {
+            return { success: false, error: 'User is not configured as an expert' };
+        }
+
+        const expertProfile = expertData.expertProfile;
 
         // Calculate Cost
         // Rate is per hour, duration is in minutes
-        const rate = expert.hourlyRate || 0;
+        const rate = expertProfile.hourlyRate || 0;
         const cost = Math.ceil((rate / 60) * duration);
 
         // Run as transaction to ensure atomic credit deduction
@@ -203,8 +256,7 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
             const userRef = adminDb.collection('users').doc(userId);
             const userDoc = await t.get(userRef);
 
-            // Default to 500 credits if field doesn't exist for demo purposes, 
-            // or 0 if we want to be strict. Let's give 500 for a happy path demo.
+            // Default to 500 credits if field doesn't exist for demo purposes
             const currentCredits = userDoc.exists ? (userDoc.data()?.credits || 0) : 0;
 
             if (currentCredits < cost) {
@@ -226,9 +278,9 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                     connectionQuality: 'excellent' as const
                 },
                 {
-                    userId: expert.userId,
-                    displayName: expert.displayName,
-                    photoURL: expert.photoURL,
+                    userId: consultantId,
+                    displayName: expertData.displayName || expertData.name || 'Expert',
+                    photoURL: expertData.photoURL || null,
                     role: 'host' as const,
                     isConnected: false,
                     isMuted: false,
@@ -242,9 +294,9 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 id: consultationRef.id,
                 type: 'one-on-one',
                 status: 'scheduled',
-                consultantId: expert.userId,
-                consultantName: expert.displayName,
-                consultantPhotoURL: expert.photoURL,
+                consultantId: consultantId,
+                consultantName: expertData.displayName || expertData.name || 'Expert',
+                consultantPhotoURL: expertData.photoURL || null,
                 clientId: userId,
                 clientName: userName,
                 participants: participants,
@@ -277,7 +329,7 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
 
             // Send notification to the expert
             createNotificationAction({
-                userId: expert.userId,
+                userId: consultantId,
                 type: 'consultation_booked',
                 priority: 'urgent',
                 title: 'New Consultation Booked',

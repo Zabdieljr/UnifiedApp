@@ -36,6 +36,17 @@ import {
     getTierById,
     formatPrice,
 } from '@/types/subscription';
+
+
+import {
+    getUserUsageAction,
+    getBillingHistoryAction,
+    changeBillingCycleAction,
+    cancelSubscriptionAction,
+    applyPromoCodeAction,
+    changeSubscriptionTierAction,
+} from '@/app/actions/subscription-actions';
+import { useUser } from '@/firebase';
 import { UpgradeModal } from '@/components/subscription/upgrade-modal';
 import { CancelSubscriptionDialog } from '@/components/subscription/cancel-subscription-dialog';
 import { ChangeBillingCycleDialog } from '@/components/subscription/change-billing-cycle-dialog';
@@ -82,7 +93,24 @@ function SubscriptionContent() {
         fetchData();
     }, [user]);
 
+
     const isSuccess = searchParams.get('success') === 'true';
+
+    const handleUpgrade = async (newTierId: SubscriptionTierId, cycle: 'monthly' | 'yearly') => {
+        if (!user) return;
+
+        if (!subscription || subscription.status !== 'active') {
+            throw new Error("Please add a payment method first to subscribe.");
+        }
+
+        const result = await changeSubscriptionTierAction(user.uid, newTierId);
+        if (!result.success) {
+            throw new Error(result.error);
+        }
+
+        // Force reload to update usage/limits immediately
+        window.location.reload();
+    };
 
     // Fire confetti on success
     useEffect(() => {
@@ -496,10 +524,12 @@ function SubscriptionContent() {
             </Card>
 
             {/* Upgrade Modal */}
+
             <UpgradeModal
                 open={showUpgradeModal}
                 onOpenChange={setShowUpgradeModal}
-                currentTier={currentTierId}
+                currentTier={tierId as SubscriptionTierId}
+                onUpgrade={handleUpgrade}
             />
         </div>
     );

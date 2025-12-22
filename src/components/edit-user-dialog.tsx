@@ -79,48 +79,63 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
       farmLocation: '',
       mainCrops: '',
       assignedAdvisorId: 'unassigned',
+      // Expert Profile Defaults
+      expertTitle: '',
+      expertSpecialty: '',
+      expertBio: '',
+      expertRate: '100',
     },
   });
 
+  const selectedRole = form.watch('role');
+
   useEffect(() => {
     async function fetchInitialData() {
-        if (isOpen && firestore) {
-            // Fetch advisors
-            const advisorResult = await getAdvisorsAction();
-            if (advisorResult.advisors) {
-                setAdvisors(advisorResult.advisors);
-            }
-
-            // Fetch full user data to populate CRM fields
-            const userDocRef = doc(firestore, "users", userToEdit.uid);
-            const userDocSnap = await getDoc(userDocRef);
-            if (userDocSnap.exists()) {
-                const userData = userDocSnap.data();
-                setFullUserData(userData);
-                form.reset({
-                    uid: userToEdit.uid,
-                    name: userToEdit.displayName || '',
-                    email: userToEdit.email || '',
-                    role: userToEdit.role || 'pending',
-                    farmName: userData.farmName || '',
-                    farmLocation: userData.farmLocation || '',
-                    mainCrops: (userData.mainCrops || []).join(', '),
-                    assignedAdvisorId: userData.assignedAdvisorId || 'unassigned',
-                });
-            } else {
-                 form.reset({
-                    uid: userToEdit.uid,
-                    name: userToEdit.displayName || '',
-                    email: userToEdit.email || '',
-                    role: userToEdit.role || 'pending',
-                    farmName: '',
-                    farmLocation: '',
-                    mainCrops: '',
-                    assignedAdvisorId: 'unassigned',
-                });
-            }
-            setError(null);
+      if (isOpen && firestore) {
+        const advisorResult = await getAdvisorsAction();
+        if (advisorResult.advisors) {
+          setAdvisors(advisorResult.advisors);
         }
+
+        const userDocRef = doc(firestore, "users", userToEdit.uid);
+        const userDocSnap = await getDoc(userDocRef);
+
+        if (userDocSnap.exists()) {
+          const userData = userDocSnap.data();
+          setFullUserData(userData);
+          form.reset({
+            uid: userToEdit.uid,
+            name: userToEdit.displayName || '',
+            email: userToEdit.email || '',
+            role: userToEdit.role || 'pending',
+            farmName: userData.farmName || '',
+            farmLocation: userData.farmLocation || '',
+            mainCrops: (userData.mainCrops || []).join(', '),
+            assignedAdvisorId: userData.assignedAdvisorId || 'unassigned',
+            // Populate Expert Profile
+            expertTitle: userData.expertProfile?.title || '',
+            expertSpecialty: (userData.expertProfile?.specialties || []).join(', '),
+            expertBio: userData.expertProfile?.bio || '',
+            expertRate: (userData.expertProfile?.hourlyRate || 100).toString(),
+          });
+        } else {
+          form.reset({
+            uid: userToEdit.uid,
+            name: userToEdit.displayName || '',
+            email: userToEdit.email || '',
+            role: userToEdit.role || 'pending',
+            farmName: '',
+            farmLocation: '',
+            mainCrops: '',
+            assignedAdvisorId: 'unassigned',
+            expertTitle: '',
+            expertSpecialty: '',
+            expertBio: '',
+            expertRate: '100',
+          });
+        }
+        setError(null);
+      }
     }
     fetchInitialData();
   }, [userToEdit, form, isOpen, firestore]);
@@ -133,27 +148,49 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
 
     setIsSubmitting(true);
     setError(null);
-    
+
     try {
       const idToken = await currentUser.getIdToken();
-      
+
+      // 1. Standard Update
       const payload = { ...values, idToken };
-      // If the value is 'unassigned', send an empty string to the action to clear the field in Firestore
       if (payload.assignedAdvisorId === 'unassigned') {
         payload.assignedAdvisorId = '';
       }
-      
+
       const result = await updateUserAction(payload);
 
       if (result.error) {
         setError(result.error);
-      } else {
-        toast({
-          title: 'User Updated',
-          description: `User "${values.name}" has been successfully updated.`,
-        });
-        setIsOpen(false);
+        setIsSubmitting(false);
+        return;
       }
+
+      // 2. Expert Profile Update (if Advisor)
+      if (values.role === 'Advisor' || values.role === 'expert') {
+        const { promoteToExpertAction } = await import('@/app/actions/consultation-actions');
+
+        const expertPayload = {
+          title: values.expertTitle,
+          specialty: values.expertSpecialty?.split(',').map(s => s.trim()).filter(Boolean),
+          bio: values.expertBio,
+          hourlyRate: parseInt(values.expertRate || '0'),
+        };
+
+        const expertResult = await promoteToExpertAction(values.uid, expertPayload);
+        if (!expertResult.success) {
+          setError(expertResult.error || 'Failed to update expert profile');
+          setIsSubmitting(false);
+          return;
+        }
+      }
+
+      toast({
+        title: 'User Updated',
+        description: `User "${values.name}" has been successfully updated.`,
+      });
+      setIsOpen(false);
+
     } catch (e: any) {
       setError(e.message || 'An unexpected error occurred.');
     } finally {
@@ -233,7 +270,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                     <SelectContent>
                       <SelectItem value="pending">pending</SelectItem>
                       <SelectItem value="Farmer">Farmer</SelectItem>
-                      <SelectItem value="Advisor">Advisor</SelectItem>
+                      <SelectItem value="Advisor">Advisor (Expert)</SelectItem>
                       <SelectItem value="Moderator">Moderator</SelectItem>
                       <SelectItem value="Sponsor">Sponsor</SelectItem>
                       <SelectItem value="Admin">Admin</SelectItem>
@@ -244,10 +281,76 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
               )}
             />
 
+            {(selectedRole === 'Advisor' || selectedRole === 'expert') && (
+              <div className="rounded-lg border p-4 bg-muted/30 space-y-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <User className="h-4 w-4 text-violet-500" />
+                  <h4 className="font-semibold text-sm">Expert Profile Configuration</h4>
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="expertTitle"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Title</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Senior Agronomist" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="expertRate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Hourly Rate ($)</FormLabel>
+                        <FormControl>
+                          <Input type="number" placeholder="100" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="expertSpecialty"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Specialties</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Soils, Pests (comma sep)" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="expertBio"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Bio</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Brief professional bio..." {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
+
             <hr className="my-4" />
             <h3 className="text-lg font-semibold">CRM Details</h3>
 
-             <FormField
+            <FormField
               control={form.control}
               name="farmName"
               render={({ field }) => (
@@ -261,7 +364,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
               )}
             />
 
-             <FormField
+            <FormField
               control={form.control}
               name="farmLocation"
               render={({ field }) => (
@@ -274,8 +377,8 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                 </FormItem>
               )}
             />
-            
-             <FormField
+
+            <FormField
               control={form.control}
               name="mainCrops"
               render={({ field }) => (
@@ -289,7 +392,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
               )}
             />
 
-             <FormField
+            <FormField
               control={form.control}
               name="assignedAdvisorId"
               render={({ field }) => (
@@ -302,12 +405,12 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                        <SelectItem value="unassigned">Unassigned</SelectItem>
-                        {advisors.map(advisor => (
-                            <SelectItem key={advisor.id} value={advisor.id}>
-                                {advisor.name}
-                            </SelectItem>
-                        ))}
+                      <SelectItem value="unassigned">Unassigned</SelectItem>
+                      {advisors.map(advisor => (
+                        <SelectItem key={advisor.id} value={advisor.id}>
+                          {advisor.name}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                   <FormMessage />

@@ -82,17 +82,23 @@ export async function createRoomAction(userId: string, data: CreateRoomData): Pr
         const roomRef = adminDb.collection('rooms').doc();
         const now = new Date();
 
+
+        // Fetch host details
+        const userDoc = await adminDb.collection('users').doc(userId).get();
+        const userData = userDoc.data();
+        const hostName = userData?.name || userData?.displayName || 'Hidden User';
+        const hostPhotoURL = userData?.avatarUrl || userData?.photoURL || null;
+
         const newRoom = {
             id: roomRef.id,
             title: data.title,
             description: data.description,
-            categoryId: data.categoryId, // assuming string ID stored
-            status: 'live', // default to live for now
+            categoryId: data.categoryId,
+            status: 'live',
             visibility: data.visibility,
             hostId: userId,
-            // Fetch host details? For now, we trust client or let client fill, but simpler to persist minimal info
-            // In real app, fetch user profile to denormalize hostName etc.
-            hostName: 'Host', // Placeholder, ideally fetch from users collection
+            hostName,
+            hostPhotoURL,
             createdAt: now,
             startedAt: now,
             totalParticipants: 1,
