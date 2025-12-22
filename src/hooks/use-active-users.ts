@@ -59,13 +59,12 @@ export function useActiveUsers(maxUsers: number = 10) {
                 return;
             }
 
-            // Get online user IDs, filtering by those the current user follows
+            // Get online user IDs (show all online users, not just followed)
             const onlineUserIds = Object.entries(val)
                 .filter(([id, data]: [string, any]) => {
                     const isOnline = data.state === 'online';
-                    const isFollowed = followingList.length === 0 || followingList.includes(id);
                     const isNotSelf = id !== user?.uid;
-                    return isOnline && isFollowed && isNotSelf;
+                    return isOnline && isNotSelf;
                 })
                 .map(([id]) => id)
                 .slice(0, maxUsers);
