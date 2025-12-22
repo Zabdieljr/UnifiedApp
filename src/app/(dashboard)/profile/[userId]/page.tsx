@@ -169,29 +169,30 @@ export default function UserProfilePage() {
             return;
         }
 
-        if (!firestore) return;
-
-        setIsFollowLoading(true);
 
         try {
-            const currentUserRef = doc(firestore, `users/${currentUser.uid}`);
-            const profileUserRef = doc(firestore, `users/${userId}`);
+            const { followUserAction, unfollowUserAction } = await import('@/app/actions/user-actions');
 
             if (isFollowing) {
                 // Unfollow
-                await updateDoc(currentUserRef, {
-                    following: arrayRemove(userId),
-                    followingCount: increment(-1)
-                });
-                await updateDoc(profileUserRef, {
-                    followers: arrayRemove(currentUser.uid),
-                    followersCount: increment(-1)
-                });
+                // Optimistic update
                 setIsFollowing(false);
                 setProfile(prev => prev ? {
                     ...prev,
                     followersCount: Math.max(0, (prev.followersCount || 0) - 1)
                 } : null);
+
+                const result = await unfollowUserAction(currentUser.uid, userId);
+                if (!result.success) {
+                    // Revert on error
+                    setIsFollowing(true);
+                    setProfile(prev => prev ? {
+                        ...prev,
+                        followersCount: (prev.followersCount || 0) + 1
+                    } : null);
+                    throw new Error(result.error);
+                }
+
                 toast({
                     title: '👋 Unfollowed',
                     description: `You unfollowed ${profile?.name || profile?.displayName || 'this user'}`,
@@ -199,43 +200,49 @@ export default function UserProfilePage() {
                 });
             } else {
                 // Follow
-                await updateDoc(currentUserRef, {
-                    following: arrayUnion(userId),
-                    followingCount: increment(1)
-                });
-                await updateDoc(profileUserRef, {
-                    followers: arrayUnion(currentUser.uid),
-                    followersCount: increment(1)
-                });
+                // Optimistic update
                 setIsFollowing(true);
                 setProfile(prev => prev ? {
                     ...prev,
                     followersCount: (prev.followersCount || 0) + 1
                 } : null);
+
+                const result = await followUserAction(currentUser.uid, userId);
+                if (!result.success) {
+                    // Revert
+                    setIsFollowing(false);
+                    setProfile(prev => prev ? {
+                        ...prev,
+                        followersCount: Math.max(0, (prev.followersCount || 0) - 1)
+                    } : null);
+                    throw new Error(result.error);
+                }
+
                 toast({
                     title: '🎉 Following!',
                     description: `You're now following ${profile?.name || profile?.displayName || 'this user'}`,
                     duration: 2000,
                 });
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Follow error:', error);
             toast({
                 variant: 'destructive',
                 title: 'Error',
-                description: 'Failed to update follow status. Please try again.',
+                description: error.message || 'Failed to update follow status. Please try again.',
             });
         } finally {
             setIsFollowLoading(false);
         }
     };
 
+
     const handleMessage = () => {
         toast({
             title: '💬 Message',
             description: `Starting chat with ${profile?.name || profile?.displayName || 'this user'}...`,
         });
-        // TODO: Navigate to messages/chat
+        router.push(`/messages?userId=${userId}`);
     };
 
     const isSelf = currentUser?.uid === userId;

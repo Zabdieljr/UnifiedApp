@@ -1,0 +1,295 @@
+
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { useUser } from '@/firebase';
+import { getConsultationByIdAction } from '@/app/actions/consultation-actions';
+import { Consultation } from '@/types/video-consultation';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useToast } from '@/hooks/use-toast';
+import {
+    Mic,
+    MicOff,
+    Video,
+    VideoOff,
+    PhoneOff,
+    MonitorUp,
+    MessageSquare,
+    Users,
+    Settings,
+    Shield,
+    Clock,
+    MoreVertical
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export default function VideoCallPage({ params }: { params: { id: string } }) {
+    const { id } = params;
+    const router = useRouter();
+    const { user } = useUser();
+    const { toast } = useToast();
+
+    const [consultation, setConsultation] = useState<Consultation | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [status, setStatus] = useState<'connecting' | 'connected' | 'ended'>('connecting');
+    const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+
+    // Controls
+    const [isMuted, setIsMuted] = useState(false);
+    const [isVideoOff, setIsVideoOff] = useState(false);
+    const [elapsedTime, setElapsedTime] = useState(0);
+
+    const localVideoRef = useRef<HTMLVideoElement>(null);
+
+    // Load Consultation Data
+    useEffect(() => {
+        async function load() {
+            if (!user) return;
+            try {
+                const { consultation, error } = await getConsultationByIdAction(id);
+                if (error || !consultation) {
+                    toast({ title: 'Error', description: 'Consultation not found', variant: 'destructive' });
+                    router.push('/video-consultations');
+                    return;
+                }
+
+                // Verify participant
+                if (consultation.clientId !== user.uid && consultation.consultantId !== user.uid) {
+                    toast({ title: 'Access Denied', description: 'You are not a participant in this call.', variant: 'destructive' });
+                    router.push('/video-consultations');
+                    return;
+                }
+
+                setConsultation(consultation);
+
+                // Simulate connection delay
+                setTimeout(() => setStatus('connected'), 1500);
+
+            } catch (err) {
+                console.error(err);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        load();
+    }, [id, user, router, toast]);
+
+    // Initialize Camera
+    useEffect(() => {
+        async function initCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                setLocalStream(stream);
+                if (localVideoRef.current) {
+                    localVideoRef.current.srcObject = stream;
+                }
+            } catch (err) {
+                console.error('Error accessing media devices:', err);
+                toast({
+                    title: 'Camera Error',
+                    description: 'Could not access camera/microphone. Please check permissions.',
+                    variant: 'destructive'
+                });
+            }
+        }
+
+        if (status !== 'ended') {
+            initCamera();
+        }
+
+        return () => {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+        };
+    }, [status]); // Re-run if status changes, though mainly on mount
+
+    // Timer
+    useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if (status === 'connected') {
+            interval = setInterval(() => {
+                setElapsedTime(prev => prev + 1);
+            }, 1000);
+        }
+        return () => clearInterval(interval);
+    }, [status]);
+
+    const formatTime = (seconds: number) => {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    };
+
+    const handleEndCall = () => {
+        setStatus('ended');
+        if (localStream) {
+            localStream.getTracks().forEach(track => track.stop());
+        }
+        toast({ title: 'Call Ended', description: 'Redirecting to summary...' });
+        setTimeout(() => router.push('/video-consultations'), 2000);
+    };
+
+    const toggleMute = () => {
+        if (localStream) {
+            localStream.getAudioTracks().forEach(track => track.enabled = !isMuted);
+            setIsMuted(!isMuted);
+        }
+    };
+
+    const toggleVideo = () => {
+        if (localStream) {
+            localStream.getVideoTracks().forEach(track => track.enabled = !isVideoOff);
+            setIsVideoOff(!isVideoOff);
+        }
+    };
+
+    if (isLoading) {
+        return (
+            <div className="flex h-screen w-full items-center justify-center bg-zinc-950 text-white">
+                <div className="text-center space-y-4">
+                    <div className="h-16 w-16 rounded-full border-4 border-violet-500 border-t-transparent animate-spin mx-auto" />
+                    <p className="text-lg font-medium text-zinc-400">Loading secure room...</p>
+                </div>
+            </div>
+        );
+    }
+
+    if (!consultation || !user) return null;
+
+    const isClient = user.uid === consultation.clientId;
+    const counterpartName = isClient ? consultation.consultantName : consultation.clientName;
+    const counterpartPhoto = isClient ? consultation.consultantPhotoURL : undefined; // Client photo not stored in consultation obj usually?
+
+    return (
+        <div className="flex h-[calc(100vh-4rem)] flex-col bg-zinc-950 overflow-hidden relative rounded-xl border border-zinc-800 shadow-2xl m-4">
+
+            {/* Header */}
+            <div className="absolute top-0 left-0 right-0 z-10 flex items-center justify-between p-4 bg-gradient-to-b from-black/80 to-transparent">
+                <div className="flex items-center gap-3">
+                    <Shield className="h-5 w-5 text-green-500" />
+                    <div>
+                        <h2 className="font-semibold text-white text-sm shadow-sm">{consultation.topic}</h2>
+                        <div className="flex items-center gap-2 text-xs text-zinc-300">
+                            <span className="flex h-2 w-2 relative">
+                                <span className={cn("animate-ping absolute inline-flex h-full w-full rounded-full opacity-75", status === 'connected' ? "bg-green-400" : "bg-amber-400")}></span>
+                                <span className={cn("relative inline-flex rounded-full h-2 w-2", status === 'connected' ? "bg-green-500" : "bg-amber-500")}></span>
+                            </span>
+                            {status === 'connecting' ? 'Connecting...' : formatTime(elapsedTime)}
+                        </div>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="bg-black/40 text-white border-zinc-700 backdrop-blur-md">
+                        {isClient ? 'Client View' : 'Expert View'}
+                    </Badge>
+                </div>
+            </div>
+
+            {/* Main Video Area (Remote) */}
+            <div className="flex-1 relative flex items-center justify-center bg-zinc-900">
+                {/* Simulated Remote Video Placeholder */}
+                <div className="text-center space-y-6">
+                    <div className="relative mx-auto">
+                        <Avatar className="h-32 w-32 border-4 border-violet-500/30 ring-4 ring-violet-500/10 shadow-2xl">
+                            <AvatarImage src={counterpartPhoto} />
+                            <AvatarFallback className="text-4xl bg-violet-900 text-violet-100">
+                                {counterpartName?.charAt(0)}
+                            </AvatarFallback>
+                        </Avatar>
+                        {status === 'connected' && (
+                            <div className="absolute -bottom-2 -right-2 bg-zinc-800 p-1.5 rounded-full border border-zinc-700">
+                                <MicOff className="h-4 w-4 text-red-500" />
+                            </div>
+                        )}
+                    </div>
+                    <div>
+                        <h3 className="text-2xl font-bold text-white">{counterpartName}</h3>
+                        <p className="text-zinc-400 animate-pulse">
+                            {status === 'connecting' ? 'Joining call...' : 'Waiting for video...'}
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            {/* Local Video (PIP) */}
+            <div className="absolute top-20 right-4 w-48 aspect-video bg-zinc-800 rounded-lg overflow-hidden border border-zinc-700 shadow-2xl ring-1 ring-white/10 group">
+                {localStream ? (
+                    <video
+                        ref={localVideoRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        className={cn("w-full h-full object-cover transform scale-x-[-1]", isVideoOff && "hidden")}
+                    />
+                ) : (
+                    <div className="w-full h-full flex items-center justify-center bg-zinc-800">
+                        <Avatar className="h-12 w-12">
+                            <AvatarFallback>{user.displayName?.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                    </div>
+                )}
+
+                {isVideoOff && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-zinc-800">
+                        <VideoOff className="h-8 w-8 text-zinc-500" />
+                    </div>
+                )}
+
+                <div className="absolute bottom-2 left-2 text-xs font-medium text-white/90 bg-black/50 px-2 py-0.5 rounded backdrop-blur-sm">
+                    You
+                </div>
+            </div>
+
+
+            {/* Controls Bar */}
+            <div className="h-24 bg-zinc-950 border-t border-zinc-800 flex items-center justify-center gap-4 px-8 pb-4">
+
+                <div className="flex items-center gap-4">
+                    <Button
+                        variant={isMuted ? "destructive" : "secondary"}
+                        size="icon"
+                        className="h-14 w-14 rounded-full shadow-lg transition-all"
+                        onClick={toggleMute}
+                    >
+                        {isMuted ? <MicOff className="h-6 w-6" /> : <Mic className="h-6 w-6" />}
+                    </Button>
+
+                    <Button
+                        variant={isVideoOff ? "destructive" : "secondary"}
+                        size="icon"
+                        className="h-14 w-14 rounded-full shadow-lg transition-all"
+                        onClick={toggleVideo}
+                    >
+                        {isVideoOff ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
+                    </Button>
+
+                    <Button variant="ghost" size="icon" className="h-12 w-12 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800">
+                        <MonitorUp className="h-5 w-5" />
+                    </Button>
+
+                    <Button variant="ghost" size="icon" className="h-12 w-12 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800">
+                        <MessageSquare className="h-5 w-5" />
+                    </Button>
+
+                    <div className="w-px h-8 bg-zinc-800 mx-2" />
+
+                    <Button
+                        variant="destructive"
+                        size="icon"
+                        className="h-14 w-14 rounded-full bg-red-600 hover:bg-red-700 shadow-lg glow-red"
+                        onClick={handleEndCall}
+                    >
+                        <PhoneOff className="h-6 w-6" />
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
