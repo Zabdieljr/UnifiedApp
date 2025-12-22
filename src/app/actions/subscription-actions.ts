@@ -1633,3 +1633,236 @@ export async function getRecentSubscribersAction(limit: number = 10): Promise<Re
         return [];
     }
 }
+
+// ============================================
+// Course Purchase Actions
+// ============================================
+
+export interface CoursePurchasePayload {
+    userId: string;
+    courseId: string;
+    courseName: string;
+    price: number;
+    currency?: string;
+    promoCode?: string;
+    paymentMethodId?: string;
+}
+
+export interface CoursePurchaseResult {
+    success: boolean;
+    purchaseId?: string;
+    error?: string;
+    requiresAction?: boolean;
+    clientSecret?: string;
+}
+
+/**
+ * Purchase a course (one-time payment)
+ */
+export async function purchaseCourseAction(
+    payload: CoursePurchasePayload
+): Promise<CoursePurchaseResult> {
+    try {
+        const db = adminDb;
+        const config = await getPaymentConfigAction();
+        const gateway = config.activeGateway;
+
+        // Check if already purchased
+        const existingPurchase = await db
+            .collection('users')
+            .doc(payload.userId)
+            .collection('purchases')
+            .doc(payload.courseId)
+            .get();
+
+        if (existingPurchase.exists) {
+            return { success: false, error: 'Course already purchased' };
+        }
+
+        let finalPrice = payload.price;
+        let appliedPromo: string | null = null;
+
+        // Apply promo code if provided
+        if (payload.promoCode) {
+            const promoResult = await validatePromoCodeAction(payload.promoCode);
+            if (promoResult.valid && promoResult.discount) {
+                finalPrice = payload.price * (1 - promoResult.discount / 100);
+                appliedPromo = payload.promoCode;
+            }
+        }
+
+        // If price is 0 (free with promo), skip payment
+        if (finalPrice <= 0) {
+            const purchaseId = await createCoursePurchaseRecord(db, payload, 0, appliedPromo);
+            return { success: true, purchaseId };
+        }
+
+        // Process payment through gateway
+        const gatewayHandler = getGatewayHandler(gateway);
+
+        // Convert to cents for payment processing
+        const amountInCents = Math.round(finalPrice * 100);
+
+        const paymentResult = await gatewayHandler.chargeOneTime({
+            amount: amountInCents,
+            currency: payload.currency || 'USD',
+            description: `Course purchase: ${payload.courseName}`,
+            customerId: payload.userId,
+            metadata: {
+                courseId: payload.courseId,
+                courseName: payload.courseName,
+                userId: payload.userId,
+                promoCode: appliedPromo,
+            },
+        });
+
+        if (!paymentResult.success) {
+            return {
+                success: false,
+                error: paymentResult.error || 'Payment failed',
+                requiresAction: paymentResult.requiresAction,
+                clientSecret: paymentResult.clientSecret,
+            };
+        }
+
+        // Create purchase record
+        const purchaseId = await createCoursePurchaseRecord(
+            db,
+            payload,
+            finalPrice,
+            appliedPromo,
+            paymentResult.transactionId,
+            gateway
+        );
+
+        // Create enrollment
+        const enrollmentRef = db
+            .collection('users')
+            .doc(payload.userId)
+            .collection('enrollments')
+            .doc(payload.courseId);
+
+        await enrollmentRef.set({
+            userId: payload.userId,
+            courseId: payload.courseId,
+            progress: 0,
+            completedLessons: [],
+            enrolledAt: new Date(),
+            lastAccessedAt: new Date(),
+            isCompleted: false,
+            purchaseId,
+        });
+
+        revalidatePath('/academy');
+        revalidatePath(`/academy/${payload.courseId}`);
+
+        return { success: true, purchaseId };
+    } catch (error: any) {
+        console.error('Course purchase error:', error);
+        return { success: false, error: error.message || 'Purchase failed' };
+    }
+}
+
+/**
+ * Helper to create purchase record
+ */
+async function createCoursePurchaseRecord(
+    db: FirebaseFirestore.Firestore,
+    payload: CoursePurchasePayload,
+    finalPrice: number,
+    promoCode: string | null,
+    transactionId?: string,
+    gateway?: string
+): Promise<string> {
+    const now = new Date();
+    const purchaseRef = db
+        .collection('users')
+        .doc(payload.userId)
+        .collection('purchases')
+        .doc(payload.courseId);
+
+    await purchaseRef.set({
+        courseId: payload.courseId,
+        courseName: payload.courseName,
+        amount: finalPrice,
+        originalPrice: payload.price,
+        currency: payload.currency || 'USD',
+        promoCode,
+        transactionId,
+        gateway: gateway || 'none',
+        status: 'completed',
+        purchasedAt: now,
+    });
+
+    // Also add to invoices
+    await db
+        .collection('users')
+        .doc(payload.userId)
+        .collection('invoices')
+        .add({
+            type: 'course_purchase',
+            courseId: payload.courseId,
+            courseName: payload.courseName,
+            amount: finalPrice,
+            status: 'paid',
+            date: now,
+            plan: `Course: ${payload.courseName}`,
+        });
+
+    return purchaseRef.id;
+}
+
+/**
+ * Check if user has purchased a course
+ */
+export async function hasCoursePurchaseAction(
+    userId: string,
+    courseId: string
+): Promise<boolean> {
+    try {
+        const db = adminDb;
+        const purchaseDoc = await db
+            .collection('users')
+            .doc(userId)
+            .collection('purchases')
+            .doc(courseId)
+            .get();
+
+        return purchaseDoc.exists;
+    } catch (error) {
+        console.error('Check course purchase error:', error);
+        return false;
+    }
+}
+
+/**
+ * Get user's purchased courses
+ */
+export async function getUserPurchasesAction(
+    userId: string
+): Promise<{ courseId: string; courseName: string; purchasedAt: Date; amount: number }[]> {
+    try {
+        const db = adminDb;
+        const snapshot = await db
+            .collection('users')
+            .doc(userId)
+            .collection('purchases')
+            .orderBy('purchasedAt', 'desc')
+            .get();
+
+        if (snapshot.empty) return [];
+
+        return snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                courseId: doc.id,
+                courseName: data.courseName || 'Unknown Course',
+                purchasedAt: data.purchasedAt?.toDate() || new Date(),
+                amount: data.amount || 0,
+            };
+        });
+    } catch (error) {
+        console.error('Get user purchases error:', error);
+        return [];
+    }
+}

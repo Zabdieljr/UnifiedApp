@@ -15,6 +15,10 @@ import { academyService } from '@/services/academy-service';
 import { useFirebase } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
 import {
+    purchaseCourseAction,
+    validatePromoCodeAction,
+} from '@/app/actions/subscription-actions';
+import {
     ArrowLeft,
     CreditCard,
     Lock,
@@ -37,6 +41,7 @@ export default function CourseCheckoutPage({ params }: { params: Promise<{ cours
     const [processing, setProcessing] = useState(false);
     const [promoCode, setPromoCode] = useState('');
     const [discount, setDiscount] = useState(0);
+    const [applyingPromo, setApplyingPromo] = useState(false);
 
     useEffect(() => {
         const loadCourse = async () => {
@@ -57,12 +62,31 @@ export default function CourseCheckoutPage({ params }: { params: Promise<{ cours
     const handleApplyPromo = async () => {
         if (!promoCode.trim()) return;
 
-        // TODO: Integrate with promo code validation action
-        toast({
-            title: 'Promo code applied',
-            description: 'Discount will be applied at checkout.',
-        });
-        setDiscount(10); // Placeholder - replace with actual validation
+        setApplyingPromo(true);
+        try {
+            const result = await validatePromoCodeAction(promoCode);
+            if (result.valid && result.discount) {
+                setDiscount(result.discount);
+                toast({
+                    title: 'Promo code applied!',
+                    description: result.description || `${result.discount}% discount applied.`,
+                });
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Invalid promo code',
+                    description: result.error || 'This code is not valid.',
+                });
+            }
+        } catch (error) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Failed to validate promo code.',
+            });
+        } finally {
+            setApplyingPromo(false);
+        }
     };
 
     const handlePurchase = async () => {
@@ -71,13 +95,36 @@ export default function CourseCheckoutPage({ params }: { params: Promise<{ cours
         setProcessing(true);
 
         try {
-            // TODO: Integrate with payment gateway (Stripe/NMI)
-            // For now, show that payment is required
-            toast({
-                variant: 'destructive',
-                title: 'Payment Required',
-                description: 'Payment gateway integration coming soon. Contact support for access.',
+            const result = await purchaseCourseAction({
+                userId: user.uid,
+                courseId: course.id,
+                courseName: course.title,
+                price: course.price,
+                currency: 'USD',
+                promoCode: promoCode || undefined,
             });
+
+            if (result.success) {
+                toast({
+                    title: 'Purchase successful!',
+                    description: 'You now have access to this course.',
+                });
+                // Redirect to course player
+                window.location.href = `/academy/${courseId}`;
+            } else if (result.requiresAction && result.clientSecret) {
+                // Handle 3D Secure or additional authentication
+                toast({
+                    title: 'Additional verification required',
+                    description: 'Please complete the payment verification.',
+                });
+                // TODO: Implement Stripe 3D Secure flow
+            } else {
+                toast({
+                    variant: 'destructive',
+                    title: 'Purchase failed',
+                    description: result.error || 'Please try again.',
+                });
+            }
         } catch (error: any) {
             toast({
                 variant: 'destructive',

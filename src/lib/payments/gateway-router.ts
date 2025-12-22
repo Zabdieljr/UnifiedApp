@@ -47,6 +47,22 @@ export interface GatewayHandler {
     // Pause/Resume subscription
     pauseSubscription?(subscriptionId: string): Promise<{ success: boolean; error?: string }>;
     resumeSubscription?(subscriptionId: string): Promise<{ success: boolean; error?: string }>;
+
+    // One-time payment (for course purchases)
+    chargeOneTime(params: {
+        amount: number;
+        currency: string;
+        description: string;
+        customerId: string;
+        paymentToken?: string;
+        metadata?: Record<string, any>;
+    }): Promise<{
+        success: boolean;
+        transactionId?: string;
+        error?: string;
+        requiresAction?: boolean;
+        clientSecret?: string;
+    }>;
 }
 
 // In-memory cache for payment config (refreshed from Firestore)

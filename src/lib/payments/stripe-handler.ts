@@ -295,6 +295,69 @@ export class StripeHandler implements GatewayHandler {
             return null;
         }
     }
+
+    /**
+     * Process a one-time payment (for course purchases)
+     */
+    async chargeOneTime(params: {
+        amount: number;
+        currency: string;
+        description: string;
+        customerId: string;
+        paymentToken?: string;
+        metadata?: Record<string, any>;
+    }): Promise<{
+        success: boolean;
+        transactionId?: string;
+        error?: string;
+        requiresAction?: boolean;
+        clientSecret?: string;
+    }> {
+        try {
+            const stripe = getStripe();
+
+            // Create a payment intent
+            const paymentIntent = await stripe.paymentIntents.create({
+                amount: params.amount,
+                currency: params.currency.toLowerCase(),
+                description: params.description,
+                metadata: params.metadata || {},
+                // If we have a payment token (saved card), use it
+                ...(params.paymentToken && {
+                    payment_method: params.paymentToken,
+                    confirm: true,
+                    return_url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+                }),
+            });
+
+            // Check if action is required
+            if (paymentIntent.status === 'requires_action' || paymentIntent.status === 'requires_payment_method') {
+                return {
+                    success: false,
+                    requiresAction: true,
+                    clientSecret: paymentIntent.client_secret!,
+                };
+            }
+
+            if (paymentIntent.status === 'succeeded') {
+                return {
+                    success: true,
+                    transactionId: paymentIntent.id,
+                };
+            }
+
+            return {
+                success: false,
+                error: `Payment status: ${paymentIntent.status}`,
+            };
+        } catch (error: any) {
+            console.error('Stripe chargeOneTime error:', error);
+            return {
+                success: false,
+                error: error.message || 'Payment failed',
+            };
+        }
+    }
 }
 
 /**
