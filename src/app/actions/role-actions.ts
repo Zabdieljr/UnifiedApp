@@ -205,11 +205,16 @@ export async function checkPermissionAction(
         return { hasPermission: false, error: error || 'Role not found.' };
     }
 
-    const permission = role.permissions[feature];
+    // communityActions has a different structure, skip it for view/edit/delete checks
+    if (feature === 'communityActions') {
+        return { hasPermission: false };
+    }
+
+    const permission = role.permissions[feature] as { view: boolean; edit: boolean; delete: boolean } | undefined;
     if (!permission) {
         return { hasPermission: false };
     }
 
-    return { hasPermission: permission[action] };
+    return { hasPermission: permission[action] ?? false };
 }
 
