@@ -169,22 +169,29 @@ export async function getUserConsultationsAction(userId: string): Promise<{ cons
 
 export async function getConsultationByIdAction(consultationId: string): Promise<{ consultation?: Consultation, error?: string }> {
     try {
+        console.log(`[getConsultationById] Looking up: ${consultationId}`);
         const doc = await adminDb.collection('consultations').doc(consultationId).get();
-        if (!doc.exists) return { error: 'Consultation not found' };
+
+        if (!doc.exists) {
+            console.log(`[getConsultationById] NOT FOUND: ${consultationId}`);
+            return { error: 'Consultation not found' };
+        }
+
+        console.log(`[getConsultationById] FOUND: ${consultationId}, status: ${doc.data()?.status}`);
 
         const consultation = {
             id: doc.id,
             ...doc.data(),
-            scheduledAt: doc.data()?.scheduledAt.toDate(),
-            createdAt: doc.data()?.createdAt.toDate(),
-            updatedAt: doc.data()?.updatedAt?.toDate(),
-            startedAt: doc.data()?.startedAt?.toDate(),
-            endedAt: doc.data()?.endedAt?.toDate(),
+            scheduledAt: doc.data()?.scheduledAt?.toDate?.() || new Date(),
+            createdAt: doc.data()?.createdAt?.toDate?.() || new Date(),
+            updatedAt: doc.data()?.updatedAt?.toDate?.(),
+            startedAt: doc.data()?.startedAt?.toDate?.(),
+            endedAt: doc.data()?.endedAt?.toDate?.(),
         } as Consultation;
 
         return { consultation };
     } catch (error: any) {
-        console.error('Error fetching consultation:', error);
+        console.error('[getConsultationById] Error:', error);
         return { error: error.message };
     }
 }
@@ -517,5 +524,87 @@ export async function getConsultantAnalyticsAction(consultantId: string) {
             upcomingCount: 0,
             monthlyEarnings: []
         };
+    }
+}
+
+/**
+ * Create an instant video call (bypasses booking flow)
+ * For admins/testing purposes
+ */
+export async function createInstantCallAction(data: {
+    hostId: string;
+    hostName: string;
+    guestId: string;
+    guestName: string;
+    topic?: string;
+}): Promise<{ success: boolean; consultationId?: string; error?: string }> {
+    try {
+        const now = new Date();
+
+        // Create consultation document
+        const consultationRef = adminDb.collection('consultations').doc();
+        const consultationId = consultationRef.id;
+
+        const consultation: Partial<Consultation> = {
+            id: consultationId,
+            type: 'one-on-one',
+            status: 'waiting', // Ready to join immediately
+            consultantId: data.hostId,
+            consultantName: data.hostName,
+            clientId: data.guestId,
+            clientName: data.guestName,
+            participants: [],
+            scheduledAt: now,
+            duration: 30, // Default 30 min
+            timezone: 'UTC',
+            topic: data.topic || 'Instant Call',
+            isRecordingEnabled: false,
+            createdAt: now,
+            updatedAt: now,
+        };
+
+        await consultationRef.set(consultation);
+
+        // Notify the guest user
+        await createNotificationAction({
+            userId: data.guestId,
+            type: 'consultation_reminder',
+            title: '📞 Incoming Video Call',
+            message: `${data.hostName} is calling you. Join now!`,
+            actionUrl: `/video-consultations/${consultationId}`,
+            metadata: { consultationId }
+        });
+
+        return { success: true, consultationId };
+
+    } catch (error) {
+        console.error('[createInstantCall] Error:', error);
+        return { success: false, error: 'Failed to create instant call' };
+    }
+}
+
+/**
+ * Get users list for the instant call picker
+ */
+export async function getUsersForCallAction(): Promise<{ users: { id: string; name: string; photoURL?: string }[]; error?: string }> {
+    try {
+        // Get up to 50 users (for the picker dropdown)
+        const usersSnapshot = await adminDb.collection('users')
+            .limit(50)
+            .get();
+
+        const users = usersSnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                name: data.name || data.displayName || data.email || 'Unknown User',
+                photoURL: data.photoURL || undefined
+            };
+        });
+
+        return { users };
+    } catch (error) {
+        console.error('[getUsersForCall] Error:', error);
+        return { users: [], error: 'Failed to fetch users' };
     }
 }

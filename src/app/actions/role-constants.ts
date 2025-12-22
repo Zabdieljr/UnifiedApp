@@ -63,6 +63,7 @@ export interface RolePermissions {
     AI: Permission;             // AI features (Consultant, Feed Summary)
     MyPlan: Permission;         // Personal subscription plan management
     ChatBox: Permission;        // Global chat features
+    InstantCall: Permission;    // Admin instant call feature
 
     // Granular community actions (sub-permissions)
     communityActions?: CommunityActions;
@@ -129,6 +130,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: fullAccess,
             MyPlan: fullAccess,
             ChatBox: fullAccess,
+            InstantCall: fullAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -165,6 +167,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            InstantCall: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -201,6 +204,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            InstantCall: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -237,6 +241,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            InstantCall: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -273,6 +278,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            InstantCall: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -309,6 +315,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: noAccess,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            InstantCall: noAccess,
             communityActions: {
                 post: false, comment: false, reply: false, react: true,
                 viewProfiles: true, bookmark: true, follow: false, message: false, report: false,
@@ -348,6 +355,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: noAccess,
             MyPlan: noAccess,
             ChatBox: noAccess,
+            InstantCall: noAccess,
             communityActions: noCommunityActions,
         },
     },

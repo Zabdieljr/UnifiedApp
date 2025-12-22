@@ -213,7 +213,8 @@ export default function VideoConsultationsPage() {
         loadData();
     }, [user]);
 
-    const upcomingConsultations = consultations.filter(c => c.status === 'scheduled' || c.status === 'in-progress');
+    // Include 'waiting' for instant calls that haven't started yet
+    const upcomingConsultations = consultations.filter(c => c.status === 'scheduled' || c.status === 'in-progress' || c.status === 'waiting');
     const pastConsultations = consultations.filter(c => c.status === 'completed' || c.status === 'cancelled');
 
     const handleBook = async (booking: BookingRequest) => {
@@ -274,6 +275,43 @@ export default function VideoConsultationsPage() {
                     </Button>
                 </div>
             </div>
+
+            {/* Incoming Call Banner for "waiting" status consultations */}
+            {upcomingConsultations.filter(c => c.status === 'waiting').map(call => (
+                <motion.div
+                    key={call.id}
+                    initial={{ opacity: 0, y: -20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 p-6 text-white"
+                >
+                    <div className="absolute inset-0">
+                        <div className="absolute inset-0 bg-white/10 animate-pulse" />
+                    </div>
+                    <div className="relative flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-4">
+                            <div className="h-14 w-14 rounded-full bg-white/20 flex items-center justify-center">
+                                <Video className="h-7 w-7 animate-pulse" />
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                    <span className="h-2 w-2 rounded-full bg-white animate-ping" />
+                                    <span className="text-sm font-medium">Incoming Call</span>
+                                </div>
+                                <h3 className="text-xl font-bold">{call.consultantName || 'Someone'} is calling you</h3>
+                                <p className="text-white/80 text-sm">{call.topic}</p>
+                            </div>
+                        </div>
+                        <Button
+                            size="lg"
+                            className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl font-bold"
+                            onClick={() => handleJoinCall(call.id)}
+                        >
+                            <Play className="h-5 w-5" />
+                            Join Now
+                        </Button>
+                    </div>
+                </motion.div>
+            ))}
 
             {/* My Consultations */}
             <Tabs defaultValue="upcoming" className="space-y-6">

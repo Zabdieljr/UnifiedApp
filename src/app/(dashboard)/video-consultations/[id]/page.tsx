@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { getConsultationByIdAction } from '@/app/actions/consultation-actions';
@@ -28,8 +28,8 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export default function VideoCallPage({ params }: { params: { id: string } }) {
-    const { id } = params;
+export default function VideoCallPage({ params }: { params: Promise<{ id: string }> }) {
+    const { id } = use(params);
     const router = useRouter();
     const { user } = useUser();
     const { toast } = useToast();
