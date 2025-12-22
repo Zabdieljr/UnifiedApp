@@ -63,10 +63,14 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
 
   // Use studio config if provided, otherwise use defaults
   const siteName = config?.siteName || 'Premium Select Naturals';
-  const navLinks = config?.navLinks || [
-    { id: '1', label: 'Shop', href: '/shop' },
-    { id: '2', label: 'Community', href: '/community' },
+  // Always include Community link for navigation back to main app
+  const defaultLinks = [
+    { id: 'shop', label: 'Shop', href: '/shop' },
+    { id: 'community', label: 'Community', href: '/community' },
   ];
+  const navLinks = config?.navLinks
+    ? [...config.navLinks.filter(l => l.label !== 'Community'), { id: 'community', label: 'Community', href: '/community' }]
+    : defaultLinks;
 
   return (
 
@@ -113,7 +117,7 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
           <div className="hidden md:block">
             <SearchBar />
           </div>
-          <Link href="/cart">
+          <Link href="/shop/cart">
             <Button variant="ghost" size="icon" className="relative" aria-label="Shopping Cart">
               {isCartLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />

@@ -34,6 +34,7 @@ export function ProductGallery({ product }: ProductGalleryProps) {
           src={mainImage}
           alt={product.name}
           fill
+          priority
           className="object-cover"
           sizes="(max-width: 768px) 100vw, 50vw"
         />
@@ -55,6 +56,7 @@ export function ProductGallery({ product }: ProductGalleryProps) {
                     src={image}
                     alt={`${product.name} thumbnail ${index + 1}`}
                     fill
+                    sizes="(max-width: 768px) 25vw, 15vw"
                     className="object-cover"
                   />
                 </CardContent>

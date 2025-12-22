@@ -95,6 +95,12 @@ service cloud.firestore {
         // Users can only read and write their own bookmarks
         allow read, write: if request.auth.uid == userId;
       }
+
+      // Rules for favorites sub-collection (shop product favorites)
+      match /favorites/{productId} {
+        // Users can only read and write their own favorites
+        allow read, write: if request.auth.uid == userId;
+      }
     }
 
     // Rules for the 'settings' collection (app-wide settings including branding)
@@ -218,6 +224,11 @@ service cloud.firestore {
     // Shop-related collections (keep existing)
     match /site_config/{configId} {
        allow get, list: if true; // Public config for shop theming, etc.
+       // Allow write for owner email or admin role
+       allow write: if request.auth != null && (
+         request.auth.token.email == 'zabdieljr2@gmail.com' || 
+         isAdmin()
+       );
     }
     match /studio_presets/{presetId} {
        allow read, write: if isAdmin();
@@ -225,6 +236,13 @@ service cloud.firestore {
     match /products/{productId} {
        allow get, list: if true; // Anyone can browse products
        allow write: if isAdmin();
+       
+       // Product reviews subcollection
+       match /reviews/{reviewId} {
+         allow get, list: if true; // Anyone can read reviews
+         allow create: if request.auth != null; // Authenticated users can write reviews
+         allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+       }
     }
     match /discounts/{discountId} {
        allow get, list: if request.auth != null; // Authenticated users can check discounts

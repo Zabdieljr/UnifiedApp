@@ -42,5 +42,20 @@ service firebase.storage {
     match /test-uploads/{allPaths=**} {
       allow write: if request.auth != null;
     }
+
+    // Studio uploads (hero images, shop configuration assets)
+    match /studio/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Product images
+    match /products/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Ingredients images
+    match /ingredients/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
   }
 }

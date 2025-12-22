@@ -52,7 +52,7 @@ export default function CartPage() {
       </div>
     );
   }
-  
+
   const shippingCost = subtotal > 100 ? 0 : 5.00;
 
   return (
@@ -72,61 +72,61 @@ export default function CartPage() {
               <CardTitle>Order Summary</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-               <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span>Subtotal</span>
-                    <span>${subtotal.toFixed(2)}</span>
-                  </div>
-                   {discount > 0 && (
-                     <div className="flex justify-between items-center text-green-600">
-                        <span className="flex items-center gap-2">
-                          Discount ({appliedCodes.find(c => c.promoType === 'discount')?.code})
-                          <button onClick={() => removeCode(appliedCodes.find(c => c.promoType === 'discount')!.code)} className="text-muted-foreground hover:text-destructive">
-                            <X className="h-3 w-3" />
-                          </button>
-                        </span>
-                        <span>-${discount.toFixed(2)}</span>
-                     </div>
-                   )}
-                   {giftCardAmount > 0 && (
-                      <div className="flex justify-between items-center text-green-600">
-                        <span className="flex items-center gap-2">
-                          Gift Card ({appliedCodes.find(c => c.promoType === 'gift_card')?.code})
-                          <button onClick={() => removeCode(appliedCodes.find(c => c.promoType === 'gift_card')!.code)} className="text-muted-foreground hover:text-destructive">
-                            <X className="h-3 w-3" />
-                          </button>
-                        </span>
-                        <span>-${giftCardAmount.toFixed(2)}</span>
-                     </div>
-                   )}
-                  <div className="flex justify-between">
-                    <span>Shipping</span>
-                    <span>${shippingCost.toFixed(2)}</span>
-                  </div>
-                  <Separator />
-                  <div className="flex justify-between font-bold text-lg">
-                    <span>Total</span>
-                    <span>${(total + shippingCost).toFixed(2)}</span>
-                  </div>
-               </div>
-                <Separator />
-                <div className="space-y-2">
-                    <label htmlFor="coupon-code" className="text-sm font-medium">Gift card or discount code</label>
-                    <div className="flex space-x-2">
-                        <Input 
-                          id="coupon-code" 
-                          placeholder="Enter code" 
-                          value={couponCode} 
-                          onChange={(e) => setCouponCode(e.target.value)}
-                        />
-                        <Button onClick={handleApplyCode}>Apply</Button>
-                    </div>
+              <div className="space-y-2">
+                <div className="flex justify-between">
+                  <span>Subtotal</span>
+                  <span>${subtotal.toFixed(2)}</span>
                 </div>
+                {discount > 0 && (
+                  <div className="flex justify-between items-center text-green-600">
+                    <span className="flex items-center gap-2">
+                      Discount ({appliedCodes.find(c => c.promoType === 'discount')?.code})
+                      <button onClick={() => removeCode(appliedCodes.find(c => c.promoType === 'discount')!.code)} className="text-muted-foreground hover:text-destructive">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                    <span>-${discount.toFixed(2)}</span>
+                  </div>
+                )}
+                {giftCardAmount > 0 && (
+                  <div className="flex justify-between items-center text-green-600">
+                    <span className="flex items-center gap-2">
+                      Gift Card ({appliedCodes.find(c => c.promoType === 'gift_card')?.code})
+                      <button onClick={() => removeCode(appliedCodes.find(c => c.promoType === 'gift_card')!.code)} className="text-muted-foreground hover:text-destructive">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                    <span>-${giftCardAmount.toFixed(2)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span>Shipping</span>
+                  <span>${shippingCost.toFixed(2)}</span>
+                </div>
+                <Separator />
+                <div className="flex justify-between font-bold text-lg">
+                  <span>Total</span>
+                  <span>${(total + shippingCost).toFixed(2)}</span>
+                </div>
+              </div>
+              <Separator />
+              <div className="space-y-2">
+                <label htmlFor="coupon-code" className="text-sm font-medium">Gift card or discount code</label>
+                <div className="flex space-x-2">
+                  <Input
+                    id="coupon-code"
+                    placeholder="Enter code"
+                    value={couponCode}
+                    onChange={(e) => setCouponCode(e.target.value)}
+                  />
+                  <Button onClick={handleApplyCode}>Apply</Button>
+                </div>
+              </div>
 
             </CardContent>
             <CardFooter>
               <Button asChild size="lg" className="w-full">
-                <Link href="/checkout">Proceed to Checkout</Link>
+                <Link href="/shop/checkout">Proceed to Checkout</Link>
               </Button>
             </CardFooter>
           </Card>
