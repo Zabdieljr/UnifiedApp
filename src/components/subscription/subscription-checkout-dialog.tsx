@@ -16,7 +16,7 @@ import { PaymentMethodSelector } from '@/components/credits/checkout-dialog';
 import { getPaymentMethodsAction } from '@/app/actions/credit-actions';
 import { createSubscriptionAction } from '@/app/actions/subscription-actions';
 import { PaymentMethod } from '@/types/credits';
-import { AlertCircle, Loader2, CheckCirlce } from 'lucide-react';
+import { AlertCircle, Loader2, CheckCircle } from 'lucide-react';
 import { CheckCircle2 } from 'lucide-react';
 
 interface SubscriptionCheckoutDialogProps {

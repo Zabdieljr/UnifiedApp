@@ -8,6 +8,18 @@ export interface Permission {
     delete: boolean;
 }
 
+// Granular community action permissions
+export interface CommunityActions {
+    post: boolean;       // Create new posts
+    comment: boolean;    // Add comments to posts
+    reply: boolean;      // Reply to comments
+    react: boolean;      // Add reactions to posts/comments
+    viewProfiles: boolean; // View other user profiles
+    bookmark: boolean;   // Save/bookmark content
+    follow: boolean;     // Follow other users
+    message: boolean;    // Send direct messages
+}
+
 export interface RolePermissions {
     // Core features
     Dashboard: Permission;
@@ -50,6 +62,9 @@ export interface RolePermissions {
     AI: Permission;             // AI features (Consultant, Feed Summary)
     MyPlan: Permission;         // Personal subscription plan management
     ChatBox: Permission;        // Global chat features
+
+    // Granular community actions (sub-permissions)
+    communityActions?: CommunityActions;
 }
 
 export interface Role {
@@ -67,6 +82,16 @@ const noAccess: Permission = { view: false, edit: false, delete: false };
 const viewOnly: Permission = { view: true, edit: false, delete: false };
 const viewEdit: Permission = { view: true, edit: true, delete: false };
 const fullAccess: Permission = { view: true, edit: true, delete: true };
+
+// Helper for community actions
+const allCommunityActions: CommunityActions = {
+    post: true, comment: true, reply: true, react: true,
+    viewProfiles: true, bookmark: true, follow: true, message: true,
+};
+const noCommunityActions: CommunityActions = {
+    post: false, comment: false, reply: false, react: false,
+    viewProfiles: false, bookmark: false, follow: false, message: false,
+};
 
 // Default roles configuration
 export const DEFAULT_ROLES: Role[] = [
@@ -103,6 +128,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: fullAccess,
             MyPlan: fullAccess,
             ChatBox: fullAccess,
+            communityActions: allCommunityActions,
         },
     },
     {
@@ -138,6 +164,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            communityActions: allCommunityActions,
         },
     },
     {
@@ -173,6 +200,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            communityActions: allCommunityActions,
         },
     },
     {
@@ -208,6 +236,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            communityActions: allCommunityActions,
         },
     },
     {
@@ -243,6 +272,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: viewOnly,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            communityActions: allCommunityActions,
         },
     },
     {
@@ -278,6 +308,10 @@ export const DEFAULT_ROLES: Role[] = [
             AI: noAccess,
             MyPlan: viewEdit,
             ChatBox: viewEdit,
+            communityActions: {
+                post: false, comment: false, reply: false, react: true,
+                viewProfiles: true, bookmark: true, follow: false, message: false,
+            },
         },
     },
     {
@@ -313,6 +347,7 @@ export const DEFAULT_ROLES: Role[] = [
             AI: noAccess,
             MyPlan: noAccess,
             ChatBox: noAccess,
+            communityActions: noCommunityActions,
         },
     },
 ];
