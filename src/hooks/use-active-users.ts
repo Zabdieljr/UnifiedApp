@@ -1,0 +1,80 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { ref, onValue } from 'firebase/database';
+import { doc, getDoc } from 'firebase/firestore';
+import { rtdb, useFirestore } from '@/firebase';
+
+export interface ActiveUser {
+    id: string;
+    name: string;
+    avatar?: string;
+    online: boolean;
+}
+
+/**
+ * Hook to fetch and subscribe to active (online) users from Realtime Database presence
+ */
+export function useActiveUsers(maxUsers: number = 10) {
+    const firestore = useFirestore();
+    const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        if (!rtdb || !firestore) {
+            setIsLoading(false);
+            return;
+        }
+
+        const presenceRef = ref(rtdb, 'presence');
+
+        const unsubscribe = onValue(presenceRef, async (snapshot) => {
+            const val = snapshot.val();
+            if (!val) {
+                setActiveUsers([]);
+                setIsLoading(false);
+                return;
+            }
+
+            // Get online user IDs
+            const onlineUserIds = Object.entries(val)
+                .filter(([_, data]: [string, any]) => data.state === 'online')
+                .map(([id]) => id)
+                .slice(0, maxUsers);
+
+            if (onlineUserIds.length === 0) {
+                setActiveUsers([]);
+                setIsLoading(false);
+                return;
+            }
+
+            // Fetch user details from Firestore
+            try {
+                const userPromises = onlineUserIds.map(async (uid) => {
+                    const userDoc = await getDoc(doc(firestore, 'users', uid));
+                    if (userDoc.exists()) {
+                        const data = userDoc.data();
+                        return {
+                            id: uid,
+                            name: data.displayName || data.name || 'User',
+                            avatar: data.photoURL || data.avatarUrl || '',
+                            online: true,
+                        };
+                    }
+                    return null;
+                });
+
+                const users = (await Promise.all(userPromises)).filter(Boolean) as ActiveUser[];
+                setActiveUsers(users);
+            } catch (error) {
+                console.error('[useActiveUsers] Error fetching user details:', error);
+            }
+
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [firestore, maxUsers]);
+
+    return { activeUsers, isLoading };
+}

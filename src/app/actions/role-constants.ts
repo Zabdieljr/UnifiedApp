@@ -18,6 +18,7 @@ export interface CommunityActions {
     bookmark: boolean;   // Save/bookmark content
     follow: boolean;     // Follow other users
     message: boolean;    // Send direct messages
+    report: boolean;     // Report content/users
 }
 
 export interface RolePermissions {
@@ -86,11 +87,11 @@ const fullAccess: Permission = { view: true, edit: true, delete: true };
 // Helper for community actions
 const allCommunityActions: CommunityActions = {
     post: true, comment: true, reply: true, react: true,
-    viewProfiles: true, bookmark: true, follow: true, message: true,
+    viewProfiles: true, bookmark: true, follow: true, message: true, report: true,
 };
 const noCommunityActions: CommunityActions = {
     post: false, comment: false, reply: false, react: false,
-    viewProfiles: false, bookmark: false, follow: false, message: false,
+    viewProfiles: false, bookmark: false, follow: false, message: false, report: false,
 };
 
 // Default roles configuration
@@ -310,7 +311,7 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             communityActions: {
                 post: false, comment: false, reply: false, react: true,
-                viewProfiles: true, bookmark: true, follow: false, message: false,
+                viewProfiles: true, bookmark: true, follow: false, message: false, report: false,
             },
         },
     },

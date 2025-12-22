@@ -90,6 +90,7 @@ const COMMUNITY_ACTIONS: { key: keyof CommunityActions; label: string }[] = [
     { key: 'bookmark', label: 'Bookmark Content' },
     { key: 'follow', label: 'Follow Users' },
     { key: 'message', label: 'Send Messages' },
+    { key: 'report', label: 'Report Content' },
 ];
 
 // Default empty permissions
@@ -100,7 +101,7 @@ const getEmptyPermissions = (): RolePermissions => {
     });
     permissions.communityActions = {
         post: false, comment: false, reply: false, react: false,
-        viewProfiles: false, bookmark: false, follow: false, message: false,
+        viewProfiles: false, bookmark: false, follow: false, message: false, report: false,
     };
     return permissions as RolePermissions;
 };
