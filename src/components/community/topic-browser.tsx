@@ -109,7 +109,7 @@ function TopicPill({
   );
 }
 
-export function TopicBrowser() {
+export function TopicBrowser({ action }: { action?: React.ReactNode }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [topicTree, setTopicTree] = useState<Topic[]>([]);
@@ -170,14 +170,14 @@ export function TopicBrowser() {
   }
 
   return (
-    <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-muted-foreground/10 -mx-4 px-4 py-3 md:-mx-6 md:px-6">
-      <ScrollArea className="w-full">
+    <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-muted-foreground/10 -mx-4 px-4 py-3 md:-mx-6 md:px-6 flex items-center justify-between gap-4">
+      <ScrollArea className="flex-1">
         <div className="flex items-center gap-2">
           {/* Home / All Topics button */}
           <button
             onClick={() => handleTopicSelect('all')}
             className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-full font-medium text-sm transition-all duration-300",
+              "flex items-center gap-2 px-4 py-2 rounded-full font-medium text-sm transition-all duration-300 shrink-0",
               "hover:scale-105 active:scale-95",
               !selectedTopicId || selectedTopicId === 'all'
                 ? "bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-md"
@@ -204,7 +204,7 @@ export function TopicBrowser() {
 
           {/* Divider */}
           {currentPath.length > 0 && childrenOfCurrent.length > 0 && (
-            <div className="h-6 w-px bg-gradient-to-b from-transparent via-muted-foreground/30 to-transparent mx-2" />
+            <div className="h-6 w-px bg-gradient-to-b from-transparent via-muted-foreground/30 to-transparent mx-2 shrink-0" />
           )}
 
           {/* Child topics */}
@@ -220,6 +220,11 @@ export function TopicBrowser() {
         </div>
         <ScrollBar orientation="horizontal" className="invisible" />
       </ScrollArea>
+      {action && (
+        <div className="shrink-0">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

@@ -1550,6 +1550,7 @@ export async function createPostAction(formData: FormData) {
     const topicId = formData.get('topicId') as string;
     const embedUrl = formData.get('embedUrl') as string;
     const mediaUrls = formData.getAll('mediaUrls[]');
+    const mediaTypes = formData.getAll('mediaTypes[]');
     const resharedFromId = formData.get('resharedFromId') as string;
 
 
@@ -1561,23 +1562,31 @@ export async function createPostAction(formData: FormData) {
         const decodedToken = await adminAuth.verifyIdToken(idToken);
         const user = await adminAuth.getUser(decodedToken.uid);
 
-        const topicPath = await findTopicPath(topicId);
+        // Check if topicId is valid direclty first
+        let topicPath: string[] = [];
+        try {
+            topicPath = await findTopicPath(topicId);
+        } catch (err) {
+            console.error('Error finding topic path:', err);
+            // Fallback to just the topicId if path lookup fails to avoid crashing
+            topicPath = [topicId];
+        }
 
         if (topicPath.length === 0) {
-            return { error: `Failed to find topic hierarchy for ID: ${topicId}. Post cannot be created.` };
+            // Should not happen with fallback, but safe check
+            topicPath = [topicId];
         }
 
         const media: MediaItem[] = [];
 
-        mediaUrls.forEach(url => {
-            const file = formData.getAll('mediaFiles[]').find(f => (f as File).name);
+        mediaUrls.forEach((url, index) => {
+            const typeStr = mediaTypes[index] as string || '';
             let type: MediaItem['type'] = 'image';
-            if (file instanceof global.File) {
-                if (file.type.startsWith('image/')) type = 'image';
-                else if (file.type.startsWith('video/')) type = 'video';
-                else if (file.type === 'application/pdf') type = 'pdf';
-                else if (file.type.startsWith('audio/')) type = 'audio';
-            }
+            if (typeStr.startsWith('image/')) type = 'image';
+            else if (typeStr.startsWith('video/')) type = 'video';
+            else if (typeStr === 'application/pdf') type = 'pdf';
+            else if (typeStr.startsWith('audio/')) type = 'audio';
+
             media.push({ url: url as string, type });
         });
 
