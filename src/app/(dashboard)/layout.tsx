@@ -90,11 +90,11 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                 return;
             }
             onDisconnect(userStatusDatabaseRef).set({
-                isOnline: false,
+                state: 'offline',
                 lastSeen: serverTimestamp(),
             }).then(() => {
                 set(userStatusDatabaseRef, {
-                    isOnline: true,
+                    state: 'online',
                     lastSeen: serverTimestamp(),
                 });
             });
@@ -114,7 +114,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                 try {
                     const userStatusDatabaseRef = ref(rtdb, '/presence/' + user.uid);
                     await set(userStatusDatabaseRef, {
-                        isOnline: false,
+                        state: 'offline',
                         lastSeen: serverTimestamp(),
                     });
                 } catch (presenceError) {

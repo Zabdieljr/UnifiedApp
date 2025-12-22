@@ -59,10 +59,11 @@ export function useActiveUsers(maxUsers: number = 10) {
                 return;
             }
 
-            // Get online user IDs (show all online users, not just followed)
+            // Get online user IDs (check both data formats for backwards compatibility)
             const onlineUserIds = Object.entries(val)
                 .filter(([id, data]: [string, any]) => {
-                    const isOnline = data.state === 'online';
+                    // Support both formats: { state: 'online' } and { isOnline: true }
+                    const isOnline = data.state === 'online' || data.isOnline === true;
                     const isNotSelf = id !== user?.uid;
                     return isOnline && isNotSelf;
                 })
