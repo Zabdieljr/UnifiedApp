@@ -286,7 +286,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
               )}
             />
 
-            {(selectedRole === 'Advisor' || selectedRole === 'expert') && (
+            {selectedRole === 'Advisor' && (
               <div className="rounded-lg border p-4 bg-muted/30 space-y-4">
                 <div className="flex items-center gap-2 mb-2">
                   <User className="h-4 w-4 text-violet-500" />
