@@ -40,7 +40,7 @@ const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['Admin', 'Farmer', 'Advisor', 'Moderator', 'Sponsor', 'pending']),
+  role: z.string().default('pending'),
 });
 
 export function AddUserDialog() {
@@ -63,7 +63,7 @@ export function AddUserDialog() {
     setError(null);
     try {
       const result = await createUserAction(values);
-       if (result.error) {
+      if (result.error) {
         setError(result.error);
       } else {
         setIsOpen(false);
@@ -71,9 +71,9 @@ export function AddUserDialog() {
         // Here you might want to trigger a re-fetch of the users list
       }
     } catch (e) {
-        setError('An unexpected error occurred.');
+      setError('An unexpected error occurred.');
     } finally {
-        setIsSubmitting(false);
+      setIsSubmitting(false);
     }
   }
 
@@ -140,9 +140,9 @@ export function AddUserDialog() {
                 </FormItem>
               )}
             />
-            
+
             <DialogFooter>
-               <DialogClose asChild>
+              <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Cancel
                 </Button>

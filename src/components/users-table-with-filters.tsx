@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { UsersTable, UserData } from '@/components/users-table';
 import { Input } from '@/components/ui/input';
 import {
@@ -12,19 +12,33 @@ import {
 } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Search, X, Download } from 'lucide-react';
+import { getRolesAction } from '@/app/actions/role-actions';
+import { Role } from '@/app/actions/role-constants';
 
 interface UsersTableWithFiltersProps {
     users: UserData[];
     showExport?: boolean;
 }
 
-const ROLES = ['All', 'Admin', 'Advisor', 'Moderator', 'Farmer', 'Sponsor', 'pending'] as const;
 const STATUSES = ['All', 'Enabled', 'Disabled'] as const;
 
 export function UsersTableWithFilters({ users, showExport = true }: UsersTableWithFiltersProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [roleFilter, setRoleFilter] = useState<string>('All');
     const [statusFilter, setStatusFilter] = useState<string>('All');
+    const [availableRoles, setAvailableRoles] = useState<string[]>(['All']);
+
+    // Fetch roles dynamically
+    useEffect(() => {
+        async function fetchRoles() {
+            const result = await getRolesAction();
+            if (result.roles) {
+                const roleNames = ['All', ...result.roles.map((r: Role) => r.name)];
+                setAvailableRoles(roleNames);
+            }
+        }
+        fetchRoles();
+    }, []);
 
     const filteredUsers = useMemo(() => {
         return users.filter(user => {
@@ -99,7 +113,7 @@ export function UsersTableWithFilters({ users, showExport = true }: UsersTableWi
                         <SelectValue placeholder="Role" />
                     </SelectTrigger>
                     <SelectContent>
-                        {ROLES.map(role => (
+                        {availableRoles.map(role => (
                             <SelectItem key={role} value={role}>
                                 {role === 'All' ? 'All Roles' : role}
                             </SelectItem>
