@@ -38,6 +38,7 @@ export function MediaViewer({ src, type, alt, className }: MediaViewerProps) {
                             src={src}
                             alt={alt || 'Media content'}
                             fill
+                            sizes="(max-width: 768px) 100vw, 300px"
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                     ) : (
@@ -88,6 +89,7 @@ export function MediaViewer({ src, type, alt, className }: MediaViewerProps) {
                                 src={src}
                                 alt={alt || ''}
                                 fill
+                                sizes="100vw"
                                 className="object-contain"
                                 quality={100}
                             />

@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Check, CheckCheck, Trash2, Smile } from 'lucide-react';
+import { Check, CheckCheck, Trash2, Smile, Reply } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Popover,
@@ -25,6 +25,7 @@ interface ChatBubbleProps {
     showTail?: boolean;
     reactions?: Record<string, Record<string, boolean>>;
     onReact?: (reaction: string) => void;
+    onReply?: () => void;
     onDelete?: () => void;
     className?: string;
 }
@@ -198,22 +199,36 @@ export function ChatBubble({
                                 </motion.button>
                             ))}
                         </div>
+                        <div className="h-px bg-border my-1" />
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full justify-start text-muted-foreground hover:text-foreground"
+                            onClick={() => {
+                                if (typeof onReply === 'function') {
+                                    onReply();
+                                }
+                                setShowReactions(false);
+                            }}
+                        >
+                            <Reply className="mr-2 h-4 w-4" />
+                            Reply
+                        </Button>
                         {isSentByMe && onDelete && (
-                            <>
-                                <div className="h-px bg-border my-1" />
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10"
-                                    onClick={() => {
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10"
+                                onClick={() => {
+                                    if (typeof onDelete === 'function') {
                                         onDelete();
-                                        setShowReactions(false);
-                                    }}
-                                >
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
-                                </Button>
-                            </>
+                                    }
+                                    setShowReactions(false);
+                                }}
+                            >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                            </Button>
                         )}
                     </PopoverContent>
                 </Popover>
@@ -249,7 +264,7 @@ export function ChatBubble({
                     </motion.div>
                 )}
             </AnimatePresence>
-        </motion.div>
+        </motion.div >
     );
 }
 

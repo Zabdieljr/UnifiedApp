@@ -149,7 +149,7 @@ export default function AcademyPage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
                         >
-                            <CourseCard course={course} />
+                            <CourseCard course={course} priority={index < 4} />
                         </motion.div>
                     ))}
                 </div>
