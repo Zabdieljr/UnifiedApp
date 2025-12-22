@@ -40,12 +40,14 @@ const formSchema = z.object({
     description: z.string().min(10, 'Description must be at least 10 characters.'),
 });
 
-// All available features/permissions
+// All available features/permissions (must match RolePermissions interface)
 const FEATURES: (keyof RolePermissions)[] = [
     'Dashboard',
+    'Community',
     'CRM',
     'Contents',
     'Topics',
+    'Moon Phase',
     'Pests',
     'Pest ID',
     'Consultations',
@@ -54,8 +56,10 @@ const FEATURES: (keyof RolePermissions)[] = [
     'Media',
     'Users',
     'Settings',
-    'Community',
-    'Moon Phase',
+    'LiveStreaming',
+    'Academy',
+    'Shop',
+    'Credits',
 ];
 
 // Default empty permissions
