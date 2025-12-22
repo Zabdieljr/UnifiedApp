@@ -1,4 +1,3 @@
-
 'use client';
 
 import Link from 'next/link';
@@ -16,28 +15,29 @@ import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { useUser } from '@/firebase';
 
 // Navigation links with permission requirements
-const allLinks: { href: string; label: string; icon: any; permission: PermissionKey }[] = [
+// Each link maps to a permission key from RolePermissions
+const allLinks: { href: string; label: string; icon: any; permission: PermissionKey; alwaysShow?: boolean }[] = [
   { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
   { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
-  { href: '/messages', label: 'Messages', icon: Mail, permission: 'Community' }, // Direct messages
-  { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Dashboard' }, // Notifications
-  { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark, permission: 'Dashboard' }, // Saved items
-  { href: '/members', label: 'Members', icon: UserSearch, permission: 'Community' }, // Member directory
-  { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'LiveStreaming' }, // Live audio rooms
-  { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' }, // Live video streams
-  { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'Consultations' }, // Live video consultations
-  { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' }, // Credits & billing
-  { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard' }, // Subscription plans
-  { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard' }, // Subscription management
-  { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' }, // Shop
-  { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' }, // Academy
-  { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Users' }, // Creator analytics
-  { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' }, // Subscription management
-  { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Users' }, // Analytics - Admin/Advisor only
-  { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Community' }, // Needs delete permission
+  { href: '/messages', label: 'Messages', icon: Mail, permission: 'Messages' },
+  { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Notifications' },
+  { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark, permission: 'Bookmarks' },
+  { href: '/members', label: 'Members', icon: UserSearch, permission: 'Members' },
+  { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'LiveStreaming' },
+  { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' },
+  { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'VideoCalls' },
+  { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' },
+  { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard', alwaysShow: true },
+  { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard', alwaysShow: true },
+  { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' },
+  { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' },
+  { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Analytics' },
+  { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' },
+  { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Analytics' },
+  { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Moderation' },
   { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
-  { href: '/ai-consultant', label: 'AI Consultant', icon: Bot, permission: 'Consultations' },
-  { href: '/ai-summary', label: 'AI Feed Summary', icon: Zap, permission: 'Community' },
+  { href: '/ai-consultant', label: 'AI Consultant', icon: Bot, permission: 'AI' },
+  { href: '/ai-summary', label: 'AI Feed Summary', icon: Zap, permission: 'AI' },
   { href: '/contents', label: 'Contents', icon: FileText, permission: 'Contents' },
   { href: '/topics', label: 'Topics', icon: TopicIcon, permission: 'Topics' },
   { href: '/moon-phase', label: 'Moon Phase', icon: Moon, permission: 'Moon Phase' },
@@ -51,9 +51,8 @@ const allLinks: { href: string; label: string; icon: any; permission: Permission
   { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'Users' },
   { href: '/users/security', label: 'Security Center', icon: ShieldAlert, permission: 'Users' },
   { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Users' },
-  { href: '/settings', label: 'Settings', icon: Settings, permission: 'Settings' },
+  { href: '/settings', label: 'Settings', icon: Settings, permission: 'Settings', alwaysShow: true },
 ];
-
 
 // Links that require delete permission (moderation features)
 const deletePermissionRequired = ['/community/reports'];
@@ -66,6 +65,9 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
 
   // Filter links based on permissions
   const links = allLinks.filter(link => {
+    // Always show Settings
+    if (link.alwaysShow) return true;
+
     // Check if user has view permission for this feature
     if (!hasPermission(link.permission, 'view')) {
       return false;
@@ -108,4 +110,3 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
     </>
   );
 }
-

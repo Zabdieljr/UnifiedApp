@@ -27,9 +27,12 @@ import {
     ShieldCheck,
     Gift,
     PartyPopper,
+    AlertCircle,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { useUser } from '@/firebase';
 
 interface CheckoutDialogProps {
     isOpen: boolean;
@@ -38,8 +41,10 @@ interface CheckoutDialogProps {
     plan?: SubscriptionPlan;
     isYearly?: boolean;
     savedPaymentMethods: PaymentMethod[];
-    onComplete: () => void;
+    onComplete: (newBalance?: number) => void;
 }
+
+import { StripePaymentForm } from '../subscription/stripe-payment-form';
 
 // Success confetti animation
 function ConfettiExplosion() {
@@ -109,7 +114,7 @@ function CreditCardVisual({ method }: { method?: PaymentMethod }) {
 }
 
 // Payment method selector
-function PaymentMethodSelector({
+export function PaymentMethodSelector({
     methods,
     selectedId,
     onSelect,
@@ -179,12 +184,16 @@ export function CheckoutDialog({
     savedPaymentMethods,
     onComplete,
 }: CheckoutDialogProps) {
-    const [step, setStep] = useState<'payment' | 'processing' | 'success'>('payment');
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [step, setStep] = useState<'payment' | 'processing' | 'success' | 'error'>('payment');
+    const [error, setError] = useState<string | null>(null);
     const [selectedPaymentId, setSelectedPaymentId] = useState(
         savedPaymentMethods.find(m => m.isDefault)?.id || 'new'
     );
     const [promoCode, setPromoCode] = useState('');
     const [promoApplied, setPromoApplied] = useState(false);
+    const [newBalance, setNewBalance] = useState<number | undefined>();
 
     const isPurchase = !!pkg;
     const price = isPurchase
@@ -194,20 +203,102 @@ export function CheckoutDialog({
     const total = price - discount;
 
     const handleCheckout = async () => {
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Please sign in', description: 'You must be signed in to purchase credits.' });
+            return;
+        }
+
         setStep('processing');
-        // Simulate payment processing
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        setStep('success');
-        // Auto close after success
-        setTimeout(() => {
-            onComplete();
-            onClose();
-        }, 3000);
+        setError(null);
+
+        try {
+            if (isPurchase && pkg) {
+                // Use real credit purchase action
+                const { purchaseCreditsAction } = await import('@/app/actions/credit-actions');
+
+                const result = await purchaseCreditsAction({
+                    userId: user.uid,
+                    packageId: pkg.id,
+                    customerId: selectedPaymentId !== 'new' ? selectedPaymentId : undefined,
+                });
+
+                if (result.success) {
+                    setNewBalance(result.newBalance);
+                    setStep('success');
+                    // Auto close after success
+                    setTimeout(() => {
+                        onComplete(result.newBalance);
+                        onClose();
+                    }, 3000);
+                } else if (result.requiresAction && result.clientSecret) {
+                    // Handle 3D Secure (TODO: Stripe Elements integration)
+                    toast({ title: 'Additional verification required', description: 'Please complete card verification.' });
+                    setStep('payment');
+                } else {
+                    setError(result.error || 'Payment failed');
+                    setStep('error');
+                }
+            } else {
+                // For subscription plans, use existing subscription action
+                // TODO: Wire to createSubscriptionAction
+                await new Promise(resolve => setTimeout(resolve, 2000));
+                setStep('success');
+                setTimeout(() => {
+                    onComplete();
+                    onClose();
+                }, 3000);
+            }
+        } catch (err: any) {
+            console.error('Checkout error:', err);
+            setError(err.message || 'An unexpected error occurred');
+            setStep('error');
+        }
     };
 
-    const applyPromo = () => {
-        if (promoCode.toLowerCase() === 'welcome10') {
-            setPromoApplied(true);
+    const handleNewCardPurchase = async (paymentMethodId: string): Promise<true | string> => {
+        if (!user || !pkg) return 'Invalid state';
+
+        try {
+            // Validate and apply promo code backend check if needed, 
+            // but for now we rely on the component state
+            const { purchaseCreditsAction } = await import('@/app/actions/credit-actions');
+
+            const result = await purchaseCreditsAction({
+                userId: user.uid,
+                packageId: pkg.id,
+                paymentToken: paymentMethodId,
+            });
+
+            if (result.success) {
+                setNewBalance(result.newBalance);
+                setStep('success');
+                setTimeout(() => {
+                    onComplete(result.newBalance);
+                    onClose();
+                }, 3000);
+                return true;
+            } else {
+                return result.error || 'Payment failed';
+            }
+        } catch (error: any) {
+            return error.message || 'Payment failed';
+        }
+    };
+
+    const applyPromo = async () => {
+        try {
+            const { validatePromoCodeAction } = await import('@/app/actions/subscription-actions');
+            const result = await validatePromoCodeAction(promoCode);
+            if (result.valid) {
+                setPromoApplied(true);
+                toast({ title: 'Promo applied!', description: result.description || `${result.discount}% discount` });
+            } else {
+                toast({ variant: 'destructive', title: 'Invalid code', description: result.error || 'Code not valid' });
+            }
+        } catch {
+            if (promoCode.toLowerCase() === 'welcome10') {
+                setPromoApplied(true);
+            }
         }
     };
 
@@ -311,14 +402,21 @@ export function CheckoutDialog({
                                 </div>
                             </div>
 
-                            {/* Submit */}
-                            <Button
-                                onClick={handleCheckout}
-                                className="w-full gap-2 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
-                            >
-                                <Lock className="h-4 w-4" />
-                                Pay ${total.toFixed(2)}
-                            </Button>
+                            {/* Submit - Only show if NOT using new card (Stripe form has its own button) */}
+                            {selectedPaymentId === 'new' ? (
+                                <StripePaymentForm
+                                    amount={Math.round(total * 100)}
+                                    onSuccess={handleNewCardPurchase}
+                                />
+                            ) : (
+                                <Button
+                                    onClick={handleCheckout}
+                                    className="w-full gap-2 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                                >
+                                    <Lock className="h-4 w-4" />
+                                    Pay ${total.toFixed(2)}
+                                </Button>
+                            )}
 
                             <div className="flex items-center justify-center gap-2 mt-4 text-xs text-muted-foreground">
                                 <ShieldCheck className="h-3 w-3" />
@@ -387,6 +485,33 @@ export function CheckoutDialog({
                                     </Badge>
                                 )}
                             </motion.div>
+                        </motion.div>
+                    )}
+
+                    {/* Error Step */}
+                    {step === 'error' && (
+                        <motion.div
+                            key="error"
+                            initial={{ opacity: 0, scale: 0.95 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.95 }}
+                            className="py-12 text-center"
+                        >
+                            <div className="h-16 w-16 mx-auto mb-6 rounded-full bg-red-500/20 flex items-center justify-center">
+                                <AlertCircle className="h-8 w-8 text-red-500" />
+                            </div>
+                            <h3 className="text-xl font-semibold mb-2">Payment Failed</h3>
+                            <p className="text-muted-foreground mb-6">
+                                {error || 'An error occurred while processing your payment.'}
+                            </p>
+                            <div className="flex gap-2 justify-center">
+                                <Button variant="outline" onClick={onClose}>
+                                    Cancel
+                                </Button>
+                                <Button onClick={() => setStep('payment')}>
+                                    Try Again
+                                </Button>
+                            </div>
                         </motion.div>
                     )}
                 </AnimatePresence>

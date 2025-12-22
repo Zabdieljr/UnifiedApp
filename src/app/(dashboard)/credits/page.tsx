@@ -158,6 +158,7 @@ export default function CreditsPage() {
     const [selectedPackage, setSelectedPackage] = useState<CreditPackage | undefined>();
     const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | undefined>();
     const [isYearly, setIsYearly] = useState(false);
+    const [activeTab, setActiveTab] = useState('overview');
 
     // Load data
     useEffect(() => {
@@ -206,17 +207,17 @@ export default function CreditsPage() {
         setCheckoutOpen(true);
     };
 
-    const handleCheckoutComplete = () => {
+    const handleCheckoutComplete = (newBalance?: number) => {
         if (selectedPackage && wallet) {
-            const newBalance = wallet.balance + selectedPackage.credits + selectedPackage.bonusCredits;
-            setWallet({ ...wallet, balance: newBalance });
+            const updatedBalance = newBalance ?? (wallet.balance + selectedPackage.credits + selectedPackage.bonusCredits);
+            setWallet({ ...wallet, balance: updatedBalance });
 
             const newTx: CreditTransaction = {
                 id: `tx-${Date.now()}`,
                 userId: 'current-user',
                 type: 'purchase',
                 amount: selectedPackage.credits + selectedPackage.bonusCredits,
-                balance: newBalance,
+                balance: updatedBalance,
                 description: `Purchased ${selectedPackage.name} Pack`,
                 metadata: { packageId: selectedPackage.id },
                 createdAt: new Date(),
@@ -260,7 +261,7 @@ export default function CreditsPage() {
                 </div>
             </div>
 
-            <Tabs defaultValue="overview" className="space-y-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
                 <TabsList>
                     <TabsTrigger value="overview" className="gap-2">
                         <Sparkles className="h-4 w-4" />
@@ -292,7 +293,7 @@ export default function CreditsPage() {
                                 <CreditWalletDisplay
                                     wallet={wallet}
                                     transactions={transactions}
-                                    onTopUp={() => router.push('/credits?tab=shop')}
+                                    onTopUp={() => setActiveTab('shop')}
                                     onViewHistory={() => { }}
                                 />
                             </motion.div>

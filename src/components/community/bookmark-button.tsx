@@ -5,7 +5,7 @@ import { useState, useOptimistic, startTransition } from 'react';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { Bookmark, BookmarkCheck, Loader2 } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Loader2, Crown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import {
@@ -14,6 +14,8 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useSubscription } from '@/context/subscription-context';
+import Link from 'next/link';
 
 interface BookmarkButtonProps {
     postId: string;
@@ -31,8 +33,12 @@ export function BookmarkButton({
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { canUseFeature } = useSubscription();
     const [isLoading, setIsLoading] = useState(false);
     const [bookmarked, setBookmarked] = useState(initialBookmarked);
+
+    // Check if user can use bookmarks feature
+    const canBookmark = canUseFeature('bookmarks');
 
     // Optimistic UI
     const [optimisticBookmarked, toggleOptimistic] = useOptimistic(
@@ -46,6 +52,22 @@ export function BookmarkButton({
                 variant: 'destructive',
                 title: 'Sign in required',
                 description: 'Please sign in to bookmark posts.',
+            });
+            return;
+        }
+
+        // Check subscription access
+        if (!canBookmark) {
+            toast({
+                title: '⭐ Upgrade Required',
+                description: 'Upgrade your plan to save posts.',
+                action: (
+                    <Link href="/pricing">
+                        <Button size="sm" variant="outline" className="gap-1">
+                            <Crown className="h-3 w-3" /> Upgrade
+                        </Button>
+                    </Link>
+                ),
             });
             return;
         }

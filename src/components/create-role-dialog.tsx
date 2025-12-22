@@ -42,24 +42,42 @@ const formSchema = z.object({
 
 // All available features/permissions (must match RolePermissions interface)
 const FEATURES: (keyof RolePermissions)[] = [
+    // Core
     'Dashboard',
+    'Settings',
+    // Community & Social
     'Community',
-    'CRM',
+    'Messages',
+    'Notifications',
+    'Bookmarks',
+    'Members',
+    // Content Management
     'Contents',
     'Topics',
+    'Media',
+    // Live Features
+    'LiveStreaming',
+    'VideoCalls',
+    // Learning & Commerce
+    'MyPlan',
+    'ChatBox',
+    // Learning & Commerce
+    'Academy',
+    'Shop',
+    'Credits',
+    // Agricultural
     'Moon Phase',
     'Pests',
     'Pest ID',
     'Consultations',
     'Advisors',
     'Sponsors',
-    'Media',
+    // Admin
+    'CRM',
     'Users',
-    'Settings',
-    'LiveStreaming',
-    'Academy',
-    'Shop',
-    'Credits',
+    'Moderation',
+    'Analytics',
+    'AI',
 ];
 
 // Default empty permissions

@@ -1,4 +1,4 @@
-'use client';
+
 
 // ============================================
 // Credits & Payment System Types

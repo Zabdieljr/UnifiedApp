@@ -1,7 +1,7 @@
 'use server';
 
 import { adminDb } from '@/firebase/admin';
-import { CreditWallet, CreditTransaction, ConsultationStats, PaymentMethod } from '@/types/credits';
+import { CreditWallet, CreditTransaction, ConsultationStats, PaymentMethod, CreditPackage, CREDIT_PACKAGES } from '@/types/credits';
 import { FieldValue } from 'firebase-admin/firestore';
 
 // ============================================
@@ -98,10 +98,189 @@ export async function getConsultationStatsAction(userId: string): Promise<Consul
     }
 }
 
+/**
+ * Helper to get gateway customer ID from subscription/user record
+ */
+async function getGatewayCustomerId(userId: string): Promise<string | undefined> {
+    try {
+        // Check subscription first
+        const subDoc = await adminDb.collection('subscriptions').doc(userId).get();
+        if (subDoc.exists) {
+            return subDoc.data()?.gatewayCustomerId;
+        }
+
+        // Check user document as fallback (if we store it there in future)
+        const userDoc = await adminDb.collection('users').doc(userId).get();
+        return userDoc.data()?.stripeCustomerId || userDoc.data()?.gatewayCustomerId;
+    } catch (error) {
+        console.error('Error fetching gateway customer ID:', error);
+        return undefined;
+    }
+}
+
 export async function getPaymentMethodsAction(userId: string): Promise<PaymentMethod[]> {
     if (!userId) return [];
 
-    // In production, fetch from Stripe/NMI
-    // returning empty for now as we don't have the payment provider strictly wired in this file
-    return [];
+    try {
+        const customerId = await getGatewayCustomerId(userId);
+        if (!customerId) return [];
+
+        // Import gateway router dynamically
+        const { getGatewayHandler } = await import('@/lib/payments/gateway-router');
+        const { getPaymentConfigAction } = await import('@/app/actions/subscription-actions');
+
+        const config = await getPaymentConfigAction();
+        const gateway = await getGatewayHandler(config.activeGateway);
+
+        const methods = await gateway.getPaymentMethods(customerId);
+
+        // Map to internal PaymentMethod type
+        return methods.map(m => ({
+            id: m.id,
+            type: 'card',
+            brand: m.brand,
+            last4: m.last4,
+            expiryMonth: m.expMonth,
+            expiryYear: m.expYear,
+            isDefault: m.isDefault || false
+        }));
+
+    } catch (error) {
+        console.error('[getPaymentMethodsAction] Error:', error);
+        return [];
+    }
+}
+
+// ============================================
+// Credit Purchase Actions
+// ============================================
+
+
+
+export interface PurchaseCreditsPayload {
+    userId: string;
+    packageId: string;
+    paymentToken?: string; // For new card payments
+    customerId?: string;   // For saved payment method
+}
+
+export interface PurchaseCreditsResult {
+    success: boolean;
+    newBalance?: number;
+    transactionId?: string;
+    error?: string;
+    requiresAction?: boolean;
+    clientSecret?: string;
+}
+
+/**
+ * Purchase credits using a payment gateway
+ */
+export async function purchaseCreditsAction(
+    payload: PurchaseCreditsPayload
+): Promise<PurchaseCreditsResult> {
+    try {
+        const { userId, packageId, paymentToken, customerId } = payload;
+
+        // Find the credit package
+        const creditPackage = CREDIT_PACKAGES.find(p => p.id === packageId);
+        if (!creditPackage) {
+            return { success: false, error: 'Invalid credit package' };
+        }
+
+        // Import gateway router dynamically to avoid circular deps
+        const { getGatewayHandler } = await import('@/lib/payments/gateway-router');
+        const { getPaymentConfigAction } = await import('@/app/actions/subscription-actions');
+
+        const config = await getPaymentConfigAction();
+        const gateway = await getGatewayHandler(config.activeGateway);
+
+        // Process payment
+        // Process payment (convert dollars to cents)
+        const priceInCents = Math.round(creditPackage.price * 100);
+
+        const paymentResult = await gateway.chargeOneTime({
+            amount: priceInCents,
+            currency: 'USD',
+            description: `${creditPackage.credits + creditPackage.bonusCredits} Credits`,
+            customerId: customerId || await getGatewayCustomerId(userId) || '', // Pass empty string if no customer found, let gateway handle it (guest checkout)
+            paymentToken,
+            metadata: {
+                userId,
+                packageId,
+                credits: creditPackage.credits,
+                bonus: creditPackage.bonusCredits,
+            },
+        });
+
+        if (!paymentResult.success) {
+            if (paymentResult.requiresAction) {
+                return {
+                    success: false,
+                    requiresAction: true,
+                    clientSecret: paymentResult.clientSecret,
+                };
+            }
+            return { success: false, error: paymentResult.error || 'Payment failed' };
+        }
+
+        // Payment successful - add credits to user
+        const totalCredits = creditPackage.credits + creditPackage.bonusCredits;
+        const now = new Date();
+
+        // Update user credits (atomic increment)
+        const userRef = adminDb.collection('users').doc(userId);
+        await userRef.update({
+            credits: FieldValue.increment(totalCredits),
+            updatedAt: now,
+        });
+
+        // Update wallet document
+        const walletRef = adminDb.doc(`users/${userId}/wallet/default`);
+        await walletRef.set({
+            userId,
+            balance: FieldValue.increment(totalCredits),
+            lifetimeEarned: FieldValue.increment(totalCredits),
+            bonusCredits: FieldValue.increment(creditPackage.bonusCredits),
+            lastTopUp: now,
+            updatedAt: now,
+        }, { merge: true });
+
+        // Create transaction record
+        const transactionRef = adminDb.collection(`users/${userId}/credit_transactions`).doc();
+
+        // Get updated balance
+        const updatedUser = await userRef.get();
+        const newBalance = updatedUser.data()?.credits || totalCredits;
+
+        await transactionRef.set({
+            type: 'purchase',
+            amount: totalCredits,
+            balance: newBalance,
+            description: `Purchased ${creditPackage.credits} credits` +
+                (creditPackage.bonusCredits > 0 ? ` (+${creditPackage.bonusCredits} bonus)` : ''),
+            reference: paymentResult.transactionId,
+            gateway: config.activeGateway,
+            packageId,
+            createdAt: now,
+        });
+
+        return {
+            success: true,
+            newBalance,
+            transactionId: paymentResult.transactionId,
+        };
+
+    } catch (error: any) {
+        console.error('[purchaseCreditsAction] Error:', error);
+        return { success: false, error: error.message || 'Purchase failed' };
+    }
+}
+
+/**
+ * Get available credit packages
+ */
+export async function getCreditPackagesAction(): Promise<CreditPackage[]> {
+    // Could be fetched from Firestore for dynamic pricing
+    return CREDIT_PACKAGES;
 }

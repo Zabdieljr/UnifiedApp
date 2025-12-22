@@ -193,21 +193,21 @@ export default function RolesPage() {
                                                                 <Checkbox
                                                                     checked={role.permissions[permKey].view}
                                                                     onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'view', !!checked)}
-                                                                    disabled={role.name === 'Admin' || isSaving}
+                                                                    disabled={isSaving}
                                                                 />
                                                             </TableCell>
                                                             <TableCell className='text-center'>
                                                                 <Checkbox
                                                                     checked={role.permissions[permKey].edit}
                                                                     onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'edit', !!checked)}
-                                                                    disabled={role.name === 'Admin' || isSaving}
+                                                                    disabled={isSaving}
                                                                 />
                                                             </TableCell>
                                                             <TableCell className='text-center'>
                                                                 <Checkbox
                                                                     checked={role.permissions[permKey].delete}
                                                                     onCheckedChange={(checked) => handlePermissionChange(role.name, permKey, 'delete', !!checked)}
-                                                                    disabled={role.name === 'Admin' || isSaving}
+                                                                    disabled={isSaving}
                                                                 />
                                                             </TableCell>
                                                         </TableRow>

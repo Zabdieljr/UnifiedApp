@@ -16,10 +16,14 @@ import {
     Clock,
     Sparkles,
     ArrowRight,
-    Flame
+    Flame,
+    Crown,
+    Lock
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { useSubscription } from '@/context/subscription-context';
+import { useToast } from '@/hooks/use-toast';
 
 interface FeaturedAcademySpotlightProps {
     maxCourses?: number;
@@ -31,6 +35,11 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
     const [loading, setLoading] = useState(true);
     const [isHovered, setIsHovered] = useState(false);
     const autoPlayRef = useRef<NodeJS.Timeout | null>(null);
+    const { canUseFeature } = useSubscription();
+    const { toast } = useToast();
+
+    // Check if user can access premium courses
+    const canAccessPremiumCourses = canUseFeature('premium_courses');
 
     useEffect(() => {
         const loadCourses = async () => {
@@ -209,12 +218,21 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
 
                             {/* CTA */}
                             <div className="mt-auto pt-4">
-                                <Link href={`/academy/${activeCourse.id}/details`}>
-                                    <Button className="w-full md:w-auto gap-2 bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90">
-                                        Start Learning
-                                        <ArrowRight className="w-4 h-4" />
-                                    </Button>
-                                </Link>
+                                {activeCourse.price === 0 || canAccessPremiumCourses ? (
+                                    <Link href={`/academy/${activeCourse.id}/details`}>
+                                        <Button className="w-full md:w-auto gap-2 bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90">
+                                            Start Learning
+                                            <ArrowRight className="w-4 h-4" />
+                                        </Button>
+                                    </Link>
+                                ) : (
+                                    <Link href="/pricing">
+                                        <Button className="w-full md:w-auto gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600">
+                                            <Crown className="w-4 h-4" />
+                                            Upgrade to Access
+                                        </Button>
+                                    </Link>
+                                )}
                             </div>
                         </div>
                     </motion.div>

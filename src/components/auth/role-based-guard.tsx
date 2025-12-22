@@ -28,6 +28,16 @@ interface RoleBasedGuardProps {
   children: React.ReactNode;
 }
 
+// Map legacy allowedRoles to the primary feature they protect
+const ROLE_TO_PRIMARY_FEATURE: Record<string, PermissionKey> = {
+  'Admin': 'Users',
+  'Advisor': 'Consultations',
+  'Farmer': 'Community',
+  'Moderator': 'Moderation',
+  'Regular': 'Community',
+  'Sponsor': 'Sponsors',
+};
+
 export function RoleBasedGuard({
   allowedRoles,
   feature,
@@ -57,55 +67,41 @@ export function RoleBasedGuard({
   let isAuthorized = false;
   let accessDeniedMessage = '';
 
-  // Method 1: Permission-based check (preferred)
+  // Method 1: Feature-based check (preferred)
   if (feature) {
-    // Check if user has the required permission for this feature
     isAuthorized = hasPermission(feature, requiredPermission);
-
-    // If feature not found in permissions, check if it's a custom feature
-    // and the user has general access (Admin gets all access)
-    if (!isAuthorized && permissions) {
-      // Check if user has Admin-level access (all permissions true)
-      const isAdmin = userRole === 'Admin' ||
-        (permissions.Users?.edit && permissions.Settings?.edit && permissions.Users?.delete);
-      if (isAdmin) {
-        isAuthorized = true;
-      }
-    }
-
     accessDeniedMessage = `Your current role "${userRole || 'not assigned'}" does not have ${requiredPermission} permission for "${feature}".`;
   }
-  // Method 2: Legacy role-based check (backward compatibility)
+  // Method 2: Legacy role-based check with permission inference
   else if (allowedRoles && allowedRoles.length > 0) {
-    isAuthorized = userRole ? allowedRoles.includes(userRole) : false;
+    // First try exact role name match
+    if (userRole && allowedRoles.includes(userRole)) {
+      isAuthorized = true;
+    }
 
-    // NEW: Also check if user has equivalent permissions via Firestore
-    // This allows custom roles to work if they have the same permissions
+    // For custom roles, check if user has the relevant permissions
     if (!isAuthorized && permissions) {
-      // Check if the user has Admin-level permissions
-      const isAdmin = userRole === 'Admin' ||
-        (permissions.Users?.edit && permissions.Settings?.edit && permissions.Users?.delete);
-      if (isAdmin && allowedRoles.includes('Admin')) {
-        isAuthorized = true;
+      // Infer which features this page needs based on allowedRoles
+      // If any of those roles' primary features are accessible, allow access
+      for (const roleName of allowedRoles) {
+        const primaryFeature = ROLE_TO_PRIMARY_FEATURE[roleName];
+        if (primaryFeature && hasPermission(primaryFeature, 'view')) {
+          isAuthorized = true;
+          break;
+        }
       }
 
-      // For custom roles, check if they have full access
-      if (!isAuthorized) {
-        // Count how many features have view permission
-        const permissionKeys = Object.keys(permissions) as PermissionKey[];
-        const viewableFeatures = permissionKeys.filter(k => permissions[k]?.view);
-
-        // If user has view access to majority of features, treat as elevated role
-        if (viewableFeatures.length >= permissionKeys.length * 0.7) {
-          // This is an elevated role, allow if Admin is in allowedRoles
-          if (allowedRoles.includes('Admin')) {
-            isAuthorized = true;
-          }
+      // Fallback: Community is a very common feature, check that
+      if (!isAuthorized && hasPermission('Community', 'view')) {
+        // Check if Community-related roles are in allowedRoles
+        const communityRoles = ['Farmer', 'Regular', 'Advisor', 'Moderator', 'Admin'];
+        if (allowedRoles.some(r => communityRoles.includes(r))) {
+          isAuthorized = true;
         }
       }
     }
 
-    accessDeniedMessage = `Your current role is "${userRole || 'not assigned'}", but this page requires one of the following roles: ${allowedRoles.join(', ')}.`;
+    accessDeniedMessage = `Your current role "${userRole || 'not assigned'}" does not have the required permissions for this page.`;
   }
 
   if (!isAuthorized) {

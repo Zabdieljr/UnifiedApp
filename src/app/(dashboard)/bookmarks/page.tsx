@@ -28,6 +28,7 @@ import {
     List,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -244,128 +245,130 @@ export default function BookmarksPage() {
     }, {} as Record<string, number>);
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
-                            <Bookmark className="h-5 w-5 text-white" />
-                        </div>
-                        Bookmarks
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        {bookmarks.length} saved items
-                    </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    <div className="relative">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="Search bookmarks..."
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                            className="pl-10 w-64"
-                        />
+        <RoleBasedGuard feature="Bookmarks">
+            <div className="space-y-6">
+                {/* Header */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                                <Bookmark className="h-5 w-5 text-white" />
+                            </div>
+                            Bookmarks
+                        </h1>
+                        <p className="text-muted-foreground mt-1">
+                            {bookmarks.length} saved items
+                        </p>
                     </div>
-                    <div className="flex border rounded-lg p-1">
-                        <Button
-                            size="icon"
-                            variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
-                            onClick={() => setViewMode('grid')}
-                            className="h-8 w-8"
-                        >
-                            <Grid className="h-4 w-4" />
-                        </Button>
-                        <Button
-                            size="icon"
-                            variant={viewMode === 'list' ? 'secondary' : 'ghost'}
-                            onClick={() => setViewMode('list')}
-                            className="h-8 w-8"
-                        >
-                            <List className="h-4 w-4" />
-                        </Button>
-                    </div>
-                </div>
-            </div>
 
-            {/* Type filters */}
-            <div className="flex gap-2 flex-wrap">
-                <Button
-                    size="sm"
-                    variant={selectedType === 'all' ? 'default' : 'outline'}
-                    onClick={() => setSelectedType('all')}
-                    className="gap-1"
-                >
-                    All
-                    <Badge variant="secondary" className="ml-1 h-5 px-1.5">
-                        {bookmarks.length}
-                    </Badge>
-                </Button>
-                {Object.entries(TYPE_CONFIG).map(([type, config]) => {
-                    const count = typeCounts[type] || 0;
-                    if (count === 0) return null;
-                    return (
-                        <Button
-                            key={type}
-                            size="sm"
-                            variant={selectedType === type ? 'default' : 'outline'}
-                            onClick={() => setSelectedType(type as BookmarkType)}
-                            className="gap-1"
-                        >
-                            {config.icon}
-                            {config.label}
-                            <Badge variant="secondary" className="ml-1 h-5 px-1.5">
-                                {count}
-                            </Badge>
-                        </Button>
-                    );
-                })}
-            </div>
-
-            {/* Bookmarks grid/list */}
-            {isLoading ? (
-                <div className={cn(
-                    viewMode === 'grid'
-                        ? "grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-                        : "space-y-2"
-                )}>
-                    {[1, 2, 3, 4, 5, 6].map(i => (
-                        <div key={i} className="h-40 rounded-xl bg-muted animate-pulse" />
-                    ))}
-                </div>
-            ) : filteredBookmarks.length > 0 ? (
-                <AnimatePresence mode="popLayout">
-                    <motion.div
-                        layout
-                        className={cn(
-                            viewMode === 'grid'
-                                ? "grid gap-4 md:grid-cols-2 lg:grid-cols-3"
-                                : "space-y-2"
-                        )}
-                    >
-                        {filteredBookmarks.map(bookmark => (
-                            <BookmarkCard
-                                key={bookmark.id}
-                                bookmark={bookmark}
-                                viewMode={viewMode}
-                                onRemove={handleRemove}
+                    <div className="flex items-center gap-2">
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search bookmarks..."
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                className="pl-10 w-64"
                             />
+                        </div>
+                        <div className="flex border rounded-lg p-1">
+                            <Button
+                                size="icon"
+                                variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+                                onClick={() => setViewMode('grid')}
+                                className="h-8 w-8"
+                            >
+                                <Grid className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                size="icon"
+                                variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+                                onClick={() => setViewMode('list')}
+                                className="h-8 w-8"
+                            >
+                                <List className="h-4 w-4" />
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Type filters */}
+                <div className="flex gap-2 flex-wrap">
+                    <Button
+                        size="sm"
+                        variant={selectedType === 'all' ? 'default' : 'outline'}
+                        onClick={() => setSelectedType('all')}
+                        className="gap-1"
+                    >
+                        All
+                        <Badge variant="secondary" className="ml-1 h-5 px-1.5">
+                            {bookmarks.length}
+                        </Badge>
+                    </Button>
+                    {Object.entries(TYPE_CONFIG).map(([type, config]) => {
+                        const count = typeCounts[type] || 0;
+                        if (count === 0) return null;
+                        return (
+                            <Button
+                                key={type}
+                                size="sm"
+                                variant={selectedType === type ? 'default' : 'outline'}
+                                onClick={() => setSelectedType(type as BookmarkType)}
+                                className="gap-1"
+                            >
+                                {config.icon}
+                                {config.label}
+                                <Badge variant="secondary" className="ml-1 h-5 px-1.5">
+                                    {count}
+                                </Badge>
+                            </Button>
+                        );
+                    })}
+                </div>
+
+                {/* Bookmarks grid/list */}
+                {isLoading ? (
+                    <div className={cn(
+                        viewMode === 'grid'
+                            ? "grid gap-4 md:grid-cols-2 lg:grid-cols-3"
+                            : "space-y-2"
+                    )}>
+                        {[1, 2, 3, 4, 5, 6].map(i => (
+                            <div key={i} className="h-40 rounded-xl bg-muted animate-pulse" />
                         ))}
-                    </motion.div>
-                </AnimatePresence>
-            ) : (
-                <Card className="py-16 text-center">
-                    <BookmarkCheck className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
-                    <h3 className="text-lg font-medium mb-2">No bookmarks found</h3>
-                    <p className="text-muted-foreground">
-                        {searchQuery
-                            ? `No results for "${searchQuery}"`
-                            : 'Start saving items to access them later'}
-                    </p>
-                </Card>
-            )}
-        </div>
+                    </div>
+                ) : filteredBookmarks.length > 0 ? (
+                    <AnimatePresence mode="popLayout">
+                        <motion.div
+                            layout
+                            className={cn(
+                                viewMode === 'grid'
+                                    ? "grid gap-4 md:grid-cols-2 lg:grid-cols-3"
+                                    : "space-y-2"
+                            )}
+                        >
+                            {filteredBookmarks.map(bookmark => (
+                                <BookmarkCard
+                                    key={bookmark.id}
+                                    bookmark={bookmark}
+                                    viewMode={viewMode}
+                                    onRemove={handleRemove}
+                                />
+                            ))}
+                        </motion.div>
+                    </AnimatePresence>
+                ) : (
+                    <Card className="py-16 text-center">
+                        <BookmarkCheck className="h-16 w-16 mx-auto mb-4 text-muted-foreground/30" />
+                        <h3 className="text-lg font-medium mb-2">No bookmarks found</h3>
+                        <p className="text-muted-foreground">
+                            {searchQuery
+                                ? `No results for "${searchQuery}"`
+                                : 'Start saving items to access them later'}
+                        </p>
+                    </Card>
+                )}
+            </div>
+        </RoleBasedGuard>
     );
 }

@@ -27,6 +27,7 @@ import { useRouter } from 'next/navigation';
 import { getOrCreateChat } from '@/app/actions/chat-actions';
 import { createNotificationAction } from '@/app/actions/notification-actions';
 import { ref, push, set, serverTimestamp as rtdbServerTimestamp, get, update } from 'firebase/database';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 export default function MembersDirectoryPage() {
     const { user } = useUser();
@@ -246,125 +247,127 @@ export default function MembersDirectoryPage() {
     }, [user, rtdb, quickIntroTarget, toast, setActiveChatId, openChat]);
 
     return (
-        <div className="space-y-6">
-            {/* Hero Header */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-8 text-white">
-                <div className="absolute inset-0 opacity-10">
-                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
-                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
-                </div>
-
-                <div className="relative">
-                    <div className="flex items-center gap-3 mb-2">
-                        <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                            <Users className="h-6 w-6" />
-                        </div>
-                        <div>
-                            <h1 className="text-3xl font-bold">Member Directory</h1>
-                            <p className="text-white/80">
-                                Discover and connect with your community
-                            </p>
-                        </div>
+        <RoleBasedGuard feature="Members">
+            <div className="space-y-6">
+                {/* Hero Header */}
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-8 text-white">
+                    <div className="absolute inset-0 opacity-10">
+                        <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
+                        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
                     </div>
 
-                    {/* Quick stats */}
-                    <div className="flex flex-wrap gap-4 mt-6">
-                        <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
-                            <Users className="h-4 w-4" />
-                            <span className="font-medium">{totalCount}</span>
-                            <span className="text-white/70 text-sm">Members</span>
+                    <div className="relative">
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                                <Users className="h-6 w-6" />
+                            </div>
+                            <div>
+                                <h1 className="text-3xl font-bold">Member Directory</h1>
+                                <p className="text-white/80">
+                                    Discover and connect with your community
+                                </p>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
-                            <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
-                            <span className="font-medium">{onlineCount}</span>
-                            <span className="text-white/70 text-sm">Online Now</span>
-                        </div>
-                        <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
-                            <Globe className="h-4 w-4" />
-                            <span className="font-medium">{filterOptions.availableLocations.length}</span>
-                            <span className="text-white/70 text-sm">Locations</span>
+
+                        {/* Quick stats */}
+                        <div className="flex flex-wrap gap-4 mt-6">
+                            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
+                                <Users className="h-4 w-4" />
+                                <span className="font-medium">{totalCount}</span>
+                                <span className="text-white/70 text-sm">Members</span>
+                            </div>
+                            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
+                                <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
+                                <span className="font-medium">{onlineCount}</span>
+                                <span className="text-white/70 text-sm">Online Now</span>
+                            </div>
+                            <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
+                                <Globe className="h-4 w-4" />
+                                <span className="font-medium">{filterOptions.availableLocations.length}</span>
+                                <span className="text-white/70 text-sm">Locations</span>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
 
-            {/* ✨ Member of the Week Spotlight */}
-            {!isLoading && allMembers.length > 0 && (
-                <MemberSpotlight
-                    members={allMembers}
-                    onFollow={handleFollow}
-                    onMessage={handleMessage}
-                />
-            )}
-
-            {/* Search bar */}
-            <Card>
-                <CardContent className="pt-6">
-                    <MemberSearch
-                        value={filters.searchQuery}
-                        onChange={setSearchQuery}
-                        isLoading={isLoading}
-                        resultCount={filteredCount}
-                        totalCount={totalCount}
+                {/* ✨ Member of the Week Spotlight */}
+                {!isLoading && allMembers.length > 0 && (
+                    <MemberSpotlight
+                        members={allMembers}
+                        onFollow={handleFollow}
+                        onMessage={handleMessage}
                     />
-                </CardContent>
-            </Card>
+                )}
 
-            {/* Main content with filters */}
-            <div className="flex flex-col lg:flex-row gap-6">
-                {/* Filter sidebar */}
-                <FilterPanel
-                    filters={filters}
-                    filterOptions={filterOptions}
-                    onFilterChange={updateFilters}
-                    onReset={resetFilters}
-                    activeFilterCount={activeFilterCount}
-                />
-
-                {/* Content area */}
-                <div className="flex-1 space-y-6">
-                    {/* ✨ People You May Know - Only show when not filtering */}
-                    {!isLoading && !filters.searchQuery && activeFilterCount === 0 && allMembers.length > 3 && (
-                        <PeopleYouMayKnow
-                            members={allMembers}
-                            currentUserId={user?.uid}
-                            onFollow={handleFollow}
-                            onMessage={handleMessage}
-                        />
-                    )}
-
-                    {/* Member grid */}
-                    {error ? (
-                        <Card>
-                            <CardContent className="py-8 text-center">
-                                <p className="text-destructive">{error}</p>
-                            </CardContent>
-                        </Card>
-                    ) : (
-                        <MemberGrid
-                            members={members}
+                {/* Search bar */}
+                <Card>
+                    <CardContent className="pt-6">
+                        <MemberSearch
+                            value={filters.searchQuery}
+                            onChange={setSearchQuery}
                             isLoading={isLoading}
-                            viewMode={viewMode}
-                            onViewModeChange={setViewMode}
-                            onFollow={handleFollow}
-                            onMessage={handleMessage}
-                            followingIds={followingIds}
+                            resultCount={filteredCount}
+                            totalCount={totalCount}
                         />
-                    )}
-                </div>
-            </div>
+                    </CardContent>
+                </Card>
 
-            {/* ✨ Quick Intro Dialog */}
-            {quickIntroTarget && (
-                <QuickIntro
-                    member={quickIntroTarget}
-                    isOpen={!!quickIntroTarget}
-                    onClose={() => setQuickIntroTarget(null)}
-                    onSend={handleSendQuickIntro}
-                    currentUserName={user?.displayName || undefined}
-                />
-            )}
-        </div>
+                {/* Main content with filters */}
+                <div className="flex flex-col lg:flex-row gap-6">
+                    {/* Filter sidebar */}
+                    <FilterPanel
+                        filters={filters}
+                        filterOptions={filterOptions}
+                        onFilterChange={updateFilters}
+                        onReset={resetFilters}
+                        activeFilterCount={activeFilterCount}
+                    />
+
+                    {/* Content area */}
+                    <div className="flex-1 space-y-6">
+                        {/* ✨ People You May Know - Only show when not filtering */}
+                        {!isLoading && !filters.searchQuery && activeFilterCount === 0 && allMembers.length > 3 && (
+                            <PeopleYouMayKnow
+                                members={allMembers}
+                                currentUserId={user?.uid}
+                                onFollow={handleFollow}
+                                onMessage={handleMessage}
+                            />
+                        )}
+
+                        {/* Member grid */}
+                        {error ? (
+                            <Card>
+                                <CardContent className="py-8 text-center">
+                                    <p className="text-destructive">{error}</p>
+                                </CardContent>
+                            </Card>
+                        ) : (
+                            <MemberGrid
+                                members={members}
+                                isLoading={isLoading}
+                                viewMode={viewMode}
+                                onViewModeChange={setViewMode}
+                                onFollow={handleFollow}
+                                onMessage={handleMessage}
+                                followingIds={followingIds}
+                            />
+                        )}
+                    </div>
+                </div>
+
+                {/* ✨ Quick Intro Dialog */}
+                {quickIntroTarget && (
+                    <QuickIntro
+                        member={quickIntroTarget}
+                        isOpen={!!quickIntroTarget}
+                        onClose={() => setQuickIntroTarget(null)}
+                        onSend={handleSendQuickIntro}
+                        currentUserName={user?.displayName || undefined}
+                    />
+                )}
+            </div>
+        </RoleBasedGuard>
     );
 }
 

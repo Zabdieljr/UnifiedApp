@@ -6,7 +6,7 @@ import { AcademySidebar } from '@/components/academy/academy-sidebar';
 import { ConfettiCelebration, triggerConfetti } from '@/components/academy/confetti-celebration';
 import { CertificateGenerator } from '@/components/academy/certificate-generator';
 import { LessonNotes } from '@/components/academy/lesson-notes';
-import { Course, Lesson } from '@/types/academy';
+import { Course, Lesson, Enrollment } from '@/types/academy';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -33,7 +33,8 @@ import {
     Bookmark,
     Share2,
     Headphones,
-    Video
+    Video,
+    Lock
 } from 'lucide-react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -58,6 +59,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
     const { user } = useFirebase();
 
     const [course, setCourse] = useState<Course | null>(null);
+    const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
     const [loading, setLoading] = useState(true);
     const [currentLessonId, setCurrentLessonId] = useState<string>('');
     const [completedLessons, setCompletedLessons] = useState<string[]>([]);
@@ -89,11 +91,17 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                 if (data.modules.length > 0 && data.modules[0].lessons.length > 0) {
                     setCurrentLessonId(data.modules[0].lessons[0].id);
                 }
+
+                // Check enrollment for paid courses
+                if (user && data.price > 0) {
+                    const enrollmentData = await academyService.getEnrollment(user.uid, courseId);
+                    setEnrollment(enrollmentData);
+                }
             }
             setLoading(false);
         };
         loadCourse();
-    }, [courseId]);
+    }, [courseId, user]);
 
     const handleLessonComplete = () => {
         if (!completedLessons.includes(currentLessonId)) {
@@ -145,6 +153,33 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                     <Link href="/academy">
                         <Button>Back to Academy</Button>
                     </Link>
+                </div>
+            </div>
+        );
+    }
+
+    // Block access to paid courses without enrollment
+    if (course.price > 0 && !enrollment) {
+        return (
+            <div className="flex h-screen items-center justify-center">
+                <div className="text-center max-w-md">
+                    <div className="w-20 h-20 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto mb-6">
+                        <Lock className="w-10 h-10 text-amber-500" />
+                    </div>
+                    <h2 className="text-2xl font-bold mb-2">Purchase Required</h2>
+                    <p className="text-muted-foreground mb-6">
+                        This is a premium course. Purchase access to start learning.
+                    </p>
+                    <div className="flex gap-3 justify-center">
+                        <Link href="/academy">
+                            <Button variant="outline">Back to Academy</Button>
+                        </Link>
+                        <Link href={`/academy/${courseId}/checkout`}>
+                            <Button className="bg-gradient-to-r from-violet-600 to-purple-600">
+                                Purchase Course - ${course.price}
+                            </Button>
+                        </Link>
+                    </div>
                 </div>
             </div>
         );

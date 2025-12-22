@@ -16,7 +16,7 @@ function getStripe(): Stripe {
             throw new Error('STRIPE_SECRET_KEY not configured');
         }
         stripe = new Stripe(secretKey, {
-            apiVersion: '2025-12-15.clover',
+            apiVersion: '2025-12-15.clover', // Use latest or compatible version
             typescript: true,
         });
     }
@@ -72,9 +72,38 @@ export class StripeHandler implements GatewayHandler {
             });
 
             // Step 4: Create the subscription
+            // Verify price exists, create if missing (for test mode compatibility)
+            let finalPriceId = params.planId;
+            try {
+                await stripe.prices.retrieve(finalPriceId);
+            } catch (err: any) {
+                if (err.code === 'resource_missing') {
+                    console.log(`Price ${finalPriceId} missing, creating it...`);
+                    // Infer interval from ID or default to month
+                    const interval = finalPriceId.includes('yearly') ? 'year' : 'month';
+
+                    // Create product placeholder
+                    const product = await stripe.products.create({
+                        name: 'Unified App Subscription (' + interval + ')',
+                    });
+
+                    // Create price
+                    const price = await stripe.prices.create({
+                        product: product.id,
+                        unit_amount: Math.round(params.amount * 100), // Amount is in dollars, convert to cents
+                        currency: 'usd',
+                        recurring: { interval: interval as any },
+                    });
+                    finalPriceId = price.id;
+                } else {
+                    throw err;
+                }
+            }
+
             const subscription = await stripe.subscriptions.create({
                 customer: customerId,
-                items: [{ price: params.planId }],
+                items: [{ price: finalPriceId }],
+                default_payment_method: params.paymentToken, // Explicitly set PM
                 payment_behavior: 'default_incomplete',
                 payment_settings: {
                     save_default_payment_method: 'on_subscription',
@@ -85,11 +114,44 @@ export class StripeHandler implements GatewayHandler {
                 },
             });
 
-            // Check if payment requires action (3D Secure)
-            const invoice = subscription.latest_invoice as Stripe.Invoice;
-            const paymentIntent = (invoice as any)?.payment_intent as Stripe.PaymentIntent;
+            // Ensure we have the full invoice and payment intent
+            let invoice = subscription.latest_invoice as Stripe.Invoice;
+            let paymentIntent = (invoice as any)?.payment_intent as Stripe.PaymentIntent | string | undefined;
 
-            if (paymentIntent?.status === 'requires_action') {
+            // If invoice is open, force pay it
+            if (invoice?.status === 'open') {
+                console.log('Invoice is open, attempting to force pay...', invoice.id);
+                try {
+                    invoice = await stripe.invoices.pay(typeof invoice === 'string' ? invoice : invoice.id, {
+                        payment_method: params.paymentToken,
+                        expand: ['payment_intent']
+                    });
+                    paymentIntent = (invoice as any)?.payment_intent;
+                } catch (payErr: any) {
+                    console.error('Force pay failed:', payErr);
+                }
+            }
+
+            // Re-fetch fallback if still missing explicit objects
+            if (typeof invoice === 'string' || typeof paymentIntent === 'string' || !paymentIntent) {
+                const invoiceId = typeof invoice === 'string' ? invoice : invoice.id;
+                console.log('Re-fetching invoice to ensure expansion:', invoiceId);
+
+                invoice = await stripe.invoices.retrieve(invoiceId, {
+                    expand: ['payment_intent']
+                });
+                paymentIntent = (invoice as any).payment_intent as Stripe.PaymentIntent;
+            }
+
+            console.log('Stripe Create Subscription Result (Final):', {
+                subId: subscription.id,
+                status: subscription.status,
+                invoiceStatus: invoice?.status,
+                paymentIntentId: typeof paymentIntent === 'object' ? paymentIntent?.id : paymentIntent,
+                paymentIntentStatus: typeof paymentIntent === 'object' ? paymentIntent?.status : 'string/undefined'
+            });
+
+            if (typeof paymentIntent === 'object' && paymentIntent?.status === 'requires_action') {
                 return {
                     success: true,
                     subscriptionId: subscription.id,
@@ -99,18 +161,35 @@ export class StripeHandler implements GatewayHandler {
                 };
             }
 
+            // Handle cases where payment succeeded but status is explicitly 'incomplete' (race condition or eventual consistency)
+            // Or if invoice is paid (regardless of PI status check)
+            if ((subscription.status === 'incomplete' && typeof paymentIntent === 'object' && paymentIntent?.status === 'succeeded') ||
+                invoice?.status === 'paid') {
+                return {
+                    success: true,
+                    subscriptionId: subscription.id,
+                    customerId,
+                };
+            }
+
             if (subscription.status === 'active' || subscription.status === 'trialing') {
                 return {
                     success: true,
                     subscriptionId: subscription.id,
                     customerId,
                 };
-            } else {
-                return {
-                    success: false,
-                    error: `Subscription status: ${subscription.status}`,
-                };
             }
+
+            // If we're here, payment likely failed or requires a new method
+            const failureReason = (paymentIntent && typeof paymentIntent === 'object' ? paymentIntent.last_payment_error?.message : null) ||
+                (paymentIntent && typeof paymentIntent === 'object' ? paymentIntent.status : null) ||
+                invoice?.status ||
+                'unknown_error (PI missing)';
+
+            return {
+                success: false,
+                error: `Subscription incomplete. Status: ${subscription.status}, Payment: ${failureReason}`,
+            };
         } catch (error: any) {
             console.error('Stripe createSubscription error:', error);
             return {
@@ -257,6 +336,7 @@ export class StripeHandler implements GatewayHandler {
         last4: string;
         expMonth: number;
         expYear: number;
+        type: string;
     }[]> {
         try {
             const stripe = getStripe();
@@ -271,6 +351,7 @@ export class StripeHandler implements GatewayHandler {
                 last4: pm.card?.last4 || '****',
                 expMonth: pm.card?.exp_month || 0,
                 expYear: pm.card?.exp_year || 0,
+                type: 'card',
             }));
         } catch (error) {
             return [];
@@ -293,6 +374,71 @@ export class StripeHandler implements GatewayHandler {
         } catch (error) {
             console.error('Failed to create portal session:', error);
             return null;
+        }
+    }
+
+    /**
+     * Process a one-time payment (for course purchases)
+     */
+    async chargeOneTime(params: {
+        amount: number;
+        currency: string;
+        description: string;
+        customerId: string;
+        paymentToken?: string;
+        metadata?: Record<string, any>;
+    }): Promise<{
+        success: boolean;
+        transactionId?: string;
+        error?: string;
+        requiresAction?: boolean;
+        clientSecret?: string;
+    }> {
+        try {
+            const stripe = getStripe();
+
+            // Create a payment intent
+            // Create a payment intent
+            const paymentIntent = await stripe.paymentIntents.create({
+                amount: params.amount,
+                currency: params.currency.toLowerCase(),
+                description: params.description,
+                metadata: params.metadata || {},
+                customer: params.customerId || undefined, // Add customer ID (handle empty string)
+                // If we have a payment token (saved card), use it
+                ...(params.paymentToken && {
+                    payment_method: params.paymentToken,
+                    confirm: true,
+                    return_url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+                }),
+            });
+
+            // Check if action is required
+            if (paymentIntent.status === 'requires_action' || paymentIntent.status === 'requires_payment_method') {
+                return {
+                    success: false,
+                    requiresAction: true,
+                    clientSecret: paymentIntent.client_secret!,
+                };
+            }
+
+            if (paymentIntent.status === 'succeeded') {
+                return {
+                    success: true,
+                    transactionId: paymentIntent.id,
+                };
+            }
+
+            return {
+                success: false,
+                error: `Payment status: ${paymentIntent.status}`,
+            };
+        } catch (error: any) {
+            console.error('Stripe chargeOneTime error:', error);
+            return {
+                success: false,
+                error: error.message || 'Payment failed',
+            };
         }
     }
 }

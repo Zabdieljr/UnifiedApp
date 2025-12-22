@@ -234,6 +234,53 @@ export class NMIHandler implements GatewayHandler {
     }
 
     /**
+     * Process a one-time payment (for course purchases)
+     */
+    async chargeOneTime(params: {
+        amount: number;
+        currency: string;
+        description: string;
+        customerId: string;
+        paymentToken?: string;
+        metadata?: Record<string, any>;
+    }): Promise<{
+        success: boolean;
+        transactionId?: string;
+        error?: string;
+        requiresAction?: boolean;
+        clientSecret?: string;
+    }> {
+        const formData = new URLSearchParams({
+            security_key: this.securityKey,
+            type: 'sale',
+            amount: (params.amount / 100).toFixed(2), // Convert cents to dollars
+            order_description: params.description,
+            ...(params.paymentToken && { payment_token: params.paymentToken }),
+            ...(params.customerId && { customer_vault_id: params.customerId }),
+        });
+
+        try {
+            const response = await fetch(NMI_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: formData.toString(),
+            });
+
+            const responseText = await response.text();
+            const result = this.parseNMIResponse(responseText);
+
+            if (result.response === '1') {
+                return { success: true, transactionId: result.transactionid };
+            } else {
+                return { success: false, error: result.responsetext || 'Payment failed' };
+            }
+        } catch (error: any) {
+            console.error('NMI chargeOneTime error:', error);
+            return { success: false, error: error.message || 'Payment failed' };
+        }
+    }
+
+    /**
      * Parse NMI response (key=value&key2=value2 format)
      */
     private parseNMIResponse(responseText: string): Record<string, string> {
@@ -246,6 +293,24 @@ export class NMIHandler implements GatewayHandler {
             }
         }
         return result;
+    }
+
+    /**
+     * Get customer's saved payment methods
+     */
+    async getPaymentMethods(customerId: string): Promise<{
+        id: string;
+        brand: string;
+        last4: string;
+        expMonth: number;
+        expYear: number;
+        type: string;
+        isDefault?: boolean;
+    }[]> {
+        // NMI payment method listing via API is limited/complex
+        // For this implementation, we'll return empty list
+        // Real implementation would query customer vault
+        return [];
     }
 }
 

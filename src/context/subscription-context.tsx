@@ -65,9 +65,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
             try {
                 // Use onSnapshot for real-time updates (Jensen Standard: speed & correctness)
                 const { doc, onSnapshot } = await import('firebase/firestore');
+                const { ensureFreeSubscriptionAction } = await import('@/app/actions/subscription-actions');
                 const subDocRef = doc(firestore, 'subscriptions', user.uid);
 
-                unsubscribe = onSnapshot(subDocRef, (docSnap) => {
+                unsubscribe = onSnapshot(subDocRef, async (docSnap) => {
                     if (docSnap.exists()) {
                         const data = docSnap.data();
                         setSubscription({
@@ -81,12 +82,22 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
                             cancelAtPeriodEnd: data.cancelAtPeriodEnd || false,
                             createdAt: data.createdAt?.toDate() || new Date(),
                         });
+                        setIsLoading(false);
                     } else {
-                        // Real logic: User has NO subscription. Do not mock one.
-                        // They are effectively on the "free" or "none" tier.
-                        setSubscription(null);
+                        // User has no subscription - auto-create free tier
+                        console.log('No subscription found, creating free tier for user:', user.uid);
+                        const result = await ensureFreeSubscriptionAction(user.uid);
+                        if (result.error) {
+                            console.error('Failed to create free subscription:', result.error);
+                            // Still set to null, but don't error out
+                        }
+                        // The onSnapshot will fire again when the doc is created
+                        // If creation failed, just leave subscription as null
+                        if (!result.success) {
+                            setSubscription(null);
+                            setIsLoading(false);
+                        }
                     }
-                    setIsLoading(false);
                 }, (error) => {
                     console.error('Subscription listener error:', error);
                     setIsLoading(false);
@@ -105,7 +116,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }, [user, firestore]);
 
     const tierId = subscription?.tierId || 'seed';
-    const currentTier = subscription ? getTierById(subscription.tierId) ?? null : null;
+    // Always get tier by tierId (which defaults to 'seed' for free users)
+    const currentTier = getTierById(tierId) ?? null;
 
     // Check if user has access to a tier level
     // Fallback to 'seed' if no subscription, assuming 'seed' is the free tier base

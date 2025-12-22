@@ -10,12 +10,17 @@ import { useChatStore } from '@/hooks/use-chat-store';
 import { useUser } from '@/firebase';
 import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { Badge } from '../ui/badge';
+import { usePermissions } from '@/hooks/use-permissions';
 
 
 export function FloatingChat() {
   const { user } = useUser();
   const { isChatOpen, openChat, closeChat } = useChatStore();
   const totalUnreadCount = useTotalUnreadCount(user?.uid);
+  const { hasPermission, isLoading } = usePermissions();
+
+  // Hide chat if user doesn't have ChatBox permission
+  const canUseChatBox = hasPermission('ChatBox', 'view');
 
   const handleToggle = () => {
     if (isChatOpen) {
@@ -33,6 +38,10 @@ export function FloatingChat() {
       ease: "easeInOut",
     },
   };
+
+  // Don't render chat at all if user lacks permission
+  if (isLoading) return null;
+  if (!canUseChatBox) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-50">

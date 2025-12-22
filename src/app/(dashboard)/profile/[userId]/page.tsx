@@ -52,6 +52,8 @@ interface UserProfile {
     location?: string;
     farmName?: string;
     role?: string;
+    subscriptionTier?: string;
+    subscriptionStatus?: string;
     socialLinks?: {
         twitter?: string;
         instagram?: string;
@@ -339,6 +341,11 @@ export default function UserProfilePage() {
                                 {showRoleBadge && (
                                     <Badge className="bg-white/20 text-white hover:bg-white/30">
                                         {profile.role}
+                                    </Badge>
+                                )}
+                                {profile.subscriptionTier && profile.subscriptionTier !== 'seed' && profile.subscriptionStatus === 'active' && (
+                                    <Badge className="bg-gradient-to-r from-violet-500 to-purple-500 text-white border-0">
+                                        {profile.subscriptionTier.charAt(0).toUpperCase() + profile.subscriptionTier.slice(1)} Member
                                     </Badge>
                                 )}
                                 {profile.title && (

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { ConsultantProfile, AvailabilitySlot, CONSULTATION_DURATIONS, BookingRequest } from '@/types/video-consultation';
-import { calculateCreditCost, CREDIT_RATES } from '@/types/credits';
+import { calculateCreditCost, CREDIT_RATES, PaymentMethod } from '@/types/credits';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -14,6 +14,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Progress } from '@/components/ui/progress';
+import { PaymentMethodSelector } from '@/components/credits/checkout-dialog';
 import {
     Dialog,
     DialogContent,
@@ -36,7 +37,11 @@ import {
     Plus,
     Check,
     Loader2,
+    CreditCard,
+    Lock,
 } from 'lucide-react';
+import { StripePaymentForm } from '../subscription/stripe-payment-form';
+import { getAvailableSlotsAction } from '@/app/actions/availability-actions';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { format, addDays, setHours, setMinutes } from 'date-fns';
@@ -48,6 +53,7 @@ interface ConsultationBookingProps {
     onClose: () => void;
     userCredits?: number;
     onTopUp?: () => void;
+    paymentMethods?: PaymentMethod[];
 }
 
 // Time slot button
@@ -234,6 +240,7 @@ export function ConsultationBooking({
     onClose,
     userCredits = 245, // Default for demo
     onTopUp,
+    paymentMethods = [],
 }: ConsultationBookingProps) {
     const [step, setStep] = useState(1);
     const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
@@ -244,36 +251,52 @@ export function ConsultationBooking({
     const [isBooking, setIsBooking] = useState(false);
     const [bookingComplete, setBookingComplete] = useState(false);
 
+    // Availability State
+    const [availableSlots, setAvailableSlots] = useState<{ time: string, isAvailable: boolean }[]>([]);
+    const [isLoadingSlots, setIsLoadingSlots] = useState(false);
+
+    // Payment state
+    const [paymentMethod, setPaymentMethod] = useState<'credits' | 'card'>('credits');
+    const [selectedCardId, setSelectedCardId] = useState<string>(
+        paymentMethods.find(m => m.isDefault)?.id || 'new'
+    );
+
     // Calculate credit cost based on duration
     const creditCost = calculateCreditCost(duration);
     const hasEnoughCredits = userCredits >= creditCost;
 
-    // Generate available time slots for selected date
-    const availableSlots = useMemo(() => {
-        if (!selectedDate) return [];
+    // Calculate dollar cost (approximate conversion for display)
+    const dollarCost = (creditCost / 10).toFixed(2); // Example rate: 10 credits = $1
 
-        const slots: string[] = [];
-        const dayOfWeek = selectedDate.getDay();
+    // Fetch available slots from backend
+    useEffect(() => {
+        async function fetchSlots() {
+            if (!selectedDate) {
+                setAvailableSlots([]);
+                return;
+            }
 
-        const dayAvailability = consultant.availability.find(
-            a => a.dayOfWeek === dayOfWeek && a.isAvailable
-        );
+            setIsLoadingSlots(true);
+            try {
+                // Fetch slots for this consultant and date
+                const slots = await getAvailableSlotsAction(
+                    consultant.userId,
+                    selectedDate,
+                    duration
+                );
 
-        if (!dayAvailability) return [];
-
-        const [startHour] = dayAvailability.startTime.split(':').map(Number);
-        const [endHour] = dayAvailability.endTime.split(':').map(Number);
-
-        for (let hour = startHour; hour < endHour; hour++) {
-            slots.push(`${hour.toString().padStart(2, '0')}:00`);
-            slots.push(`${hour.toString().padStart(2, '0')}:30`);
+                // If action returns null/undefined or empty, we handle it
+                setAvailableSlots(slots || []);
+            } catch (error) {
+                console.error('Error fetching slots:', error);
+                setAvailableSlots([]);
+            } finally {
+                setIsLoadingSlots(false);
+            }
         }
 
-        return slots.map(time => ({
-            time,
-            isAvailable: Math.random() > 0.3,
-        }));
-    }, [selectedDate, consultant.availability]);
+        fetchSlots();
+    }, [selectedDate, duration, consultant.userId]);
 
     const handleNext = () => {
         if (step < 3) setStep(step + 1);
@@ -284,7 +307,18 @@ export function ConsultationBooking({
     };
 
     const handleBook = async () => {
-        if (!selectedDate || !selectedTime || !hasEnoughCredits) return;
+        if (!selectedDate || !selectedTime) return;
+
+        // Validation for payment
+        if (paymentMethod === 'credits' && !hasEnoughCredits) return;
+        if (paymentMethod === 'credits' && !hasEnoughCredits) return;
+
+        // If using existing card, validation is just having an ID
+        // If using new card, validation is handled by the inline Stripe form
+        if (paymentMethod === 'card' && selectedCardId !== 'new' && !selectedCardId) return;
+
+        // If trying to book with 'new' card via main button, stop (should use form button)
+        if (paymentMethod === 'card' && selectedCardId === 'new') return;
 
         setIsBooking(true);
 
@@ -301,6 +335,10 @@ export function ConsultationBooking({
                 topic,
                 description,
                 timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                paymentMethod,
+                paymentDetails: paymentMethod === 'card' ? {
+                    paymentMethodId: selectedCardId
+                } : undefined
             });
 
             // Only show success after booking completes
@@ -313,11 +351,58 @@ export function ConsultationBooking({
         }
     };
 
+    const handleNewCardPayment = async (paymentMethodId: string): Promise<true | string> => {
+        // Trigger booking with the new payment method ID
+        await handleBookWithPayment(paymentMethodId);
+        return true;
+    };
+
+    const handleBookWithPayment = async (newPaymentMethodId?: string) => {
+        setIsBooking(true);
+        console.log('Booking with payment method:', newPaymentMethodId || selectedCardId);
+
+        if (!selectedDate || !selectedTime) {
+            setIsBooking(false);
+            return;
+        }
+
+        const [hours, mins] = selectedTime.split(':').map(Number);
+        const scheduledAt = setMinutes(setHours(selectedDate, hours), mins);
+
+        try {
+            // Call the actual booking action
+            await onBook({
+                consultantId: consultant.userId,
+                scheduledAt,
+                duration,
+                type: 'one-on-one',
+                topic,
+                description,
+                timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                paymentMethod,
+                paymentDetails: paymentMethod === 'card' ? {
+                    paymentMethodId: newPaymentMethodId || selectedCardId
+                } : undefined
+            });
+
+            // Only show success after booking completes
+            setBookingComplete(true);
+        } catch (error) {
+            console.error('Booking failed:', error);
+        } finally {
+            setIsBooking(false);
+        }
+    };
+
     const canProceed = () => {
         switch (step) {
             case 1: return selectedDate && selectedTime;
             case 2: return duration > 0;
-            case 3: return topic.trim().length > 0 && hasEnoughCredits;
+            case 3:
+                if (topic.trim().length === 0) return false;
+                if (paymentMethod === 'credits') return hasEnoughCredits;
+                if (paymentMethod === 'card') return !!selectedCardId;
+                return false;
             default: return false;
         }
     };
@@ -465,8 +550,17 @@ export function ConsultationBooking({
                                                 <Clock className="h-4 w-4 text-primary" />
                                                 Available Times on {format(selectedDate, 'EEEE, MMM d')}
                                             </h4>
-                                            <div className="flex flex-wrap gap-2">
-                                                {availableSlots.length > 0 ? (
+                                            <div className="grid grid-cols-3 gap-3">
+                                                {isLoadingSlots ? (
+                                                    <div className="col-span-3 py-8 text-center text-muted-foreground flex flex-col items-center gap-2">
+                                                        <Loader2 className="h-6 w-6 animate-spin" />
+                                                        <span className="text-sm">Checking availability...</span>
+                                                    </div>
+                                                ) : availableSlots.length === 0 ? (
+                                                    <div className="col-span-3 py-8 text-center text-muted-foreground">
+                                                        No available slots on this date.
+                                                    </div>
+                                                ) : (
                                                     availableSlots.map(({ time, isAvailable }) => (
                                                         <TimeSlot
                                                             key={time}
@@ -476,10 +570,6 @@ export function ConsultationBooking({
                                                             onClick={() => setSelectedTime(time)}
                                                         />
                                                     ))
-                                                ) : (
-                                                    <p className="text-muted-foreground text-sm">
-                                                        No available slots for this date
-                                                    </p>
                                                 )}
                                             </div>
                                         </motion.div>
@@ -572,12 +662,109 @@ export function ConsultationBooking({
                                         </div>
                                     </div>
 
-                                    {/* Credit cost display */}
-                                    <CreditCostDisplay
-                                        creditCost={creditCost}
-                                        userCredits={userCredits}
-                                        onTopUp={onTopUp}
-                                    />
+                                    {/* Payment Section */}
+                                    <div className="space-y-4 pt-2">
+                                        <Label>Payment Method</Label>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div
+                                                onClick={() => setPaymentMethod('credits')}
+                                                className={cn(
+                                                    "p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center gap-3",
+                                                    paymentMethod === 'credits'
+                                                        ? "border-primary bg-primary/5"
+                                                        : "border-muted hover:border-muted-foreground/50"
+                                                )}
+                                            >
+                                                <div className={cn(
+                                                    "h-10 w-10 rounded-lg flex items-center justify-center transition-colors",
+                                                    paymentMethod === 'credits' ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                                                )}>
+                                                    <Coins className="h-5 w-5" />
+                                                </div>
+                                                <div>
+                                                    <p className="font-medium">Credits</p>
+                                                    <p className="text-xs text-muted-foreground">{creditCost} credits</p>
+                                                </div>
+                                            </div>
+
+                                            <div
+                                                onClick={() => setPaymentMethod('card')}
+                                                className={cn(
+                                                    "p-4 rounded-xl border-2 cursor-pointer transition-all flex items-center gap-3",
+                                                    paymentMethod === 'card'
+                                                        ? "border-primary bg-primary/5"
+                                                        : "border-muted hover:border-muted-foreground/50"
+                                                )}
+                                            >
+                                                <div className={cn(
+                                                    "h-10 w-10 rounded-lg flex items-center justify-center transition-colors",
+                                                    paymentMethod === 'card' ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+                                                )}>
+                                                    <CreditCard className="h-5 w-5" />
+                                                </div>
+                                                <div>
+                                                    <p className="font-medium">Card</p>
+                                                    <p className="text-xs text-muted-foreground">${dollarCost}</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <AnimatePresence mode="wait">
+                                            {paymentMethod === 'credits' ? (
+                                                <motion.div
+                                                    key="credits"
+                                                    initial={{ opacity: 0, height: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                >
+                                                    <CreditCostDisplay
+                                                        creditCost={creditCost}
+                                                        userCredits={userCredits}
+                                                        onTopUp={onTopUp}
+                                                    />
+                                                </motion.div>
+                                            ) : (
+                                                <motion.div
+                                                    key="card"
+                                                    initial={{ opacity: 0, height: 0 }}
+                                                    animate={{ opacity: 1, height: 'auto' }}
+                                                    exit={{ opacity: 0, height: 0 }}
+                                                    className="space-y-4 p-4 border rounded-xl bg-muted/30"
+                                                >
+                                                    <div className="flex justify-between items-center mb-2">
+                                                        <Label>Select Card</Label>
+                                                        <Badge variant="outline" className="gap-1 bg-background">
+                                                            <Shield className="h-3 w-3" />
+                                                            Secure Payment
+                                                        </Badge>
+                                                    </div>
+                                                    <PaymentMethodSelector
+                                                        methods={paymentMethods}
+                                                        selectedId={selectedCardId}
+                                                        onSelect={setSelectedCardId}
+                                                    />
+
+                                                    {/* Inline Stripe Form for New Card */}
+                                                    {selectedCardId === 'new' && (
+                                                        <motion.div
+                                                            initial={{ opacity: 0, height: 0 }}
+                                                            animate={{ opacity: 1, height: 'auto' }}
+                                                            className="mt-4 pt-4 border-t"
+                                                        >
+                                                            <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
+                                                                <Lock className="h-3 w-3" />
+                                                                <span>Enter card details securely</span>
+                                                            </div>
+                                                            <StripePaymentForm
+                                                                amount={creditCost * 10}
+                                                                onSuccess={handleNewCardPayment}
+                                                            />
+                                                        </motion.div>
+                                                    )}
+                                                </motion.div>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
 
                                     {/* Summary */}
                                     <div className="p-4 rounded-xl bg-muted/50 space-y-2">
@@ -597,8 +784,17 @@ export function ConsultationBooking({
                                         <div className="flex justify-between text-sm font-medium pt-2 border-t">
                                             <span>Total Cost</span>
                                             <span className="text-primary flex items-center gap-1">
-                                                <Coins className="h-4 w-4" />
-                                                {creditCost} credits
+                                                {paymentMethod === 'credits' ? (
+                                                    <>
+                                                        <Coins className="h-4 w-4" />
+                                                        {creditCost} credits
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <CreditCard className="h-4 w-4" />
+                                                        ${dollarCost}
+                                                    </>
+                                                )}
                                             </span>
                                         </div>
                                     </div>
@@ -633,27 +829,37 @@ export function ConsultationBooking({
                                 <ChevronRight className="h-4 w-4 ml-1" />
                             </Button>
                         ) : (
-                            <Button
-                                onClick={handleBook}
-                                disabled={!canProceed() || isBooking}
-                                className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 gap-2"
-                            >
-                                {isBooking ? (
-                                    <>
-                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                        Booking...
-                                    </>
-                                ) : (
-                                    <>
-                                        <Coins className="h-4 w-4" />
-                                        Pay {creditCost} Credits
-                                    </>
-                                )}
-                            </Button>
+                            // Only show main Pay button if NOT adding a new card
+                            (paymentMethod !== 'card' || selectedCardId !== 'new') && (
+                                <Button
+                                    onClick={() => handleBookWithPayment()}
+                                    disabled={!canProceed() || isBooking}
+                                    className="bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 gap-2"
+                                >
+                                    {isBooking ? (
+                                        <>
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                            Booking...
+                                        </>
+                                    ) : (
+                                        paymentMethod === 'credits' ? (
+                                            <>
+                                                <Coins className="h-4 w-4" />
+                                                Pay {creditCost} Credits
+                                            </>
+                                        ) : (
+                                            <>
+                                                <CreditCard className="h-4 w-4" />
+                                                Pay ${dollarCost}
+                                            </>
+                                        )
+                                    )}
+                                </Button>
+                            )
                         )}
                     </div>
                 </div>
             </DialogContent>
-        </Dialog>
+        </Dialog >
     );
 }

@@ -56,16 +56,23 @@ export default function CourseDetailPage({ params }: { params: Promise<{ courseI
     const handleEnroll = async () => {
         if (!user || !course) return;
 
-        setEnrolling(true);
-        const success = await academyService.enrollUser(user.uid, course.id);
+        // Free courses - enroll directly
+        if (course.price === 0) {
+            setEnrolling(true);
+            const success = await academyService.enrollUser(user.uid, course.id);
 
-        if (success) {
-            setShowConfetti(true);
-            setTimeout(() => {
-                window.location.href = `/academy/${course.id}`;
-            }, 1500);
+            if (success) {
+                setShowConfetti(true);
+                setTimeout(() => {
+                    window.location.href = `/academy/${course.id}`;
+                }, 1500);
+            }
+            setEnrolling(false);
+            return;
         }
-        setEnrolling(false);
+
+        // Paid courses - redirect to checkout page
+        window.location.href = `/academy/${course.id}/checkout`;
     };
 
     if (loading) {
