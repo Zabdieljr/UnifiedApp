@@ -33,10 +33,24 @@ export async function getRolesAction(): Promise<{ roles?: Role[]; error?: string
             return { roles: DEFAULT_ROLES };
         }
 
-        const roles: Role[] = rolesSnapshot.docs.map(doc => serializeRole({
-            id: doc.id,
-            ...doc.data(),
-        }));
+        // Get baseline permissions from 'pending' role
+        const pendingRole = DEFAULT_ROLES.find(r => r.name === 'pending');
+        const baselinePermissions = pendingRole?.permissions || {};
+
+        const roles: Role[] = rolesSnapshot.docs.map(doc => {
+            const data = doc.data();
+            // Merge with baseline to ensure all permission keys exist
+            const mergedPermissions = {
+                ...baselinePermissions,
+                ...(data.permissions || {})
+            } as RolePermissions;
+
+            return serializeRole({
+                id: doc.id,
+                ...data,
+                permissions: mergedPermissions,
+            });
+        });
 
         return { roles };
     } catch (error: any) {

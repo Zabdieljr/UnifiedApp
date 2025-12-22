@@ -92,14 +92,20 @@ export function usePermissions(): UsePermissionsReturn {
                     const roleData = roleDoc.data();
                     let fetchedPermissions = roleData.permissions as RolePermissions;
 
-                    // Merge with default permissions to handle missing keys (schema drift)
+                    // Get baseline permissions (pending role has all keys set to false)
+                    const pendingRole = DEFAULT_ROLES.find(r => r.name === 'pending');
+                    const baselinePermissions = pendingRole?.permissions || {};
+
+                    // Merge with default role if it exists, otherwise use baseline
                     const defaultRole = DEFAULT_ROLES.find(r => r.name === userRole);
-                    if (defaultRole) {
-                        fetchedPermissions = {
-                            ...defaultRole.permissions,
-                            ...fetchedPermissions
-                        };
-                    }
+                    const basePermissions = defaultRole?.permissions || baselinePermissions;
+
+                    // Merge: baseline first, then default, then fetched (fetched takes priority)
+                    fetchedPermissions = {
+                        ...baselinePermissions,
+                        ...basePermissions,
+                        ...fetchedPermissions
+                    } as RolePermissions;
 
                     permissionsCache[userRole] = fetchedPermissions;
                     setPermissions(fetchedPermissions);
