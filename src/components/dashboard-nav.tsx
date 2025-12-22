@@ -2,56 +2,111 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut } from 'lucide-react';
 import {
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarMenuBadge,
+  SidebarFooter,
+  SidebarSeparator,
 } from '@/components/ui/sidebar';
 import { MykywaLogo } from './icons';
 import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
 import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { useUser } from '@/firebase';
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-// Navigation links with permission requirements
-// Each link maps to a permission key from RolePermissions
-const allLinks: { href: string; label: string; icon: any; permission: PermissionKey; alwaysShow?: boolean }[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
-  { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
-  { href: '/messages', label: 'Messages', icon: Mail, permission: 'Messages' },
-  { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Notifications' },
-  { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark, permission: 'Bookmarks' },
-  { href: '/members', label: 'Members', icon: UserSearch, permission: 'Members' },
-  { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'LiveStreaming' },
-  { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' },
-  { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'VideoCalls' },
-  { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' },
-  { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard', alwaysShow: true },
-  { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard', alwaysShow: true },
-  { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' },
-  { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' },
-  { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Analytics' },
-  { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Analytics' },
-  { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Moderation' },
-  { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
-  { href: '/ai-consultant', label: 'AI Consultant', icon: Bot, permission: 'AI' },
-  { href: '/ai-summary', label: 'AI Feed Summary', icon: Zap, permission: 'AI' },
-  { href: '/contents', label: 'Contents', icon: FileText, permission: 'Contents' },
-  { href: '/topics', label: 'Topics', icon: TopicIcon, permission: 'Topics' },
-  { href: '/moon-phase', label: 'Moon Phase', icon: Moon, permission: 'Moon Phase' },
-  { href: '/pests', label: 'Pests', icon: Bug, permission: 'Pests' },
-  { href: '/pest-identification', label: 'Pest ID', icon: Wand2, permission: 'Pest ID' },
-  { href: '/consultations', label: 'Consultations', icon: MessageSquare, permission: 'Consultations' },
-  { href: '/advisors', label: 'Advisors', icon: Leaf, permission: 'Advisors' },
-  { href: '/sponsors', label: 'Sponsors', icon: Heart, permission: 'Sponsors' },
-  { href: '/media', label: 'Media', icon: Image, permission: 'Media' },
-  { href: '/users', label: 'Users', icon: Users, permission: 'Users' },
-  { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'Users' },
-  { href: '/users/security', label: 'Security Center', icon: ShieldAlert, permission: 'Users' },
-  { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Users' },
-  { href: '/settings', label: 'Settings', icon: Settings, permission: 'Settings', alwaysShow: true },
+
+// Define the structure for a navigation item
+interface NavItem {
+  href: string;
+  label: string;
+  icon: any;
+  permission: PermissionKey;
+  alwaysShow?: boolean;
+}
+
+// Define the structure for a navigation group
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+// Group definitions
+const navGroups: NavGroup[] = [
+  {
+    label: "Community",
+    items: [
+      { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
+      { href: '/members', label: 'Members', icon: UserSearch, permission: 'Members' },
+      { href: '/rooms', label: 'Live Rooms', icon: Radio, permission: 'LiveStreaming' },
+      { href: '/live', label: 'Live Streams', icon: Cast, permission: 'LiveStreaming' },
+      { href: '/topics', label: 'Topics', icon: TopicIcon, permission: 'Topics' },
+    ]
+  },
+  {
+    label: "Business",
+    items: [
+      { href: '/shop', label: 'Shop', icon: ShoppingBag, permission: 'Shop' },
+      { href: '/credits', label: 'My Credits', icon: Coins, permission: 'Credits' },
+      { href: '/pricing', label: 'Upgrade', icon: Crown, permission: 'Dashboard', alwaysShow: true },
+      { href: '/subscription', label: 'My Plan', icon: Crown, permission: 'Dashboard', alwaysShow: true },
+      { href: '/sponsors', label: 'Sponsors', icon: Heart, permission: 'Sponsors' },
+    ]
+  },
+  {
+    label: "Tools",
+    items: [
+      { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' },
+      { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'VideoCalls' },
+      { href: '/consultations', label: 'Consultations', icon: MessageSquare, permission: 'Consultations' },
+      { href: '/advisors', label: 'Advisors', icon: Leaf, permission: 'Advisors' },
+      { href: '/pests', label: 'Pests', icon: Bug, permission: 'Pests' },
+      { href: '/pest-identification', label: 'Pest ID', icon: Wand2, permission: 'Pest ID' },
+      { href: '/moon-phase', label: 'Moon Phase', icon: Moon, permission: 'Moon Phase' },
+    ]
+  },
+  {
+    label: "Creator Studio",
+    items: [
+      { href: '/creator', label: 'Creator Studio', icon: PieChart, permission: 'Analytics' },
+      { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' },
+      { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Analytics' },
+      { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
+      { href: '/contents', label: 'Contents', icon: FileText, permission: 'Contents' },
+      { href: '/media', label: 'Media', icon: Image, permission: 'Media' },
+    ]
+  },
+  {
+    label: "Admin",
+    items: [
+      { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Moderation' },
+      { href: '/users', label: 'Users', icon: Users, permission: 'Users' },
+      { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'Users' },
+      { href: '/users/security', label: 'Security Center', icon: ShieldAlert, permission: 'Users' },
+      { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Users' },
+    ]
+  },
+  {
+    label: "AI",
+    items: [
+      { href: '/ai-consultant', label: 'AI Consultant', icon: Bot, permission: 'AI' },
+      { href: '/ai-summary', label: 'AI Feed Summary', icon: Zap, permission: 'AI' },
+    ]
+  },
+  {
+    label: "Platform",
+    items: [
+      { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
+      { href: '/messages', label: 'Messages', icon: Mail, permission: 'Messages' },
+      { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Notifications' },
+      { href: '/bookmarks', label: 'Bookmarks', icon: Bookmark, permission: 'Bookmarks' },
+    ]
+  }
 ];
 
 // Links that require delete permission (moderation features)
@@ -63,50 +118,102 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
   const { user } = useUser();
   const totalUnreadCount = useTotalUnreadCount(user?.uid);
 
-  // Filter links based on permissions
-  const links = allLinks.filter(link => {
-    // Always show Settings
+  // Helper to check if a link should be shown
+  const shouldShowLink = (link: NavItem) => {
     if (link.alwaysShow) return true;
-
-    // Check if user has view permission for this feature
-    if (!hasPermission(link.permission, 'view')) {
-      return false;
-    }
-
-    // Some links require delete permission (moderation)
+    if (!hasPermission(link.permission, 'view')) return false;
     if (deletePermissionRequired.includes(link.href)) {
       return hasPermission(link.permission, 'delete');
     }
-
     return true;
-  });
+  };
+
+  // Process groups to filter hidden items
+  const visibleGroups = navGroups.map(group => ({
+    ...group,
+    items: group.items.filter(shouldShowLink)
+  })).filter(group => group.items.length > 0);
 
   return (
     <>
-      <div className="flex items-center p-4">
+      <div className="flex items-center p-4 h-[60px]">
         <MykywaLogo />
       </div>
-      <SidebarMenu>
-        {links.map((link) => (
-          <SidebarMenuItem key={link.href}>
+
+      <div className="flex-1 overflow-auto py-2">
+        {visibleGroups.map((group, i) => (
+          <SidebarGroup key={group.label} className="py-2">
+            <SidebarGroupLabel className="text-xs uppercase font-bold tracking-wider text-muted-foreground/70 px-4 mb-2">
+              {group.label}
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((link) => {
+                  const isActive = pathname === link.href || (link.href !== '/dashboard' && pathname.startsWith(link.href));
+                  return (
+                    <SidebarMenuItem key={link.href}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        tooltip={{ children: link.label }}
+                        className={`px-4 py-2 hover:bg-zinc-100/10 transition-all duration-200 group
+                          ${isActive ? 'font-medium text-primary bg-primary/10 border-r-2 border-primary rounded-none' : 'text-muted-foreground'}
+                        `}
+                      >
+                        <Link href={link.href} className="flex items-center gap-3">
+                          <link.icon className={`h-4 w-4 ${isActive ? 'text-primary' : 'group-hover:text-foreground'}`} />
+                          <span>{link.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                      {link.href === '/messages' && totalUnreadCount > 0 && (
+                        <SidebarMenuBadge className="bg-primary text-primary-foreground right-4">
+                          {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
+                        </SidebarMenuBadge>
+                      )}
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+            {i < visibleGroups.length - 1 && <div className="mx-4 my-2 h-[1px] bg-border/40" />}
+          </SidebarGroup>
+        ))}
+      </div>
+
+      <SidebarFooter className="p-4 border-t bg-background/50 backdrop-blur-sm">
+        <SidebarMenu>
+          <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              isActive={pathname === link.href || (link.href !== '/dashboard' && pathname.startsWith(link.href))}
-              tooltip={{ children: link.label }}
+              isActive={pathname === '/settings'}
+              tooltip="Settings"
             >
-              <Link href={link.href}>
-                <link.icon />
-                <span>{link.label}</span>
+              <Link href="/settings" className="flex items-center gap-3">
+                <Settings className="h-4 w-4" />
+                <span>Settings</span>
               </Link>
             </SidebarMenuButton>
-            {link.href === '/messages' && totalUnreadCount > 0 && (
-              <SidebarMenuBadge className="bg-primary text-primary-foreground">
-                {totalUnreadCount > 99 ? '99+' : totalUnreadCount}
-              </SidebarMenuBadge>
-            )}
           </SidebarMenuItem>
-        ))}
-      </SidebarMenu>
+          {user && (
+            <SidebarMenuItem className="mt-2">
+              <div className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-accent cursor-pointer group">
+                <Avatar className="h-8 w-8 border border-border">
+                  <AvatarImage src={user.photoURL || ''} />
+                  <AvatarFallback>{user.displayName?.[0] || 'U'}</AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col flex-1 min-w-0">
+                  <span className="text-sm font-medium truncate group-hover:text-primary transition-colors">
+                    {user.displayName || 'User'}
+                  </span>
+                  <span className="text-xs text-muted-foreground truncate">
+                    {userRole || 'Member'}
+                  </span>
+                </div>
+              </div>
+            </SidebarMenuItem>
+          )}
+        </SidebarMenu>
+      </SidebarFooter>
     </>
   );
 }

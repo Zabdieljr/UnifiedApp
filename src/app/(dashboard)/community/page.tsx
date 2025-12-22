@@ -31,6 +31,8 @@ import { cn } from '@/lib/utils';
 import { useSubscription } from '@/context/subscription-context';
 import { Badge } from '@/components/ui/badge';
 import { Crown, Lock } from 'lucide-react';
+import { usePermissions } from '@/hooks/use-permissions';
+
 import Link from 'next/link';
 
 // Community stats type
@@ -73,6 +75,7 @@ export default function CommunityPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const { canUseFeature } = useSubscription();
+  const { hasCommunityAction } = usePermissions(); // Add usePermissions hook
   const searchParams = useSearchParams();
   const selectedTopic = searchParams.get('topic');
   const highlightedPostId = searchParams.get('post');
@@ -81,9 +84,10 @@ export default function CommunityPage() {
   const [stats, setStats] = useState<CommunityStats>({ totalPosts: 0, totalUsers: 0, todayPosts: 0 });
   const [showNewPostForm, setShowNewPostForm] = useState(false);
 
-  // Check subscription features
-  const canCreatePosts = canUseFeature('create_posts');
-  const canPostComments = canUseFeature('post_comments');
+  // Check subscription features OR role permissions
+  // Users can post if their plan allows it OR their role explicitly allows it
+  const canCreatePosts = canUseFeature('create_posts') || hasCommunityAction('post');
+  const canPostComments = canUseFeature('post_comments') || hasCommunityAction('comment');
 
   // Fetch community stats
   useEffect(() => {
@@ -254,8 +258,28 @@ export default function CommunityPage() {
           </Card>
         </div>
 
-        {/* Topic Browser */}
-        <TopicBrowser />
+        {/* Topic Browser with Sticky Action Button */}
+        <TopicBrowser
+          action={
+            canCreatePosts ? (
+              <Button
+                onClick={() => setShowNewPostForm(!showNewPostForm)}
+                size="sm"
+                className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md hover:shadow-lg transition-all"
+              >
+                <PenLine className="mr-2 h-4 w-4" />
+                <span className="hidden sm:inline">Post</span>
+              </Button>
+            ) : (
+              <Link href="/pricing">
+                <Button size="sm" variant="outline" className="gap-2">
+                  <Lock className="h-4 w-4" />
+                  <span className="hidden sm:inline">Upgrade</span>
+                </Button>
+              </Link>
+            )
+          }
+        />
 
         {/* Spotlights Row - Academy on Left, Shop on Right */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -87,6 +87,7 @@ export async function addAvailabilityExceptionAction(userId: string, exception: 
  */
 export async function getAvailableSlotsAction(consultantId: string, date: Date, durationMinutes: number = 30) {
     try {
+        console.log(`[getAvailableSlots] Fetching for ${consultantId} on ${date}`);
         // 1. Fetch consultant's schedule and settings
         const consultantRef = adminDb.collection('users').doc(consultantId);
         const consultantDoc = await consultantRef.get();

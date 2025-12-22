@@ -228,9 +228,10 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
       }
 
       uploads.filter(u => u.status === 'complete' && u.url).forEach(u => {
-        const mediaFile = new File([u.file], u.file.name, { type: u.file.type });
-        formData.append('mediaFiles[]', mediaFile);
+        // const mediaFile = new File([u.file], u.file.name, { type: u.file.type });
+        // formData.append('mediaFiles[]', mediaFile); // DO NOT SEND FILE - Too big for server action
         formData.append('mediaUrls[]', u.url!);
+        formData.append('mediaTypes[]', u.file.type); // Send type string instead
       });
 
       const result = await createPostAction(formData);
