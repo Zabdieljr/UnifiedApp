@@ -1,17 +1,15 @@
-
 'use client';
 
 import { useState, useEffect, useRef, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
 import { getConsultationByIdAction } from '@/app/actions/consultation-actions';
 import { Consultation } from '@/types/video-consultation';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
+import { doc, onSnapshot, updateDoc, setDoc, collection, addDoc, deleteDoc, getDocs } from 'firebase/firestore';
 import {
     Mic,
     MicOff,
@@ -20,24 +18,30 @@ import {
     PhoneOff,
     MonitorUp,
     MessageSquare,
-    Users,
-    Settings,
     Shield,
-    Clock,
-    MoreVertical
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+// WebRTC configuration
+const rtcConfig: RTCConfiguration = {
+    iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+    ],
+};
 
 export default function VideoCallPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
     const router = useRouter();
     const { user } = useUser();
+    const firestore = useFirestore();
     const { toast } = useToast();
 
     const [consultation, setConsultation] = useState<Consultation | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [status, setStatus] = useState<'connecting' | 'connected' | 'ended'>('connecting');
     const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+    const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
     // Controls
     const [isMuted, setIsMuted] = useState(false);
@@ -45,6 +49,8 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     const [elapsedTime, setElapsedTime] = useState(0);
 
     const localVideoRef = useRef<HTMLVideoElement>(null);
+    const remoteVideoRef = useRef<HTMLVideoElement>(null);
+    const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
 
     // Load Consultation Data
     useEffect(() => {
@@ -66,10 +72,6 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                 }
 
                 setConsultation(consultation);
-
-                // Simulate connection delay
-                setTimeout(() => setStatus('connected'), 1500);
-
             } catch (err) {
                 console.error(err);
             } finally {
@@ -79,35 +81,146 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         load();
     }, [id, user, router, toast]);
 
-    // Initialize Camera
+    // Initialize WebRTC
     useEffect(() => {
-        async function initCamera() {
+        if (!consultation || !user || !firestore) return;
+
+        let pc: RTCPeerConnection;
+        let unsubscribeOffer: (() => void) | undefined;
+        let unsubscribeAnswer: (() => void) | undefined;
+
+        async function setupWebRTC() {
             try {
+                // Get local media
                 const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
                 setLocalStream(stream);
                 if (localVideoRef.current) {
                     localVideoRef.current.srcObject = stream;
                 }
+
+                // Create peer connection
+                pc = new RTCPeerConnection(rtcConfig);
+                peerConnectionRef.current = pc;
+
+                // Add local tracks to connection
+                stream.getTracks().forEach(track => {
+                    pc.addTrack(track, stream);
+                });
+
+                // Handle incoming remote stream
+                const remoteMediaStream = new MediaStream();
+                setRemoteStream(remoteMediaStream);
+
+                pc.ontrack = (event) => {
+                    event.streams[0].getTracks().forEach(track => {
+                        remoteMediaStream.addTrack(track);
+                    });
+                    if (remoteVideoRef.current) {
+                        remoteVideoRef.current.srcObject = remoteMediaStream;
+                    }
+                    setStatus('connected');
+                };
+
+                pc.onconnectionstatechange = () => {
+                    console.log('[WebRTC] Connection state:', pc.connectionState);
+                    if (pc.connectionState === 'connected') {
+                        setStatus('connected');
+                    }
+                };
+
+                // Signaling via Firestore
+                const callDocRef = doc(firestore, 'calls', id);
+                const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
+                const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
+
+                const isHost = user.uid === consultation.consultantId;
+
+                // Collect ICE candidates and store them
+                pc.onicecandidate = async (event) => {
+                    if (event.candidate) {
+                        const candidateCollection = isHost ? offerCandidatesRef : answerCandidatesRef;
+                        await addDoc(candidateCollection, event.candidate.toJSON());
+                    }
+                };
+
+                if (isHost) {
+                    // HOST: Create offer
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+
+                    await setDoc(callDocRef, {
+                        offer: { type: offer.type, sdp: offer.sdp },
+                        createdAt: new Date(),
+                    });
+
+                    // Listen for answer
+                    unsubscribeAnswer = onSnapshot(callDocRef, (snapshot) => {
+                        const data = snapshot.data();
+                        if (data?.answer && !pc.currentRemoteDescription) {
+                            const answer = new RTCSessionDescription(data.answer);
+                            pc.setRemoteDescription(answer);
+                        }
+                    });
+
+                    // Listen for ICE candidates from guest
+                    onSnapshot(answerCandidatesRef, (snapshot) => {
+                        snapshot.docChanges().forEach((change) => {
+                            if (change.type === 'added') {
+                                const candidate = new RTCIceCandidate(change.doc.data());
+                                pc.addIceCandidate(candidate);
+                            }
+                        });
+                    });
+
+                } else {
+                    // GUEST: Listen for offer, then create answer
+                    unsubscribeOffer = onSnapshot(callDocRef, async (snapshot) => {
+                        const data = snapshot.data();
+                        if (data?.offer && !pc.currentRemoteDescription) {
+                            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+
+                            const answer = await pc.createAnswer();
+                            await pc.setLocalDescription(answer);
+
+                            await updateDoc(callDocRef, {
+                                answer: { type: answer.type, sdp: answer.sdp },
+                            });
+                        }
+                    });
+
+                    // Listen for ICE candidates from host
+                    onSnapshot(offerCandidatesRef, (snapshot) => {
+                        snapshot.docChanges().forEach((change) => {
+                            if (change.type === 'added') {
+                                const candidate = new RTCIceCandidate(change.doc.data());
+                                pc.addIceCandidate(candidate);
+                            }
+                        });
+                    });
+                }
+
             } catch (err) {
-                console.error('Error accessing media devices:', err);
+                console.error('WebRTC setup error:', err);
                 toast({
                     title: 'Camera Error',
-                    description: 'Could not access camera/microphone. Please check permissions.',
+                    description: 'Could not access camera/microphone.',
                     variant: 'destructive'
                 });
             }
         }
 
-        if (status !== 'ended') {
-            initCamera();
-        }
+        setupWebRTC();
 
+        // Cleanup
         return () => {
+            if (unsubscribeOffer) unsubscribeOffer();
+            if (unsubscribeAnswer) unsubscribeAnswer();
+            if (pc) pc.close();
             if (localStream) {
                 localStream.getTracks().forEach(track => track.stop());
             }
         };
-    }, [status]); // Re-run if status changes, though mainly on mount
+    }, [consultation, user, firestore, id, toast]);
 
     // Timer
     useEffect(() => {
@@ -126,25 +239,53 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
     };
 
-    const handleEndCall = () => {
+    const handleEndCall = async () => {
         setStatus('ended');
+
+        // Stop local stream
         if (localStream) {
             localStream.getTracks().forEach(track => track.stop());
         }
-        toast({ title: 'Call Ended', description: 'Redirecting to summary...' });
-        setTimeout(() => router.push('/video-consultations'), 2000);
+
+        // Close peer connection
+        if (peerConnectionRef.current) {
+            peerConnectionRef.current.close();
+        }
+
+        // Clean up Firestore signaling data
+        if (firestore) {
+            try {
+                const callDocRef = doc(firestore, 'calls', id);
+                const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
+                const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
+
+                // Delete candidates
+                const offerDocs = await getDocs(offerCandidatesRef);
+                offerDocs.forEach(d => deleteDoc(d.ref));
+                const answerDocs = await getDocs(answerCandidatesRef);
+                answerDocs.forEach(d => deleteDoc(d.ref));
+
+                // Delete call doc
+                await deleteDoc(callDocRef);
+            } catch (e) {
+                console.error('Cleanup error:', e);
+            }
+        }
+
+        toast({ title: 'Call Ended', description: 'Redirecting...' });
+        setTimeout(() => router.push('/video-consultations'), 1500);
     };
 
     const toggleMute = () => {
         if (localStream) {
-            localStream.getAudioTracks().forEach(track => track.enabled = !isMuted);
+            localStream.getAudioTracks().forEach(track => track.enabled = isMuted);
             setIsMuted(!isMuted);
         }
     };
 
     const toggleVideo = () => {
         if (localStream) {
-            localStream.getVideoTracks().forEach(track => track.enabled = !isVideoOff);
+            localStream.getVideoTracks().forEach(track => track.enabled = isVideoOff);
             setIsVideoOff(!isVideoOff);
         }
     };
@@ -164,7 +305,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
 
     const isClient = user.uid === consultation.clientId;
     const counterpartName = isClient ? consultation.consultantName : consultation.clientName;
-    const counterpartPhoto = isClient ? consultation.consultantPhotoURL : undefined; // Client photo not stored in consultation obj usually?
+    const counterpartPhoto = isClient ? consultation.consultantPhotoURL : undefined;
 
     return (
         <div className="flex h-[calc(100vh-4rem)] flex-col bg-zinc-950 overflow-hidden relative rounded-xl border border-zinc-800 shadow-2xl m-4">
@@ -193,28 +334,36 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
 
             {/* Main Video Area (Remote) */}
             <div className="flex-1 relative flex items-center justify-center bg-zinc-900">
-                {/* Simulated Remote Video Placeholder */}
-                <div className="text-center space-y-6">
-                    <div className="relative mx-auto">
-                        <Avatar className="h-32 w-32 border-4 border-violet-500/30 ring-4 ring-violet-500/10 shadow-2xl">
-                            <AvatarImage src={counterpartPhoto} />
-                            <AvatarFallback className="text-4xl bg-violet-900 text-violet-100">
-                                {counterpartName?.charAt(0)}
-                            </AvatarFallback>
-                        </Avatar>
-                        {status === 'connected' && (
-                            <div className="absolute -bottom-2 -right-2 bg-zinc-800 p-1.5 rounded-full border border-zinc-700">
-                                <MicOff className="h-4 w-4 text-red-500" />
-                            </div>
-                        )}
+                {remoteStream && remoteStream.getTracks().length > 0 ? (
+                    <video
+                        ref={remoteVideoRef}
+                        autoPlay
+                        playsInline
+                        className="w-full h-full object-cover"
+                    />
+                ) : (
+                    <div className="text-center space-y-6">
+                        <div className="relative mx-auto">
+                            <Avatar className="h-32 w-32 border-4 border-violet-500/30 ring-4 ring-violet-500/10 shadow-2xl">
+                                <AvatarImage src={counterpartPhoto} />
+                                <AvatarFallback className="text-4xl bg-violet-900 text-violet-100">
+                                    {counterpartName?.charAt(0)}
+                                </AvatarFallback>
+                            </Avatar>
+                            {status === 'connected' && (
+                                <div className="absolute -bottom-2 -right-2 bg-zinc-800 p-1.5 rounded-full border border-zinc-700">
+                                    <MicOff className="h-4 w-4 text-red-500" />
+                                </div>
+                            )}
+                        </div>
+                        <div>
+                            <h3 className="text-2xl font-bold text-white">{counterpartName}</h3>
+                            <p className="text-zinc-400 animate-pulse">
+                                {status === 'connecting' ? 'Connecting...' : 'Waiting for video...'}
+                            </p>
+                        </div>
                     </div>
-                    <div>
-                        <h3 className="text-2xl font-bold text-white">{counterpartName}</h3>
-                        <p className="text-zinc-400 animate-pulse">
-                            {status === 'connecting' ? 'Joining call...' : 'Waiting for video...'}
-                        </p>
-                    </div>
-                </div>
+                )}
             </div>
 
             {/* Local Video (PIP) */}
@@ -292,4 +441,3 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         </div>
     );
 }
-
