@@ -154,6 +154,66 @@ export async function toggleGatewayAction(
 // ============================================
 
 /**
+ * Ensure a user has a free subscription (seed tier)
+ * Creates one if it doesn't exist. Called when user loads subscription page.
+ */
+export async function ensureFreeSubscriptionAction(
+    userId: string
+): Promise<{ success: boolean; existed: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        // Check if subscription already exists
+        const existingDoc = await db.collection('subscriptions').doc(userId).get();
+        if (existingDoc.exists) {
+            return { success: true, existed: true };
+        }
+
+        // Create free subscription
+        const now = new Date();
+        const periodEnd = new Date();
+        periodEnd.setFullYear(periodEnd.getFullYear() + 10); // Free tier never expires
+
+        await db.collection('subscriptions').doc(userId).set({
+            userId,
+            tierId: 'seed',
+            tierName: 'Seed (Free)',
+            status: 'active',
+            billingCycle: 'monthly',
+            amount: 0,
+            currency: 'USD',
+            currentPeriodStart: now,
+            currentPeriodEnd: periodEnd,
+            cancelAtPeriodEnd: false,
+            gateway: 'none',
+            createdAt: now,
+            updatedAt: now,
+        });
+
+        // Update user document
+        await db.collection('users').doc(userId).update({
+            subscriptionTier: 'seed',
+            subscriptionStatus: 'active',
+            updatedAt: now,
+        }).catch(() => {
+            // User doc might not exist yet, try set instead
+            return db.collection('users').doc(userId).set({
+                subscriptionTier: 'seed',
+                subscriptionStatus: 'active',
+                updatedAt: now,
+            }, { merge: true });
+        });
+
+        revalidatePath('/subscription');
+
+        return { success: true, existed: false };
+    } catch (error: any) {
+        console.error('Ensure free subscription error:', error);
+        return { success: false, existed: false, error: error.message };
+    }
+}
+
+/**
  * Create a new subscription
  */
 export async function createSubscriptionAction(

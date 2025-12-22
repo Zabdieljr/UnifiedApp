@@ -707,11 +707,52 @@ export default function SubscriptionStudioPage() {
                                 </div>
                             </div>
                             <div className="space-y-2">
-                                <Label>Features (one per line)</Label>
-                                <Textarea
-                                    rows={5}
-                                    defaultValue={editingTier.features.join('\n')}
-                                />
+                                <Label>Features</Label>
+                                <div className="border border-border rounded-lg p-4 bg-muted/30">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center">
+                                                <Layers className="h-5 w-5 text-primary" />
+                                            </div>
+                                            <div>
+                                                <p className="font-medium">
+                                                    {PLATFORM_FEATURES.filter(f =>
+                                                        canAccessFeature(editingTier.id as SubscriptionTierId, f.requiredTier)
+                                                    ).length} features assigned
+                                                </p>
+                                                <p className="text-sm text-muted-foreground">
+                                                    Click to manage feature access
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                setFeatureEditingTier({ id: editingTier.id as SubscriptionTierId, name: editingTier.name });
+                                                setShowFeatureEditor(true);
+                                            }}
+                                        >
+                                            <Edit className="h-4 w-4 mr-2" />
+                                            Edit Features
+                                        </Button>
+                                    </div>
+                                    {/* Quick preview of features */}
+                                    <div className="mt-3 pt-3 border-t border-border/50">
+                                        <div className="flex flex-wrap gap-1">
+                                            {editingTier.features.slice(0, 5).map((feature, i) => (
+                                                <Badge key={i} variant="secondary" className="text-xs">
+                                                    {feature}
+                                                </Badge>
+                                            ))}
+                                            {editingTier.features.length > 5 && (
+                                                <Badge variant="outline" className="text-xs">
+                                                    +{editingTier.features.length - 5} more
+                                                </Badge>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                             <div className="flex items-center gap-4">
                                 <div className="flex items-center gap-2">

@@ -17,7 +17,7 @@ import { useUser } from '@/firebase';
 // Navigation links with permission requirements
 // Each link maps to a permission key from RolePermissions
 const allLinks: { href: string; label: string; icon: any; permission: PermissionKey; alwaysShow?: boolean }[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard', alwaysShow: true },
+  { href: '/dashboard', label: 'Dashboard', icon: Home, permission: 'Dashboard' },
   { href: '/community', label: 'Community', icon: Users2, permission: 'Community' },
   { href: '/messages', label: 'Messages', icon: Mail, permission: 'Messages' },
   { href: '/notifications', label: 'Notifications', icon: Bell, permission: 'Notifications' },
