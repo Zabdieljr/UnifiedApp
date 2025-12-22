@@ -133,7 +133,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                 const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
                 const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
 
-                const isHost = user.uid === consultation.consultantId;
+                const isHost = user!.uid === consultation!.consultantId;
 
                 // Collect ICE candidates and store them
                 pc.onicecandidate = async (event) => {
