@@ -59,7 +59,7 @@ export function SubscriptionCheckoutDialog({
     async function loadMethods() {
         setLoadingMethods(true);
         try {
-            const result = await getPaymentMethodsAction();
+            const result = await getPaymentMethodsAction(user!.uid);
             setMethods(result);
             const defaultMethod = result.find(m => m.isDefault);
             if (defaultMethod) {
