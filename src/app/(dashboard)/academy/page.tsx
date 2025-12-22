@@ -15,6 +15,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirebase } from '@/firebase/provider';
 import { useSubscription } from '@/context/subscription-context';
 import { Badge } from '@/components/ui/badge';
+import { usePermissions } from '@/hooks/use-permissions';
 
 export default function AcademyPage() {
     const [courses, setCourses] = useState<Course[]>([]);
@@ -24,6 +25,10 @@ export default function AcademyPage() {
     const [activeTab, setActiveTab] = useState('all');
     const { toast } = useToast();
     const { canUseFeature } = useSubscription();
+
+    // Permission check
+    const { hasPermission } = usePermissions();
+    const canAccessStudio = hasPermission('Academy', 'edit');
 
     // Check subscription access for premium courses
     const canAccessPremiumCourses = canUseFeature('premium_courses');
@@ -92,12 +97,16 @@ export default function AcademyPage() {
                         <Button variant="outline" size="lg" className="rounded-full px-8">
                             View My Learning
                         </Button>
-                        <Link href="/academy/studio">
-                            <Button variant="outline" size="lg" className="rounded-full px-8 gap-2 border-primary/50 text-primary hover:bg-primary/10">
-                                <Clapperboard className="w-4 h-4" />
-                                Course Studio
-                            </Button>
-                        </Link>
+
+                        {/* Only show Studio button if user has permission */}
+                        {canAccessStudio && (
+                            <Link href="/academy/studio">
+                                <Button variant="outline" size="lg" className="rounded-full px-8 gap-2 border-primary/50 text-primary hover:bg-primary/10">
+                                    <Clapperboard className="w-4 h-4" />
+                                    Course Studio
+                                </Button>
+                            </Link>
+                        )}
                     </div>
                 </div>
                 {/* Decorative pulsing gradient */}
