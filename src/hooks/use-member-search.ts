@@ -94,7 +94,7 @@ export function useMemberSearch(initialFilters?: Partial<DirectoryFilters>) {
             if (val) {
                 const online = new Set<string>(
                     Object.entries(val)
-                        .filter(([_, data]: [string, any]) => data.state === 'online')
+                        .filter(([_, data]: [string, any]) => data.state === 'online' || data.isOnline === true)
                         .map(([id]) => id)
                 );
                 setOnlineUsers(online);

@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut, User } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { AvatarWithStatus } from '@/components/ui/avatar-with-status';
+import { StatusToggleMenu } from '@/components/ui/status-toggle-menu';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -88,11 +90,11 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                 return;
             }
             onDisconnect(userStatusDatabaseRef).set({
-                isOnline: false,
+                state: 'offline',
                 lastSeen: serverTimestamp(),
             }).then(() => {
                 set(userStatusDatabaseRef, {
-                    isOnline: true,
+                    state: 'online',
                     lastSeen: serverTimestamp(),
                 });
             });
@@ -112,7 +114,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                 try {
                     const userStatusDatabaseRef = ref(rtdb, '/presence/' + user.uid);
                     await set(userStatusDatabaseRef, {
-                        isOnline: false,
+                        state: 'offline',
                         lastSeen: serverTimestamp(),
                     });
                 } catch (presenceError) {
@@ -198,11 +200,14 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                     )}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="secondary" size="icon" className="rounded-full">
-                                <Avatar>
-                                    <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
-                                    <AvatarFallback>{getInitials(user?.displayName)}</AvatarFallback>
-                                </Avatar>
+                            <Button variant="ghost" size="icon" className="rounded-full p-0">
+                                <AvatarWithStatus
+                                    src={user?.photoURL}
+                                    fallback={getInitials(user?.displayName)}
+                                    alt={user?.displayName || 'User'}
+                                    size="md"
+                                    showToggle={false}
+                                />
                                 <span className="sr-only">Toggle user menu</span>
                             </Button>
                         </DropdownMenuTrigger>
@@ -211,6 +216,8 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                                 <div className="font-medium">{user?.displayName || "My Account"}</div>
                                 <div className="text-xs text-muted-foreground">{user?.email}</div>
                             </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <StatusToggleMenu />
                             <DropdownMenuSeparator />
                             {!isPending && (
                                 <DropdownMenuItem asChild>
