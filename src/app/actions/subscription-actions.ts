@@ -616,6 +616,8 @@ export async function getSubscriptionStatsAction(): Promise<{
             totalActive: 0,
             totalCanceled: 0,
             monthlyRevenue: 0,
+            avgRevenuePerUser: 0,
+            churnRate: 0,
             byTier: {},
             byGateway: {},
         };
