@@ -35,6 +35,7 @@ import {
     AccordionItem,
     AccordionTrigger,
 } from '@/components/ui/accordion';
+import { SubscriptionCheckoutDialog } from '@/components/subscription/subscription-checkout-dialog';
 
 // Plan Card Component
 function PlanCard({
@@ -42,11 +43,13 @@ function PlanCard({
     billingCycle,
     isSelected,
     onSelect,
+    onSubscribe,
 }: {
     tier: SubscriptionTier;
     billingCycle: BillingCycle;
     isSelected: boolean;
     onSelect: () => void;
+    onSubscribe: () => void;
 }) {
     const { toast } = useToast();
     const price = billingCycle === 'yearly' ? tier.yearlyPrice / 12 : tier.monthlyPrice;
@@ -54,11 +57,8 @@ function PlanCard({
     const isRecommended = tier.recommended;
 
     const handleSubscribe = () => {
-        toast({
-            title: `🎉 Welcome to ${tier.name}!`,
-            description: 'Your subscription is being processed...',
-        });
         onSelect();
+        onSubscribe();
     };
 
     return (
@@ -216,9 +216,25 @@ const TRUST_BADGES = [
 export default function PricingPage() {
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
     const [selectedTier, setSelectedTier] = useState<string | null>(null);
+    const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+    const [checkoutTier, setCheckoutTier] = useState<SubscriptionTier | null>(null);
+
+    const handleSubscribe = (tier: SubscriptionTier) => {
+        setCheckoutTier(tier);
+        setIsCheckoutOpen(true);
+    };
 
     return (
         <div className="min-h-screen">
+            {isCheckoutOpen && checkoutTier && (
+                <SubscriptionCheckoutDialog
+                    open={isCheckoutOpen}
+                    onOpenChange={setIsCheckoutOpen}
+                    tier={checkoutTier}
+                    billingCycle={billingCycle}
+                    onSuccess={() => setIsCheckoutOpen(false)}
+                />
+            )}
             {/* Hero Section */}
             <section className="text-center py-16 px-4">
                 <motion.div
@@ -280,6 +296,7 @@ export default function PricingPage() {
                                     billingCycle={billingCycle}
                                     isSelected={selectedTier === tier.id}
                                     onSelect={() => setSelectedTier(tier.id)}
+                                    onSubscribe={() => handleSubscribe(tier)}
                                 />
                             </motion.div>
                         ))}

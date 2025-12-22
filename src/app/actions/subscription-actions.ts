@@ -264,10 +264,11 @@ export async function createSubscriptionAction(
         const existingSubDoc = await db.collection('subscriptions').doc(payload.userId).get();
         if (existingSubDoc.exists) {
             const existingSub = existingSubDoc.data() as SubscriptionRecord;
-            if (existingSub.status === 'active') {
+            // Allow upgrade from 'seed' tier (free tier is considered active but upgradable)
+            if (existingSub.status === 'active' && existingSub.tierId !== 'seed') {
                 return {
                     success: false,
-                    error: 'You already have an active subscription. Please cancel it first or upgrade.'
+                    error: 'You already have an active paid subscription. Please manage your plan to change tiers.'
                 };
             }
         }
@@ -332,6 +333,16 @@ export async function createSubscriptionAction(
             subscriptionTier: payload.tierId,
             subscriptionStatus: 'active',
             updatedAt: now,
+        });
+
+        // Create initial billing invoice record
+        await db.collection('users').doc(payload.userId).collection('invoices').add({
+            date: now,
+            amount: amount,
+            status: 'paid',
+            plan: tier.name,
+            invoiceUrl: '', // To be updated via webhook later if needed
+            createdAt: now
         });
 
         revalidatePath('/subscription');
@@ -1698,7 +1709,7 @@ export async function purchaseCourseAction(
         }
 
         // Process payment through gateway
-        const gatewayHandler = getGatewayHandler(gateway);
+        const gatewayHandler = await getGatewayHandler(gateway);
 
         // Convert to cents for payment processing
         const amountInCents = Math.round(finalPrice * 100);
