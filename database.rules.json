@@ -41,9 +41,7 @@
       ".read": "auth != null",
       "$userId": {
         // A user can only write their own presence status
-        ".write": "auth != null && auth.uid === $userId",
-        // Relax validation slightly to avoid reject on disconnect/timestamps
-        ".validate": "newData.hasChildren(['isOnline'])"
+        ".write": "auth != null && auth.uid === $userId"
       }
     }
   }
