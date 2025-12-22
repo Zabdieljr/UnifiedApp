@@ -76,6 +76,7 @@ export function ChatBubble({
     showTail = true,
     reactions,
     onReact,
+    onReply,
     onDelete,
     className,
 }: ChatBubbleProps) {
