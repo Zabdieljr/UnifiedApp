@@ -16,7 +16,7 @@ function getStripe(): Stripe {
             throw new Error('STRIPE_SECRET_KEY not configured');
         }
         stripe = new Stripe(secretKey, {
-            apiVersion: '2025-01-27.acacia', // Use latest or compatible version
+            apiVersion: '2025-12-15.clover', // Use latest or compatible version
             typescript: true,
         });
     }
@@ -398,11 +398,13 @@ export class StripeHandler implements GatewayHandler {
             const stripe = getStripe();
 
             // Create a payment intent
+            // Create a payment intent
             const paymentIntent = await stripe.paymentIntents.create({
                 amount: params.amount,
                 currency: params.currency.toLowerCase(),
                 description: params.description,
                 metadata: params.metadata || {},
+                customer: params.customerId, // Add customer ID
                 // If we have a payment token (saved card), use it
                 ...(params.paymentToken && {
                     payment_method: params.paymentToken,

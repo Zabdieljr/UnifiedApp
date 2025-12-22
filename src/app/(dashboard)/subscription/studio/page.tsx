@@ -74,6 +74,7 @@ import {
     PlanRecord,
 } from '@/app/actions/plan-actions';
 import {
+    getSubscriptionStatsAction,
     getPromotionsAction,
     getRecentSubscribersAction,
     togglePromotionAction,
@@ -81,14 +82,9 @@ import {
     Promotion,
     RecentSubscriber,
 } from '@/app/actions/subscription-actions';
-
-// Stats data
-const STATS = [
-    { label: 'Active Subscribers', value: '2,847', change: '+12.5%', trend: 'up', icon: Users },
-    { label: 'Monthly Revenue', value: '$45,892', change: '+8.3%', trend: 'up', icon: DollarSign },
-    { label: 'Avg. Revenue/User', value: '$16.12', change: '+2.1%', trend: 'up', icon: TrendingUp },
-    { label: 'Churn Rate', value: '2.4%', change: '-0.8%', trend: 'down', icon: TrendingDown },
-];
+import {
+    deletePlanAction,
+} from '@/app/actions/plan-actions';
 
 // Plan type for UI (compatible with both mock and real data)
 type PlanUI = {
@@ -122,11 +118,15 @@ function TierCard({
     onEdit,
     onToggle,
     onEditFeatures,
+    onDelete,
+    isDeleting,
 }: {
     tier: PlanUI;
     onEdit: () => void;
     onToggle: () => void;
     onEditFeatures: () => void;
+    onDelete: () => void;
+    isDeleting: boolean;
 }) {
     // Count features for this tier
     const featureCount = PLATFORM_FEATURES.filter(f =>
@@ -172,7 +172,24 @@ function TierCard({
                                 </p>
                             </div>
                         </div>
-                        <Switch checked={tier.isActive} onCheckedChange={onToggle} />
+                        <div className="flex items-center gap-2">
+                            {tier.subscriberCount === 0 && (
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                    onClick={onDelete}
+                                    disabled={isDeleting}
+                                >
+                                    {isDeleting ? (
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <Trash2 className="h-4 w-4" />
+                                    )}
+                                </Button>
+                            )}
+                            <Switch checked={tier.isActive} onCheckedChange={onToggle} />
+                        </div>
                     </div>
 
                     <div className="flex items-baseline gap-1 mb-3">
@@ -291,6 +308,18 @@ export default function SubscriptionStudioPage() {
     const [featureEditingTier, setFeatureEditingTier] = useState<{ id: SubscriptionTierId; name: string } | null>(null);
     const [showPromoCreator, setShowPromoCreator] = useState(false);
     const [isCreatingPromo, setIsCreatingPromo] = useState(false);
+    const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
+    const [stats, setStats] = useState({
+        activeSubscribers: 0,
+        monthlyRevenue: 0, // in cents
+        avgRevenuePerUser: 0, // in cents
+        churnRate: 0,
+        activeChange: '+0%', // Dynamic change calc not implemented yet, using placeholder
+        revenueChange: '+0%',
+        avgRevenueChange: '+0%',
+        churnChange: '-0%',
+    });
+
     const [newPromo, setNewPromo] = useState({
         code: '',
         discount: 10,
@@ -306,10 +335,11 @@ export default function SubscriptionStudioPage() {
         async function loadData() {
             setIsLoading(true);
             try {
-                const [plans, promos, subscribers] = await Promise.all([
+                const [plans, promos, subscribers, subscriptionStats] = await Promise.all([
                     getPlansAction(),
                     getPromotionsAction(),
                     getRecentSubscribersAction(5),
+                    getSubscriptionStatsAction(),
                 ]);
 
                 // Map plans to PlanUI format
@@ -321,6 +351,16 @@ export default function SubscriptionStudioPage() {
 
                 setPromotions(promos);
                 setRecentSubscribers(subscribers);
+                setStats({
+                    activeSubscribers: subscriptionStats.totalActive,
+                    monthlyRevenue: subscriptionStats.monthlyRevenue,
+                    avgRevenuePerUser: subscriptionStats.avgRevenuePerUser,
+                    churnRate: subscriptionStats.churnRate,
+                    activeChange: '+0%', // Placeholder, needs historical data
+                    revenueChange: '+0%',
+                    avgRevenueChange: '+0%',
+                    churnChange: '0%',
+                });
             } catch (error) {
                 console.error('Failed to load data:', error);
                 toast({ variant: 'destructive', title: 'Error', description: 'Failed to load studio data' });
@@ -339,6 +379,27 @@ export default function SubscriptionStudioPage() {
     const handleEditFeatures = (tier: PlanUI) => {
         setFeatureEditingTier({ id: tier.id as SubscriptionTierId, name: tier.name });
         setShowFeatureEditor(true);
+    };
+
+    const handleDeleteTier = async (planId: string) => {
+        if (!window.confirm('Are you sure you want to delete this plan? This action cannot be undone.')) {
+            return;
+        }
+
+        setDeletingPlanId(planId);
+        try {
+            const result = await deletePlanAction(planId);
+            if (result.success) {
+                setTiers(prev => prev.filter(t => t.id !== planId));
+                toast({ title: 'Plan deleted successfully' });
+            } else {
+                toast({ variant: 'destructive', title: 'Error', description: result.error });
+            }
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setDeletingPlanId(null);
+        }
     };
 
     const handleToggleTier = async (tierId: string) => {
@@ -428,7 +489,15 @@ export default function SubscriptionStudioPage() {
         }
     };
 
-    const totalRevenue = tiers.reduce((sum: number, t: PlanUI) => sum + (t.subscriberCount * t.monthlyPrice), 0);
+    const totalRevenue = stats.monthlyRevenue / 100; // Convert cents to dollars for display logic if needed (but currently using pre-formatted stats from state)
+
+    // Derived stats for UI
+    const uiStats = [
+        { label: 'Active Subscribers', value: stats.activeSubscribers.toLocaleString(), change: stats.activeChange, trend: 'up', icon: Users },
+        { label: 'Monthly Revenue', value: `$${(stats.monthlyRevenue / 100).toLocaleString()}`, change: stats.revenueChange, trend: 'up', icon: DollarSign },
+        { label: 'Avg. Revenue/User', value: `$${(stats.avgRevenuePerUser / 100).toFixed(2)}`, change: stats.avgRevenueChange, trend: 'up', icon: TrendingUp },
+        { label: 'Churn Rate', value: `${stats.churnRate}%`, change: stats.churnChange, trend: 'down', icon: TrendingDown },
+    ];
 
     return (
         <div className="space-y-6">
@@ -462,7 +531,7 @@ export default function SubscriptionStudioPage() {
 
             {/* Stats */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                {STATS.map((stat, i) => {
+                {uiStats.map((stat, i) => {
                     const Icon = stat.icon;
                     return (
                         <motion.div
@@ -529,6 +598,8 @@ export default function SubscriptionStudioPage() {
                                 onEdit={() => handleEditTier(tier)}
                                 onToggle={() => handleToggleTier(tier.id)}
                                 onEditFeatures={() => handleEditFeatures(tier)}
+                                onDelete={() => handleDeleteTier(tier.id)}
+                                isDeleting={deletingPlanId === tier.id}
                             />
                         ))}
                     </div>

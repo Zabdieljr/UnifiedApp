@@ -49,6 +49,7 @@ function StripePaymentFormInner({ amount, onSuccess }: StripePaymentFormInnerPro
     const elements = useElements();
     const [isProcessing, setIsProcessing] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [isComplete, setIsComplete] = useState(false);
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -103,7 +104,17 @@ function StripePaymentFormInner({ amount, onSuccess }: StripePaymentFormInnerPro
     return (
         <form onSubmit={handleSubmit} className="space-y-4">
             <div className="p-4 rounded-lg border border-slate-700 bg-slate-800/50">
-                <CardElement options={cardElementOptions} />
+                <CardElement
+                    options={cardElementOptions}
+                    onChange={(e) => {
+                        setIsComplete(e.complete);
+                        if (e.error) {
+                            setError(e.error.message);
+                        } else {
+                            setError(null);
+                        }
+                    }}
+                />
             </div>
 
             {error && (
@@ -114,8 +125,8 @@ function StripePaymentFormInner({ amount, onSuccess }: StripePaymentFormInnerPro
 
             <Button
                 type="submit"
-                disabled={!stripe || isProcessing}
-                className="w-full h-12 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700"
+                disabled={!stripe || isProcessing || !isComplete}
+                className="w-full h-12 bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
                 {isProcessing ? (
                     <>

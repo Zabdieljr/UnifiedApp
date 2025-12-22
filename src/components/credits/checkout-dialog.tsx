@@ -44,6 +44,8 @@ interface CheckoutDialogProps {
     onComplete: (newBalance?: number) => void;
 }
 
+import { StripePaymentForm } from '../subscription/stripe-payment-form';
+
 // Success confetti animation
 function ConfettiExplosion() {
     const particles = Array.from({ length: 50 });
@@ -253,6 +255,36 @@ export function CheckoutDialog({
         }
     };
 
+    const handleNewCardPurchase = async (paymentMethodId: string): Promise<true | string> => {
+        if (!user || !pkg) return 'Invalid state';
+
+        try {
+            // Validate and apply promo code backend check if needed, 
+            // but for now we rely on the component state
+            const { purchaseCreditsAction } = await import('@/app/actions/credit-actions');
+
+            const result = await purchaseCreditsAction({
+                userId: user.uid,
+                packageId: pkg.id,
+                paymentToken: paymentMethodId,
+            });
+
+            if (result.success) {
+                setNewBalance(result.newBalance);
+                setStep('success');
+                setTimeout(() => {
+                    onComplete(result.newBalance);
+                    onClose();
+                }, 3000);
+                return true;
+            } else {
+                return result.error || 'Payment failed';
+            }
+        } catch (error: any) {
+            return error.message || 'Payment failed';
+        }
+    };
+
     const applyPromo = async () => {
         try {
             const { validatePromoCodeAction } = await import('@/app/actions/subscription-actions');
@@ -370,14 +402,21 @@ export function CheckoutDialog({
                                 </div>
                             </div>
 
-                            {/* Submit */}
-                            <Button
-                                onClick={handleCheckout}
-                                className="w-full gap-2 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
-                            >
-                                <Lock className="h-4 w-4" />
-                                Pay ${total.toFixed(2)}
-                            </Button>
+                            {/* Submit - Only show if NOT using new card (Stripe form has its own button) */}
+                            {selectedPaymentId === 'new' ? (
+                                <StripePaymentForm
+                                    amount={Math.round(total * 100)}
+                                    onSuccess={handleNewCardPurchase}
+                                />
+                            ) : (
+                                <Button
+                                    onClick={handleCheckout}
+                                    className="w-full gap-2 bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700"
+                                >
+                                    <Lock className="h-4 w-4" />
+                                    Pay ${total.toFixed(2)}
+                                </Button>
+                            )}
 
                             <div className="flex items-center justify-center gap-2 mt-4 text-xs text-muted-foreground">
                                 <ShieldCheck className="h-3 w-3" />

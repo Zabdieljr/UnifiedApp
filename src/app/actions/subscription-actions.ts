@@ -560,6 +560,8 @@ export async function getSubscriptionStatsAction(): Promise<{
     totalActive: number;
     totalCanceled: number;
     monthlyRevenue: number;
+    avgRevenuePerUser: number;
+    churnRate: number;
     byTier: Record<string, number>;
     byGateway: Record<string, number>;
 }> {
@@ -595,10 +597,16 @@ export async function getSubscriptionStatsAction(): Promise<{
             }
         });
 
+        const totalUsers = totalActive + totalCanceled;
+        const avgRevenuePerUser = totalActive > 0 ? monthlyRevenue / totalActive : 0;
+        const churnRate = totalUsers > 0 ? (totalCanceled / totalUsers) * 100 : 0;
+
         return {
             totalActive,
             totalCanceled,
             monthlyRevenue: Math.round(monthlyRevenue), // in cents
+            avgRevenuePerUser: Math.round(avgRevenuePerUser), // in cents
+            churnRate: Number(churnRate.toFixed(1)),
             byTier,
             byGateway,
         };

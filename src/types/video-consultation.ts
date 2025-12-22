@@ -54,8 +54,21 @@ export interface ConsultantProfile {
     totalConsultations: number;
     hourlyRate?: number;
     availability: AvailabilitySlot[];
+    availabilityExceptions?: AvailabilityException[];
+    timezone: string;
     badges: string[];
     responseTime: string; // e.g., "Usually responds within 2 hours"
+}
+
+/**
+ * Exception to regular availability (e.g., day off, extra hours)
+ */
+export interface AvailabilityException {
+    date: Date; // Specific date
+    isAvailable: boolean; // true = extra slots, false = day off
+    startTime?: string; // If available, override start
+    endTime?: string;   // If available, override end
+    reason?: string;
 }
 
 /**
@@ -161,6 +174,21 @@ export interface BookingRequest {
     paymentDetails?: {
         paymentMethodId?: string;
     };
+}
+
+/**
+ * Booking record in Firestore
+ */
+export interface Booking {
+    id: string;
+    consultantId: string;
+    clientId: string;
+    scheduledAt: Date;
+    duration: number; // Minutes
+    endTime: Date;    // Calculated end time for query efficiency
+    status: ConsultationStatus;
+    type: ConsultationType;
+    createdAt: Date;
 }
 
 /**

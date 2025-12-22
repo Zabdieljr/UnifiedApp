@@ -48,6 +48,8 @@ export interface RolePermissions {
     Moderation: Permission;     // Reports & moderation queue
     Analytics: Permission;      // Dashboard analytics
     AI: Permission;             // AI features (Consultant, Feed Summary)
+    MyPlan: Permission;         // Personal subscription plan management
+    ChatBox: Permission;        // Global chat features
 }
 
 export interface Role {
@@ -99,6 +101,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: fullAccess,
             Analytics: fullAccess,
             AI: fullAccess,
+            MyPlan: fullAccess,
+            ChatBox: fullAccess,
         },
     },
     {
@@ -132,6 +136,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: viewEdit,
             Analytics: viewOnly,
             AI: viewOnly,
+            MyPlan: viewEdit,
+            ChatBox: viewEdit,
         },
     },
     {
@@ -165,6 +171,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: fullAccess,
             Analytics: noAccess,
             AI: viewOnly,
+            MyPlan: viewEdit,
+            ChatBox: viewEdit,
         },
     },
     {
@@ -198,6 +206,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: noAccess,
             Analytics: noAccess,
             AI: viewOnly,
+            MyPlan: viewEdit,
+            ChatBox: viewEdit,
         },
     },
     {
@@ -231,6 +241,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: noAccess,
             Analytics: noAccess,
             AI: viewOnly,
+            MyPlan: viewEdit,
+            ChatBox: viewEdit,
         },
     },
     {
@@ -264,6 +276,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: noAccess,
             Analytics: viewOnly,
             AI: noAccess,
+            MyPlan: viewEdit,
+            ChatBox: viewEdit,
         },
     },
     {
@@ -297,6 +311,8 @@ export const DEFAULT_ROLES: Role[] = [
             Moderation: noAccess,
             Analytics: noAccess,
             AI: noAccess,
+            MyPlan: noAccess,
+            ChatBox: noAccess,
         },
     },
 ];

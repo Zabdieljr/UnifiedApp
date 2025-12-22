@@ -2,9 +2,10 @@
 
 import { adminDb, adminAuth } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
-import { Consultation, ConsultantProfile, BookingRequest } from '@/types/video-consultation';
-import { FieldValue, Transaction } from 'firebase-admin/firestore';
+import { Consultation, ConsultantProfile, BookingRequest, Booking } from '@/types/video-consultation';
+import { FieldValue, Transaction, Timestamp } from 'firebase-admin/firestore';
 import { createNotificationAction } from '@/app/actions/notification-actions';
+import { addMinutes } from 'date-fns';
 
 // Mock experts to seed if none exist (for demo purposes)
 const MOCK_EXPERTS: ConsultantProfile[] = [
@@ -26,6 +27,7 @@ const MOCK_EXPERTS: ConsultantProfile[] = [
         ],
         badges: ['verified', 'top-rated', 'fast-responder'],
         responseTime: 'Usually responds within 2 hours',
+        timezone: 'America/New_York',
     },
     {
         userId: 'expert-2',
@@ -43,6 +45,7 @@ const MOCK_EXPERTS: ConsultantProfile[] = [
         ],
         badges: ['verified', 'expert'],
         responseTime: 'Usually responds within 4 hours',
+        timezone: 'America/Los_Angeles',
     },
     {
         userId: 'expert-3',
@@ -59,6 +62,7 @@ const MOCK_EXPERTS: ConsultantProfile[] = [
         ],
         badges: ['verified'],
         responseTime: 'Usually responds within 1 hour',
+        timezone: 'Europe/London',
     }
 ];
 
@@ -299,7 +303,28 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
         // Run as transaction to ensure atomic credit deduction (if credits) and creation
         const transactionResult = await adminDb.runTransaction(async (t: Transaction) => {
             const userRef = adminDb.collection('users').doc(userId);
+            // Create Consultation Record
             const consultationRef = adminDb.collection('consultations').doc();
+            const bookingRef = adminDb.collection('bookings').doc(); // New booking lock record
+            const scheduledDate = new Date(scheduledAt);
+            const endDate = addMinutes(scheduledDate, duration);
+
+            // 1. Availability Check (Locking)
+            // Check if a booking already exists for this consultant overlapping this time
+            // Note: For strict slot systems, we can check exact start time. 
+            // For flexible systems, we'd check overlaps.
+            // Let's do exact start time check for simplicity/efficiency in this transaction
+            // (Assuming slots are standardized)
+            const existingBookingQuery = adminDb.collection('bookings')
+                .where('consultantId', '==', consultantId)
+                .where('scheduledAt', '==', scheduledDate)
+                .where('status', 'in', ['scheduled', 'waiting', 'in-progress']);
+
+            const existingBookingDocs = await t.get(existingBookingQuery);
+
+            if (!existingBookingDocs.empty) {
+                throw new Error('This time slot has just been booked by someone else. Please verify availability and try again.');
+            }
 
             // Handle Credit Payment
             if (paymentMethod === 'credits') {
@@ -314,7 +339,6 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 t.update(userRef, { credits: currentCredits - creditCost });
             }
 
-            // Create Consultation Record
             const participants = [
                 {
                     userId: userId,
@@ -349,7 +373,7 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 clientId: userId,
                 clientName: userName,
                 participants: participants,
-                scheduledAt: new Date(scheduledAt),
+                scheduledAt: scheduledDate,
                 duration,
                 timezone,
                 topic,
@@ -364,10 +388,21 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 cost: paymentMethod === 'credits' ? creditCost : 0,
             };
 
-            // Add payment metadata if available (custom fields not in strict type yet, but Firestore allows)
-            // Or ideally update type. For now, we assume strict type and just put basics.
+            // Create Booking Lock Record
+            const booking: Booking = {
+                id: bookingRef.id,
+                consultantId,
+                clientId: userId,
+                scheduledAt: scheduledDate,
+                duration,
+                endTime: endDate,
+                status: 'scheduled',
+                type: 'one-on-one',
+                createdAt: new Date(),
+            };
 
             t.set(consultationRef, consultation);
+            t.set(bookingRef, booking);
 
             return { success: true, consultationId: consultationRef.id };
         });
@@ -395,5 +430,92 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
         console.error('Error booking consultation:', error);
         // If error was thrown inside transaction (like insufficient credits), catch it here
         return { success: false, error: error.message };
+    }
+}
+
+export async function updateConsultantProfileAction(
+    userId: string,
+    profileData: ConsultantProfile
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const userRef = adminDb.collection('users').doc(userId);
+
+        await userRef.update({
+            'displayName': profileData.displayName,
+            'expertProfile.title': profileData.title,
+            'expertProfile.bio': profileData.bio,
+            'expertProfile.specialties': profileData.specialty, // Map singular interface 'specialty' to DB 'specialties'
+            'expertProfile.hourlyRate': profileData.hourlyRate,
+            'expertProfile.responseTime': profileData.responseTime,
+            // We don't update badges here for safety, or we could if needed
+        });
+
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error updating consultant profile:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function getConsultantAnalyticsAction(consultantId: string) {
+    try {
+        // 1. Fetch Completed Consultations for Stats
+        const completedSnapshot = await adminDb.collection('consultations')
+            .where('consultantId', '==', consultantId)
+            .where('status', '==', 'completed')
+            .get();
+
+        let totalRevenue = 0;
+        let totalSessions = completedSnapshot.size;
+        let totalRating = 0;
+        let ratedSessions = 0;
+
+        completedSnapshot.forEach(doc => {
+            const data = doc.data();
+            totalRevenue += (data.cost || 0);
+            if (data.rating) {
+                totalRating += data.rating;
+                ratedSessions++;
+            }
+        });
+
+        const averageRating = ratedSessions > 0 ? (totalRating / ratedSessions).toFixed(1) : 'N/A';
+
+        // 2. Fetch Upcoming Bookings count
+        const upcomingSnapshot = await adminDb.collection('bookings')
+            .where('consultantId', '==', consultantId)
+            .where('status', 'in', ['scheduled', 'confirmed'])
+            .get();
+
+        const upcomingCount = upcomingSnapshot.size;
+
+        // 3. Generate mock monthly data (since we might not have enough historical data)
+        const monthlyEarnings = [
+            { name: 'Jan', value: 0 },
+            { name: 'Feb', value: 0 },
+            { name: 'Mar', value: 0 },
+            { name: 'Apr', value: 0 },
+            { name: 'May', value: 0 },
+            { name: 'Jun', value: 0 },
+        ].map(m => ({ ...m, value: Math.floor(Math.random() * 500) + 100 }));
+
+        return {
+            totalRevenue,
+            totalSessions,
+            averageRating,
+            upcomingCount,
+            monthlyEarnings
+        };
+
+    } catch (error) {
+        console.error('Error fetching consultant analytics:', error);
+        return {
+            totalRevenue: 0,
+            totalSessions: 0,
+            averageRating: 'N/A',
+            upcomingCount: 0,
+            monthlyEarnings: []
+        };
     }
 }

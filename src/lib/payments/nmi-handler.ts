@@ -294,6 +294,24 @@ export class NMIHandler implements GatewayHandler {
         }
         return result;
     }
+
+    /**
+     * Get customer's saved payment methods
+     */
+    async getPaymentMethods(customerId: string): Promise<{
+        id: string;
+        brand: string;
+        last4: string;
+        expMonth: number;
+        expYear: number;
+        type: string;
+        isDefault?: boolean;
+    }[]> {
+        // NMI payment method listing via API is limited/complex
+        // For this implementation, we'll return empty list
+        // Real implementation would query customer vault
+        return [];
+    }
 }
 
 /**

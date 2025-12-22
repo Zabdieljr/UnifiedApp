@@ -63,6 +63,17 @@ export interface GatewayHandler {
         requiresAction?: boolean;
         clientSecret?: string;
     }>;
+
+    // Get customer's saved payment methods
+    getPaymentMethods(customerId: string): Promise<{
+        id: string;
+        brand: string;
+        last4: string;
+        expMonth: number;
+        expYear: number;
+        type: string;
+        isDefault?: boolean;
+    }[]>;
 }
 
 // In-memory cache for payment config (refreshed from Firestore)

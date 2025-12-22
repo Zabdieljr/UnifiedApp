@@ -98,15 +98,57 @@ export async function getConsultationStatsAction(userId: string): Promise<Consul
     }
 }
 
+/**
+ * Helper to get gateway customer ID from subscription/user record
+ */
+async function getGatewayCustomerId(userId: string): Promise<string | undefined> {
+    try {
+        // Check subscription first
+        const subDoc = await adminDb.collection('subscriptions').doc(userId).get();
+        if (subDoc.exists) {
+            return subDoc.data()?.gatewayCustomerId;
+        }
+
+        // Check user document as fallback (if we store it there in future)
+        const userDoc = await adminDb.collection('users').doc(userId).get();
+        return userDoc.data()?.stripeCustomerId || userDoc.data()?.gatewayCustomerId;
+    } catch (error) {
+        console.error('Error fetching gateway customer ID:', error);
+        return undefined;
+    }
+}
+
 export async function getPaymentMethodsAction(userId: string): Promise<PaymentMethod[]> {
     if (!userId) return [];
 
-    // TODO: Integrate with active gateway (Stripe/NMI)
-    // For now, return mock data for demo purposes
-    return [
-        { id: 'pm_mock_1', type: 'card', brand: 'visa', last4: '4242', expiryMonth: 12, expiryYear: 2025, isDefault: true },
-        { id: 'pm_mock_2', type: 'card', brand: 'mastercard', last4: '8888', expiryMonth: 5, expiryYear: 2026, isDefault: false }
-    ];
+    try {
+        const customerId = await getGatewayCustomerId(userId);
+        if (!customerId) return [];
+
+        // Import gateway router dynamically
+        const { getGatewayHandler } = await import('@/lib/payments/gateway-router');
+        const { getPaymentConfigAction } = await import('@/app/actions/subscription-actions');
+
+        const config = await getPaymentConfigAction();
+        const gateway = await getGatewayHandler(config.activeGateway);
+
+        const methods = await gateway.getPaymentMethods(customerId);
+
+        // Map to internal PaymentMethod type
+        return methods.map(m => ({
+            id: m.id,
+            type: 'card',
+            brand: m.brand,
+            last4: m.last4,
+            expiryMonth: m.expMonth,
+            expiryYear: m.expYear,
+            isDefault: m.isDefault || false
+        }));
+
+    } catch (error) {
+        console.error('[getPaymentMethodsAction] Error:', error);
+        return [];
+    }
 }
 
 // ============================================
@@ -161,7 +203,7 @@ export async function purchaseCreditsAction(
             amount: priceInCents,
             currency: 'USD',
             description: `${creditPackage.credits + creditPackage.bonusCredits} Credits`,
-            customerId: customerId || userId,
+            customerId: customerId || await getGatewayCustomerId(userId) || '', // Pass empty string if no customer found, let gateway handle it (guest checkout)
             paymentToken,
             metadata: {
                 userId,
@@ -206,10 +248,15 @@ export async function purchaseCreditsAction(
 
         // Create transaction record
         const transactionRef = adminDb.collection(`users/${userId}/credit_transactions`).doc();
+
+        // Get updated balance
+        const updatedUser = await userRef.get();
+        const newBalance = updatedUser.data()?.credits || totalCredits;
+
         await transactionRef.set({
             type: 'purchase',
             amount: totalCredits,
-            balance: 0, // Will be calculated on read
+            balance: newBalance,
             description: `Purchased ${creditPackage.credits} credits` +
                 (creditPackage.bonusCredits > 0 ? ` (+${creditPackage.bonusCredits} bonus)` : ''),
             reference: paymentResult.transactionId,
@@ -217,10 +264,6 @@ export async function purchaseCreditsAction(
             packageId,
             createdAt: now,
         });
-
-        // Get updated balance
-        const updatedUser = await userRef.get();
-        const newBalance = updatedUser.data()?.credits || totalCredits;
 
         return {
             success: true,

@@ -57,6 +57,10 @@ const FEATURES: (keyof RolePermissions)[] = [
     'Media',
     // Live Features
     'LiveStreaming',
+    'VideoCalls',
+    // Learning & Commerce
+    'MyPlan',
+    'ChatBox',
     // Learning & Commerce
     'Academy',
     'Shop',
