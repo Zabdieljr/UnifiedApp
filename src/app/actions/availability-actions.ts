@@ -2,7 +2,9 @@
 
 import { adminDb } from '@/firebase/admin';
 import { ConsultantProfile, AvailabilitySlot, AvailabilityException, Booking, CONSULTATION_DURATIONS } from '@/types/video-consultation';
-import { addMinutes, format, isSameDay, parse, setHours, setMinutes, startOfDay, endOfDay } from 'date-fns';
+import { addMinutes, format, isSameDay, parse, startOfDay, endOfDay } from 'date-fns';
+// @ts-ignore
+import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 
 /**
  * Get consultant's availability schedule
@@ -85,9 +87,9 @@ export async function addAvailabilityExceptionAction(userId: string, exception: 
 /**
  * Fetch available time slots for a specific date
  */
-export async function getAvailableSlotsAction(consultantId: string, date: Date, durationMinutes: number = 30) {
+export async function getAvailableSlotsAction(consultantId: string, inputDate: Date, durationMinutes: number = 30) {
     try {
-        console.log(`[getAvailableSlots] Fetching for ${consultantId} on ${date}`);
+        console.log(`[getAvailableSlots] Fetching for ${consultantId} on ${inputDate}`);
         // 1. Fetch consultant's schedule and settings
         const consultantRef = adminDb.collection('users').doc(consultantId);
         const consultantDoc = await consultantRef.get();
@@ -96,6 +98,7 @@ export async function getAvailableSlotsAction(consultantId: string, date: Date, 
 
         const data = consultantDoc.data();
         const profile = data?.expertProfile || {};
+        console.log(`[getAvailableSlots] Profile found. Timezone: ${profile.timezone}, Availability rules: ${profile.availability?.length || 0}`);
 
         const timezone = profile.timezone || 'UTC';
         const availability: AvailabilitySlot[] = profile.availability || [];
@@ -104,16 +107,42 @@ export async function getAvailableSlotsAction(consultantId: string, date: Date, 
             date: e.date.toDate()
         }));
 
-        // 2. Determine working hours for this specific date
-        const dayOfWeek = date.getDay();
+        // 2. Determine the "day of week" in the CONSULTANT'S timezone
+        // We assume inputDate implies "I want slots on this calendar day".
+        // Convert inputDate (which might be UTC or random loc) to the Target Timezone to get the correct day string
+        // Actually, easiest is to take the year-month-day from inputDate and construct it in target Timezone.
+
+        // This is a bit tricky: inputDate from client is usually "00:00:00 local client time" 
+        // We'll trust the day/month/year components of inputDate.
+        const targetYear = inputDate.getFullYear();
+        const targetMonth = inputDate.getMonth();
+        const targetDay = inputDate.getDate();
+
+        // Construct a "start of day" in the target timezone
+        // We use string parsing to avoid unwanted shifts
+        // Create a date that corresponds to "YYYY-MM-DD 00:00:00" in target timezone
+        // date-fns-tz fromZonedTime takes a string or date and a timezone, returns a UTC Date.
+        const dayString = format(inputDate, 'yyyy-MM-dd');
+        const startOfDayInZone = fromZonedTime(`${dayString} 00:00:00`, timezone);
+
+        // To find the day of week in that zone, we can switch back
+        const zonedDate = toZonedTime(startOfDayInZone, timezone);
+        const dayOfWeek = zonedDate.getDay();
+
+        console.log(`[getAvailableSlots] Date: ${dayString}, DayOfWeek (in ${timezone}): ${dayOfWeek}`);
 
         // Check for exceptions first
-        const exception = exceptions.find(e => isSameDay(e.date, date));
+        // We compare just the YYYY-MM-DD part
+        const exception = exceptions.find(e => {
+            const exDateStr = format(toZonedTime(e.date, timezone), 'yyyy-MM-dd');
+            return exDateStr === dayString;
+        });
 
         let startStr = '';
         let endStr = '';
 
         if (exception) {
+            console.log(`[getAvailableSlots] Found exception: available=${exception.isAvailable}`);
             if (!exception.isAvailable) return []; // Day off
             if (exception.startTime && exception.endTime) {
                 startStr = exception.startTime;
@@ -131,31 +160,33 @@ export async function getAvailableSlotsAction(consultantId: string, date: Date, 
         } else {
             // Regular schedule
             const regularSlot = availability.find(s => s.dayOfWeek === dayOfWeek);
-            if (!regularSlot || !regularSlot.isAvailable) return []; // Not a working day
+            if (!regularSlot || !regularSlot.isAvailable) {
+                console.log(`[getAvailableSlots] No regular slot available for day ${dayOfWeek}`);
+                return [];
+            }
             startStr = regularSlot.startTime;
             endStr = regularSlot.endTime;
         }
 
-        // 3. Fetch existing bookings for this date
-        // Query bookings where startTime or endTime overlaps with the day
-        // Simplified query: get all bookings for this consultant on this day
-        const dayStart = startOfDay(date);
-        const dayEnd = endOfDay(date);
+        console.log(`[getAvailableSlots] Working hours: ${startStr} - ${endStr}`);
+
+        // 3. Fetch existing bookings for this date (in UTC range)
+        // We look for any booking that overlaps with the 24h period of that day in that timezone.
+        const dayStartUTC = startOfDayInZone;
+        const dayEndUTC = fromZonedTime(`${dayString} 23:59:59.999`, timezone);
 
         const bookingsSnapshot = await adminDb.collection('bookings')
             .where('consultantId', '==', consultantId)
-            .where('scheduledAt', '>=', dayStart)
-            .where('scheduledAt', '<=', dayEnd)
-            .where('status', 'in', ['scheduled', 'waiting', 'in-progress']) // Exclude cancelled/completed/no-show if they shouldn't block? (completed should block, cancelled shouldn't)
-            // Ideally 'completed' blocks too. Actually, filtering by status is tricky. 
-            // Better to fetch all active/completed bookings.
-            // Let's filter out 'cancelled' and 'no-show'.
+            // Query a bit wider to be safe, filter precisely in memory
+            .where('scheduledAt', '>=', dayStartUTC)
+            .where('scheduledAt', '<=', dayEndUTC)
             .get();
+
+        console.log(`[getAvailableSlots] Found ${bookingsSnapshot.size} existing bookings.`);
 
         const bookedIntervals = bookingsSnapshot.docs
             .map(doc => {
                 const booking = doc.data();
-                // Filter out cancelled status if not filtered in query (Firestore 'in' supports max 10 values)
                 if (['cancelled', 'no-show'].includes(booking.status)) return null;
                 return {
                     start: booking.scheduledAt.toDate(),
@@ -167,11 +198,19 @@ export async function getAvailableSlotsAction(consultantId: string, date: Date, 
         // 4. Generate all possible slots and filter conflicts
         const slots: { time: string, isAvailable: boolean }[] = [];
 
-        const [startHour, startMinute] = startStr.split(':').map(Number);
-        const [endHour, endMinute] = endStr.split(':').map(Number);
+        // Parse start/end times in the timezone
+        const [startH, startM] = startStr.split(':').map(Number);
+        const [endH, endM] = endStr.split(':').map(Number);
 
-        let currentSlot = setMinutes(setHours(date, startHour), startMinute);
-        const workDayEnd = setMinutes(setHours(date, endHour), endMinute);
+        // Calculate absolute start/end times for the work shift
+        // "YYYY-MM-DD HH:mm:00" in timezone -> converted to UTC
+        let currentSlot = fromZonedTime(`${dayString} ${startStr}:00`, timezone);
+        const workDayEnd = fromZonedTime(`${dayString} ${endStr}:00`, timezone);
+
+        // Log the UTC range
+        // console.log(`[getAvailableSlots] Generating slots from ${currentSlot.toISOString()} to ${workDayEnd.toISOString()}`);
+
+        const now = new Date();
 
         while (addMinutes(currentSlot, durationMinutes) <= workDayEnd) {
             const slotEnd = addMinutes(currentSlot, durationMinutes);
@@ -183,18 +222,27 @@ export async function getAvailableSlotsAction(consultantId: string, date: Date, 
             });
 
             // Also check if slot is in the past
-            const isPast = currentSlot < new Date();
+            const isPast = currentSlot < now;
+
+            // We return "HH:mm" in the CONSULTANT'S timezone (for display)
+            // or maybe just the start time string provided?
+            // Actually, we should probably just re-format currentSlot using timezone
+            // But if we step by 30 mins, we might drift if not careful? No, addMinutes on UTC date is fine.
+
+            // To get the display time "09:00", "09:30" back from currentSlot (which is UTC):
+            const displayDate = toZonedTime(currentSlot, timezone);
+            const timeStr = format(displayDate, 'HH:mm');
 
             slots.push({
-                time: format(currentSlot, 'HH:mm'),
+                time: timeStr,
                 isAvailable: !listCollision && !isPast
             });
 
-            // Increment by 30 mins (standard slot interval) or duration?
-            // Usually fixed intervals (e.g. every 30 mins) regardless of booking duration
+            // Increment by 30 mins (standard slot interval)
             currentSlot = addMinutes(currentSlot, 30);
         }
 
+        console.log(`[getAvailableSlots] Generated ${slots.length} slots (${slots.filter(s => s.isAvailable).length} available)`);
         return slots;
 
     } catch (error) {
