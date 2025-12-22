@@ -51,6 +51,11 @@ const formSchema = z.object({
   farmLocation: z.string().optional(),
   mainCrops: z.string().optional(), // Input as comma-separated string
   assignedAdvisorId: z.string().optional(),
+  // Expert Profile Fields
+  expertTitle: z.string().optional(),
+  expertSpecialty: z.string().optional(),
+  expertBio: z.string().optional(),
+  expertRate: z.string().optional(),
 });
 
 interface EditUserDialogProps {
