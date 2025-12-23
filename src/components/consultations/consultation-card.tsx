@@ -1,11 +1,29 @@
 'use client';
 
+import { useState } from 'react';
 import { Consultation, STATUS_CONFIG, getTimeUntilConsultation, formatConsultationTime, formatConsultationDate, canJoinConsultation } from '@/types/video-consultation';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
     Video,
     Clock,
@@ -17,6 +35,11 @@ import {
     Play,
     FileText,
     Sparkles,
+    CheckCircle,
+    XCircle,
+    Archive,
+    Trash2,
+    StickyNote,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -29,6 +52,10 @@ interface ConsultationCardProps {
     onCancel?: () => void;
     onReschedule?: () => void;
     onViewSummary?: () => void;
+    onMarkComplete?: (id: string) => void;
+    onArchive?: (id: string) => void;
+    onDelete?: (id: string) => void;
+    onAddNote?: (id: string) => void;
 }
 
 export function ConsultationCard({
@@ -38,7 +65,13 @@ export function ConsultationCard({
     onCancel,
     onReschedule,
     onViewSummary,
+    onMarkComplete,
+    onArchive,
+    onDelete,
+    onAddNote,
 }: ConsultationCardProps) {
+    const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+
     const status = STATUS_CONFIG[consultation.status];
     const canJoin = canJoinConsultation(consultation);
     const timeUntil = getTimeUntilConsultation(consultation.scheduledAt);
@@ -50,6 +83,7 @@ export function ConsultationCard({
         if (!name) return '?';
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
     };
+
 
     return (
         <motion.div
@@ -114,16 +148,67 @@ export function ConsultationCard({
                             </div>
 
                             {!isLive && (
-                                <TooltipProvider>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                <MoreHorizontal className="h-4 w-4" />
-                                            </Button>
-                                        </TooltipTrigger>
-                                        <TooltipContent>More options</TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                            <MoreHorizontal className="h-4 w-4" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-48">
+                                        {/* Mark as Complete (for waiting/scheduled) */}
+                                        {(consultation.status === 'waiting' || consultation.status === 'scheduled') && onMarkComplete && (
+                                            <DropdownMenuItem onClick={() => onMarkComplete(consultation.id)}>
+                                                <CheckCircle className="h-4 w-4 mr-2 text-green-500" />
+                                                Mark as Complete
+                                            </DropdownMenuItem>
+                                        )}
+
+                                        {/* Cancel (for waiting/scheduled) */}
+                                        {(consultation.status === 'waiting' || consultation.status === 'scheduled') && onCancel && (
+                                            <DropdownMenuItem onClick={() => onCancel()}>
+                                                <XCircle className="h-4 w-4 mr-2 text-amber-500" />
+                                                Cancel Session
+                                            </DropdownMenuItem>
+                                        )}
+
+                                        {/* Add Note */}
+                                        {onAddNote && (
+                                            <DropdownMenuItem onClick={() => onAddNote(consultation.id)}>
+                                                <StickyNote className="h-4 w-4 mr-2 text-blue-500" />
+                                                Add Note
+                                            </DropdownMenuItem>
+                                        )}
+
+                                        {/* View Details */}
+                                        <DropdownMenuItem asChild>
+                                            <Link href={`/video-consultations/history/${consultation.id}`}>
+                                                <FileText className="h-4 w-4 mr-2" />
+                                                View Details
+                                            </Link>
+                                        </DropdownMenuItem>
+
+                                        <DropdownMenuSeparator />
+
+                                        {/* Archive */}
+                                        {onArchive && (
+                                            <DropdownMenuItem onClick={() => onArchive(consultation.id)}>
+                                                <Archive className="h-4 w-4 mr-2 text-muted-foreground" />
+                                                Archive
+                                            </DropdownMenuItem>
+                                        )}
+
+                                        {/* Delete */}
+                                        {onDelete && (
+                                            <DropdownMenuItem
+                                                onClick={() => setShowDeleteDialog(true)}
+                                                className="text-red-500 focus:text-red-500"
+                                            >
+                                                <Trash2 className="h-4 w-4 mr-2" />
+                                                Delete
+                                            </DropdownMenuItem>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
                             )}
                         </div>
 
@@ -258,6 +343,31 @@ export function ConsultationCard({
                     </div>
                 </CardContent>
             </Card>
+
+            {/* Delete Confirmation Dialog */}
+            <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete Consultation?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete this consultation record. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={() => {
+                                onDelete?.(consultation.id);
+                                setShowDeleteDialog(false);
+                            }}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </motion.div>
     );
 }
+

@@ -844,3 +844,239 @@ export async function getExpertEarningsAction(expertId: string): Promise<{
     }
 }
 
+// ============================================
+// Consultation Management Actions
+// ============================================
+
+/**
+ * Archive a consultation (soft delete - moves to archived status)
+ */
+export async function archiveConsultationAction(consultationId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId) {
+            return { success: false, error: 'Consultation ID is required' };
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).update({
+            status: 'archived',
+            archivedAt: FieldValue.serverTimestamp(),
+        });
+
+        console.log('[Consultation] Archived:', consultationId);
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error) {
+        console.error('[archiveConsultation] Error:', error);
+        return { success: false, error: 'Failed to archive consultation' };
+    }
+}
+
+/**
+ * Permanently delete a consultation
+ */
+export async function deleteConsultationAction(consultationId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId) {
+            return { success: false, error: 'Consultation ID is required' };
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).delete();
+
+        console.log('[Consultation] Deleted:', consultationId);
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error) {
+        console.error('[deleteConsultation] Error:', error);
+        return { success: false, error: 'Failed to delete consultation' };
+    }
+}
+
+/**
+ * Bulk delete multiple consultations
+ */
+export async function bulkDeleteConsultationsAction(consultationIds: string[]): Promise<{ success: boolean; deletedCount: number; error?: string }> {
+    try {
+        if (!consultationIds || consultationIds.length === 0) {
+            return { success: false, deletedCount: 0, error: 'No consultation IDs provided' };
+        }
+
+        const batch = adminDb.batch();
+        consultationIds.forEach(id => {
+            batch.delete(adminDb.collection('consultations').doc(id));
+        });
+        await batch.commit();
+
+        console.log('[Consultation] Bulk deleted:', consultationIds.length);
+        revalidatePath('/video-consultations');
+        return { success: true, deletedCount: consultationIds.length };
+    } catch (error) {
+        console.error('[bulkDeleteConsultations] Error:', error);
+        return { success: false, deletedCount: 0, error: 'Failed to bulk delete' };
+    }
+}
+
+/**
+ * Mark a consultation as completed manually
+ */
+export async function markConsultationCompleteAction(
+    consultationId: string,
+    actualDurationSeconds?: number
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId) {
+            return { success: false, error: 'Consultation ID is required' };
+        }
+
+        const updateData: Record<string, any> = {
+            status: 'completed',
+            actualEndTime: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+        };
+
+        if (actualDurationSeconds) {
+            updateData.actualDurationSeconds = actualDurationSeconds;
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).update(updateData);
+
+        console.log('[Consultation] Marked complete:', consultationId);
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error) {
+        console.error('[markConsultationComplete] Error:', error);
+        return { success: false, error: 'Failed to mark as complete' };
+    }
+}
+
+/**
+ * Cancel a consultation
+ */
+export async function cancelConsultationAction(
+    consultationId: string,
+    reason?: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId) {
+            return { success: false, error: 'Consultation ID is required' };
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).update({
+            status: 'cancelled',
+            cancellationReason: reason || null,
+            cancelledAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+
+        console.log('[Consultation] Cancelled:', consultationId);
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error) {
+        console.error('[cancelConsultation] Error:', error);
+        return { success: false, error: 'Failed to cancel consultation' };
+    }
+}
+
+/**
+ * Add a note/comment to a consultation
+ */
+export async function addConsultationNoteAction(params: {
+    consultationId: string;
+    note: string;
+    userId: string;
+    userName: string;
+}): Promise<{ success: boolean; noteId?: string; error?: string }> {
+    try {
+        const { consultationId, note, userId, userName } = params;
+
+        if (!consultationId || !note) {
+            return { success: false, error: 'Consultation ID and note are required' };
+        }
+
+        // Add to notes subcollection
+        const noteRef = await adminDb
+            .collection('consultations')
+            .doc(consultationId)
+            .collection('notes')
+            .add({
+                content: note,
+                authorId: userId,
+                authorName: userName,
+                createdAt: FieldValue.serverTimestamp(),
+            });
+
+        // Also update the consultation's updatedAt
+        await adminDb.collection('consultations').doc(consultationId).update({
+            updatedAt: FieldValue.serverTimestamp(),
+            hasNotes: true,
+        });
+
+        console.log('[Consultation] Note added to:', consultationId);
+        return { success: true, noteId: noteRef.id };
+    } catch (error) {
+        console.error('[addConsultationNote] Error:', error);
+        return { success: false, error: 'Failed to add note' };
+    }
+}
+
+/**
+ * Get notes for a consultation
+ */
+export async function getConsultationNotesAction(consultationId: string): Promise<{
+    notes: Array<{ id: string; content: string; authorName: string; createdAt: Date }>;
+    error?: string;
+}> {
+    try {
+        if (!consultationId) {
+            return { notes: [], error: 'Consultation ID is required' };
+        }
+
+        const snapshot = await adminDb
+            .collection('consultations')
+            .doc(consultationId)
+            .collection('notes')
+            .orderBy('createdAt', 'desc')
+            .get();
+
+        const notes = snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                content: data.content,
+                authorName: data.authorName,
+                createdAt: data.createdAt?.toDate?.() || new Date(),
+            };
+        });
+
+        return { notes };
+    } catch (error) {
+        console.error('[getConsultationNotes] Error:', error);
+        return { notes: [], error: 'Failed to fetch notes' };
+    }
+}
+
+/**
+ * Update consultation status
+ */
+export async function updateConsultationStatusAction(
+    consultationId: string,
+    status: 'scheduled' | 'waiting' | 'in-progress' | 'completed' | 'cancelled' | 'no-show' | 'archived'
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId || !status) {
+            return { success: false, error: 'Consultation ID and status are required' };
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).update({
+            status,
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+
+        console.log('[Consultation] Status updated:', consultationId, '->', status);
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error) {
+        console.error('[updateConsultationStatus] Error:', error);
+        return { success: false, error: 'Failed to update status' };
+    }
+}
+

@@ -10,7 +10,16 @@ import {
     BookingRequest
 } from '@/types/video-consultation';
 import { PaymentMethod } from '@/types/credits';
-import { getExpertsAction, getUserConsultationsAction, bookConsultationAction, getUserCreditsAction } from '@/app/actions/consultation-actions';
+import {
+    getExpertsAction,
+    getUserConsultationsAction,
+    bookConsultationAction,
+    getUserCreditsAction,
+    markConsultationCompleteAction,
+    archiveConsultationAction,
+    deleteConsultationAction,
+    cancelConsultationAction,
+} from '@/app/actions/consultation-actions';
 import { getPaymentMethodsAction } from '@/app/actions/credit-actions';
 import { ConsultationCard } from '@/components/consultations/consultation-card';
 import { ConsultationBooking } from '@/components/consultations/consultation-booking';
@@ -241,6 +250,51 @@ export default function VideoConsultationsPage() {
 
     const handleJoinCall = (id: string) => router.push(`/video-consultations/${id}`);
 
+    const handleMarkComplete = async (id: string) => {
+        const result = await markConsultationCompleteAction(id);
+        if (result.success) {
+            toast({ title: 'Marked Complete', description: 'Consultation marked as completed.' });
+            loadData();
+        } else {
+            toast({ title: 'Error', description: result.error || 'Failed to mark complete', variant: 'destructive' });
+        }
+    };
+
+    const handleArchive = async (id: string) => {
+        const result = await archiveConsultationAction(id);
+        if (result.success) {
+            toast({ title: 'Archived', description: 'Consultation has been archived.' });
+            loadData();
+        } else {
+            toast({ title: 'Error', description: result.error || 'Failed to archive', variant: 'destructive' });
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        const result = await deleteConsultationAction(id);
+        if (result.success) {
+            toast({ title: 'Deleted', description: 'Consultation has been deleted.' });
+            loadData();
+        } else {
+            toast({ title: 'Error', description: result.error || 'Failed to delete', variant: 'destructive' });
+        }
+    };
+
+    const handleCancel = async (id: string) => {
+        const result = await cancelConsultationAction(id);
+        if (result.success) {
+            toast({ title: 'Cancelled', description: 'Consultation has been cancelled.' });
+            loadData();
+        } else {
+            toast({ title: 'Error', description: result.error || 'Failed to cancel', variant: 'destructive' });
+        }
+    };
+
+    const handleAddNote = (id: string) => {
+        // For now, navigate to details page where notes can be added
+        router.push(`/video-consultations/history/${id}`);
+    };
+
     return (
         <div className="space-y-8">
             {/* Hero */}
@@ -334,7 +388,17 @@ export default function VideoConsultationsPage() {
                     ) : upcomingConsultations.length > 0 ? (
                         <div className="grid gap-4 md:grid-cols-2">
                             {upcomingConsultations.map((c) => (
-                                <ConsultationCard key={c.id} consultation={c} viewType="upcoming" onJoin={() => handleJoinCall(c.id)} />
+                                <ConsultationCard
+                                    key={c.id}
+                                    consultation={c}
+                                    viewType="upcoming"
+                                    onJoin={() => handleJoinCall(c.id)}
+                                    onMarkComplete={handleMarkComplete}
+                                    onArchive={handleArchive}
+                                    onDelete={handleDelete}
+                                    onCancel={() => handleCancel(c.id)}
+                                    onAddNote={handleAddNote}
+                                />
                             ))}
                         </div>
                     ) : (
@@ -349,7 +413,16 @@ export default function VideoConsultationsPage() {
                 <TabsContent value="past" className="space-y-4">
                     {pastConsultations.length > 0 ? (
                         <div className="grid gap-4 md:grid-cols-2">
-                            {pastConsultations.map((c) => <ConsultationCard key={c.id} consultation={c} viewType="past" />)}
+                            {pastConsultations.map((c) => (
+                                <ConsultationCard
+                                    key={c.id}
+                                    consultation={c}
+                                    viewType="past"
+                                    onArchive={handleArchive}
+                                    onDelete={handleDelete}
+                                    onAddNote={handleAddNote}
+                                />
+                            ))}
                         </div>
                     ) : (
                         <Card className="py-12 text-center">
@@ -394,16 +467,18 @@ export default function VideoConsultationsPage() {
                 )}
             </div>
 
-            {selectedConsultant && (
-                <ConsultationBooking
-                    consultant={selectedConsultant}
-                    onBook={handleBook}
-                    onClose={() => setSelectedConsultant(null)}
-                    userCredits={userCredits}
-                    paymentMethods={paymentMethods}
-                    onTopUp={() => router.push('/credits')}
-                />
-            )}
-        </div>
+            {
+                selectedConsultant && (
+                    <ConsultationBooking
+                        consultant={selectedConsultant}
+                        onBook={handleBook}
+                        onClose={() => setSelectedConsultant(null)}
+                        userCredits={userCredits}
+                        paymentMethods={paymentMethods}
+                        onTopUp={() => router.push('/credits')}
+                    />
+                )
+            }
+        </div >
     );
 }
