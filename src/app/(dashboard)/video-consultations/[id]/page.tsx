@@ -489,8 +489,8 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
             </div>
 
 
-            {/* Controls Bar */}
-            <div className="h-24 bg-zinc-950 border-t border-zinc-800 flex items-center justify-center gap-4 px-8 pb-4">
+            {/* Controls Bar - Sticky at bottom */}
+            <div className="sticky bottom-0 h-24 bg-zinc-950 border-t border-zinc-800 flex items-center justify-center gap-4 px-8 pb-4 z-20">
 
                 <div className="flex items-center gap-4">
                     <Button
