@@ -17,6 +17,7 @@ import {
     UserPlus,
     X,
     Sparkles,
+    Circle,
 } from 'lucide-react';
 import { useChatStore } from '@/hooks/use-chat-store';
 import { useUser } from '@/firebase';
@@ -28,6 +29,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { useGuidedTour } from '@/hooks/use-guided-tour';
 import { cn } from '@/lib/utils';
+import { getSupportAvailabilityAction, type SupportAgentStatus } from '@/app/actions/agent-availability-actions';
 
 interface MenuItem {
     id: string;
@@ -37,6 +39,7 @@ interface MenuItem {
     onClick: () => void;
     hidden?: boolean;
     color: string;
+    statusIndicator?: 'online' | 'offline' | 'busy';
 }
 
 export function FloatingSupportMenu() {
@@ -50,8 +53,21 @@ export function FloatingSupportMenu() {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isContactOpen, setIsContactOpen] = useState(false);
     const [focusedIndex, setFocusedIndex] = useState(-1);
+    const [supportStatus, setSupportStatus] = useState<SupportAgentStatus | null>(null);
 
     const canUseChatBox = hasPermission('ChatBox', 'view');
+
+    // Fetch support availability status
+    useEffect(() => {
+        const fetchStatus = async () => {
+            const result = await getSupportAvailabilityAction();
+            setSupportStatus(result.status);
+        };
+        fetchStatus();
+        // Refresh every 30 seconds
+        const interval = setInterval(fetchStatus, 30000);
+        return () => clearInterval(interval);
+    }, []);
 
     // Guided tour integration
     const { startTour } = useGuidedTour({
@@ -93,12 +109,15 @@ export function FloatingSupportMenu() {
     const menuItems: MenuItem[] = [
         {
             id: 'chat',
-            label: 'Chat online',
-            description: 'Start a live conversation',
+            label: supportStatus?.isOnline ? 'Chat online' : 'Chat (Offline)',
+            description: supportStatus?.isOnline
+                ? `${supportStatus.agentName || 'Support'} is available`
+                : 'Leave a message - we\'ll reply soon',
             icon: <MessageSquare className="h-5 w-5" />,
             onClick: handleChatOnline,
             hidden: !canUseChatBox,
             color: 'emerald',
+            statusIndicator: supportStatus?.isOnline ? 'online' : 'offline',
         },
         {
             id: 'contact',
@@ -284,10 +303,19 @@ export function FloatingSupportMenu() {
                                                 {item.label}
                                             </span>
                                             <div className={cn(
-                                                "h-10 w-10 rounded-full flex items-center justify-center transition-colors",
+                                                "h-10 w-10 rounded-full flex items-center justify-center transition-colors relative",
                                                 getColorClasses(item.color)
                                             )}>
                                                 {item.icon}
+                                                {/* Online/Offline status indicator */}
+                                                {item.statusIndicator && (
+                                                    <span className={cn(
+                                                        "absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white dark:border-zinc-900",
+                                                        item.statusIndicator === 'online' && "bg-emerald-500 animate-pulse",
+                                                        item.statusIndicator === 'offline' && "bg-zinc-400",
+                                                        item.statusIndicator === 'busy' && "bg-amber-500"
+                                                    )} />
+                                                )}
                                             </div>
                                         </motion.button>
                                     </TooltipTrigger>

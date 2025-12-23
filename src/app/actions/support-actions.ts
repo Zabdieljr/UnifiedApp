@@ -5,6 +5,10 @@ import { adminDb } from '@/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
 import { createNotificationAction } from './notification-actions';
+import {
+    sendSupportNotificationToAdminAction,
+    sendSupportConfirmationToUserAction,
+} from './email-actions';
 
 // ============================================
 // Zod Schemas
@@ -26,7 +30,7 @@ export type ContactFormInput = z.infer<typeof contactFormSchema>;
 /**
  * Submits a contact form request.
  * Saves to Firestore `support_requests` collection.
- * Optionally notifies admins.
+ * Sends email notifications to admin and user.
  */
 export async function submitContactFormAction(data: ContactFormInput) {
     try {
@@ -51,11 +55,26 @@ export async function submitContactFormAction(data: ContactFormInput) {
             updatedAt: FieldValue.serverTimestamp(),
         });
 
-        // Optionally notify admin users (could be enhanced to use a role-based query)
-        // For now, we'll just log it
         console.log(`[Support Request] New request from ${name} (${email}): ${subject}`);
 
-        revalidatePath('/admin/support'); // If an admin dashboard exists
+        // Send email notifications (fire and forget - don't block on email delivery)
+        Promise.all([
+            sendSupportNotificationToAdminAction({
+                name,
+                email,
+                subject,
+                message,
+                requestId: docRef.id,
+            }),
+            sendSupportConfirmationToUserAction({
+                name,
+                email,
+                subject,
+                requestId: docRef.id,
+            }),
+        ]).catch(err => console.error('[Email] Failed to send notifications:', err));
+
+        revalidatePath('/admin/support');
 
         return { success: true, id: docRef.id };
     } catch (error: any) {
@@ -63,6 +82,7 @@ export async function submitContactFormAction(data: ContactFormInput) {
         return { error: error.message || 'Failed to submit contact form.' };
     }
 }
+
 
 /**
  * Get all support requests (for admin panel).
