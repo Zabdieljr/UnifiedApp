@@ -1080,3 +1080,114 @@ export async function updateConsultationStatusAction(
     }
 }
 
+/**
+ * Send booking confirmation email
+ */
+export async function sendBookingConfirmationEmailAction(params: {
+    consultationId: string;
+    clientEmail: string;
+    clientName: string;
+    expertName: string;
+    scheduledAt: Date;
+    duration: number;
+    topic: string;
+}): Promise<{ success: boolean; error?: string }> {
+    try {
+        const { clientEmail, clientName, expertName, scheduledAt, duration, topic, consultationId } = params;
+
+        // Format date nicely
+        const dateStr = scheduledAt.toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+        });
+        const timeStr = scheduledAt.toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        });
+
+        const meetingUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'https://yourapp.com'}/video-consultations/${consultationId}`;
+
+        // Using Resend API
+        const resendApiKey = process.env.RESEND_API_KEY;
+        const fromEmail = process.env.RESEND_FROM_EMAIL || 'noreply@yourdomain.com';
+
+        if (!resendApiKey) {
+            console.warn('[Email] RESEND_API_KEY not configured, skipping email');
+            return { success: true }; // Silently succeed if email not configured
+        }
+
+        const response = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${resendApiKey}`,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                from: fromEmail,
+                to: clientEmail,
+                subject: `✅ Booking Confirmed: Session with ${expertName}`,
+                html: `
+                    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                        <div style="background: linear-gradient(135deg, #8B5CF6, #7C3AED); padding: 30px; border-radius: 16px; text-align: center; color: white; margin-bottom: 24px;">
+                            <h1 style="margin: 0 0 8px 0;">🎉 Booking Confirmed!</h1>
+                            <p style="margin: 0; opacity: 0.9;">Your consultation has been scheduled</p>
+                        </div>
+                        
+                        <div style="background: #f9fafb; padding: 24px; border-radius: 12px; margin-bottom: 24px;">
+                            <h2 style="margin: 0 0 16px 0; color: #1f2937;">Session Details</h2>
+                            <table style="width: 100%; border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 8px 0; color: #6b7280;">Expert</td>
+                                    <td style="padding: 8px 0; text-align: right; font-weight: 600;">${expertName}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 0; color: #6b7280;">Date</td>
+                                    <td style="padding: 8px 0; text-align: right; font-weight: 600;">${dateStr}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 0; color: #6b7280;">Time</td>
+                                    <td style="padding: 8px 0; text-align: right; font-weight: 600;">${timeStr}</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 0; color: #6b7280;">Duration</td>
+                                    <td style="padding: 8px 0; text-align: right; font-weight: 600;">${duration} minutes</td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 8px 0; color: #6b7280;">Topic</td>
+                                    <td style="padding: 8px 0; text-align: right; font-weight: 600;">${topic}</td>
+                                </tr>
+                            </table>
+                        </div>
+                        
+                        <div style="text-align: center; margin-bottom: 24px;">
+                            <a href="${meetingUrl}" style="display: inline-block; background: linear-gradient(135deg, #8B5CF6, #7C3AED); color: white; padding: 14px 28px; border-radius: 8px; text-decoration: none; font-weight: 600;">
+                                Join Your Session →
+                            </a>
+                        </div>
+                        
+                        <p style="color: #6b7280; font-size: 14px; text-align: center;">
+                            A reminder will be sent 15 minutes before your session.
+                        </p>
+                    </div>
+                `,
+            }),
+        });
+
+        if (!response.ok) {
+            const error = await response.text();
+            console.error('[Email] Failed to send:', error);
+            return { success: false, error: 'Failed to send email' };
+        }
+
+        console.log('[Email] Confirmation sent to:', clientEmail);
+        return { success: true };
+    } catch (error) {
+        console.error('[sendBookingConfirmationEmail] Error:', error);
+        return { success: false, error: 'Failed to send confirmation email' };
+    }
+}
+
+

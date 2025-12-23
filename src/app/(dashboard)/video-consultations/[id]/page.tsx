@@ -63,6 +63,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
     const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
     const iceCandidatesQueue = useRef<RTCIceCandidate[]>([]);
+    const sessionStartedRef = useRef(false); // Track if session start was already triggered
 
     // Load Consultation Data
     useEffect(() => {
@@ -84,6 +85,16 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                 }
 
                 setConsultation(consultation);
+
+                // Initialize sessionStartTime from existing actualStartTime if session already started
+                if (consultation.actualStartTime && !sessionStartedRef.current) {
+                    const startTime = consultation.actualStartTime instanceof Date
+                        ? consultation.actualStartTime
+                        : new Date(consultation.actualStartTime);
+                    setSessionStartTime(startTime);
+                    sessionStartedRef.current = true;
+                    console.log('[Session] Restoring start time from Firestore:', startTime);
+                }
             } catch (err) {
                 console.error(err);
             } finally {
@@ -160,8 +171,9 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                     console.log('[WebRTC] Connection state:', pc.connectionState);
                     if (pc.connectionState === 'connected') {
                         setStatus('connected');
-                        // Start session tracking
-                        if (!sessionStartTime) {
+                        // Start session tracking - use ref to prevent duplicate calls
+                        if (!sessionStartedRef.current) {
+                            sessionStartedRef.current = true;
                             const now = new Date();
                             setSessionStartTime(now);
                             startSessionAction(id).catch(console.error);
