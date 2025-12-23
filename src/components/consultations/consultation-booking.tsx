@@ -409,6 +409,20 @@ export function ConsultationBooking({
 
     // Booking success screen
     if (bookingComplete) {
+        const scheduledDate = selectedDate && selectedTime
+            ? setMinutes(setHours(selectedDate, parseInt(selectedTime.split(':')[0])), parseInt(selectedTime.split(':')[1]))
+            : new Date();
+
+        const handleAddToCalendar = () => {
+            const endDate = new Date(scheduledDate.getTime() + duration * 60000);
+            const startStr = scheduledDate.toISOString().replace(/-|:|\.\d\d\d/g, '');
+            const endStr = endDate.toISOString().replace(/-|:|\.\d\d\d/g, '');
+            const title = encodeURIComponent(`Video Consultation with ${consultant.displayName}`);
+            const details = encodeURIComponent(`Topic: ${topic}\n\nJoin link will be sent before the session.`);
+            const calendarUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${startStr}/${endStr}&details=${details}`;
+            window.open(calendarUrl, '_blank');
+        };
+
         return (
             <Dialog open onOpenChange={() => onClose()}>
                 <DialogContent className="max-w-md text-center">
@@ -416,7 +430,7 @@ export function ConsultationBooking({
                         initial={{ scale: 0 }}
                         animate={{ scale: 1 }}
                         transition={{ type: 'spring', stiffness: 200 }}
-                        className="py-8"
+                        className="py-6"
                     >
                         {/* Confetti particles */}
                         <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -470,6 +484,10 @@ export function ConsultationBooking({
                                 <span className="text-muted-foreground">Time</span>
                                 <span className="font-medium">{selectedTime}</span>
                             </div>
+                            <div className="flex justify-between text-sm">
+                                <span className="text-muted-foreground">Duration</span>
+                                <span className="font-medium">{duration} minutes</span>
+                            </div>
                             <div className="flex justify-between text-sm pt-2 border-t">
                                 <span className="text-muted-foreground">Credits Deducted</span>
                                 <span className="font-medium text-violet-600 flex items-center gap-1">
@@ -485,9 +503,21 @@ export function ConsultationBooking({
                             </div>
                         </div>
 
-                        <Button onClick={onClose} className="w-full">
-                            Done
-                        </Button>
+                        <div className="space-y-2">
+                            <Button
+                                variant="outline"
+                                onClick={handleAddToCalendar}
+                                className="w-full gap-2"
+                            >
+                                <CalendarIcon className="h-4 w-4" />
+                                Add to Google Calendar
+                            </Button>
+                            <Link href="/video-consultations" className="block">
+                                <Button className="w-full">
+                                    View My Consultations
+                                </Button>
+                            </Link>
+                        </div>
                     </motion.div>
                 </DialogContent>
             </Dialog>
