@@ -100,7 +100,8 @@ export interface Consultation {
 
     // Scheduling
     scheduledAt: Date;
-    duration: number; // Minutes
+    duration: number; // Minutes booked (alias: durationMinutes)
+    durationMinutes?: number; // Alias for duration
     timezone: string;
 
     // Topic & Notes
@@ -115,21 +116,39 @@ export interface Consultation {
     endedAt?: Date;
     actualDuration?: number;
 
+    // Session tracking (NEW)
+    actualStartTime?: Date;
+    actualEndTime?: Date;
+    actualDurationSeconds?: number;
+
+    // Billing (NEW)
+    packageType?: '15min' | '30min' | '45min' | '60min' | '120min';
+    creditsCost?: number;
+    paymentMethod?: 'credits' | 'card';
+    paymentStatus?: 'pending' | 'paid' | 'refunded';
+
     // Recording & Summary
     isRecordingEnabled: boolean;
     recordingUrl?: string;
     aiSummary?: string;
     actionItems?: string[];
 
-    // Feedback
+    // Feedback (Enhanced)
     rating?: number;
     feedback?: string;
+    clientRating?: number;
+    clientFeedback?: string;
+    clientRatedAt?: Date;
+    hostRating?: number;
+    hostFeedback?: string;
+    hostRatedAt?: Date;
 
     // Tracking (optional)
     peakParticipants?: number;
     handsRaisedCount?: number;
     reactionsCount?: number;
     cost?: number; // Credits spent
+    connectionQualityAvg?: number;
 
     createdAt: Date;
     updatedAt: Date;

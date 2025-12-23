@@ -122,46 +122,48 @@ export async function getUserCreditsAction(userId: string): Promise<{ credits: n
 export async function getUserConsultationsAction(userId: string): Promise<{ consultations: Consultation[], error?: string }> {
     console.log('[getUserConsultationsAction] Fetching for userId:', userId);
     try {
-        const snapshot = await adminDb.collection('consultations')
+        // Fetch consultations where user is the client
+        const clientSnapshot = await adminDb.collection('consultations')
             .where('clientId', '==', userId)
-            .orderBy('scheduledAt', 'desc')
             .get();
 
-        console.log('[getUserConsultationsAction] Found', snapshot.docs.length, 'consultations');
+        // Fetch consultations where user is the consultant/host
+        const consultantSnapshot = await adminDb.collection('consultations')
+            .where('consultantId', '==', userId)
+            .get();
 
-        const consultations = snapshot.docs.map((doc: FirebaseFirestore.QueryDocumentSnapshot) => ({
-            id: doc.id,
-            ...doc.data(),
-            scheduledAt: doc.data().scheduledAt.toDate(),
-            createdAt: doc.data().createdAt.toDate(),
-            updatedAt: doc.data().updatedAt?.toDate(),
-            startedAt: doc.data().startedAt?.toDate(),
-            endedAt: doc.data().endedAt?.toDate(),
-        })) as Consultation[];
+        console.log('[getUserConsultationsAction] Found', clientSnapshot.docs.length, 'as client,', consultantSnapshot.docs.length, 'as consultant');
+
+        // Combine and dedupe
+        const allDocs = new Map<string, FirebaseFirestore.QueryDocumentSnapshot>();
+        clientSnapshot.docs.forEach(doc => allDocs.set(doc.id, doc));
+        consultantSnapshot.docs.forEach(doc => allDocs.set(doc.id, doc));
+
+        const consultations = Array.from(allDocs.values()).map((doc: FirebaseFirestore.QueryDocumentSnapshot) => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                // Core dates
+                scheduledAt: data.scheduledAt?.toDate?.() || new Date(),
+                createdAt: data.createdAt?.toDate?.() || new Date(),
+                updatedAt: data.updatedAt?.toDate?.() || null,
+                startedAt: data.startedAt?.toDate?.() || null,
+                endedAt: data.endedAt?.toDate?.() || null,
+                // Session tracking dates
+                actualStartTime: data.actualStartTime?.toDate?.() || null,
+                actualEndTime: data.actualEndTime?.toDate?.() || null,
+                // Ratings
+                clientRatedAt: data.clientRatedAt?.toDate?.() || null,
+                hostRatedAt: data.hostRatedAt?.toDate?.() || null,
+            };
+        }) as Consultation[];
+
+        // Sort by scheduledAt descending
+        consultations.sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
 
         return { consultations };
     } catch (error: any) {
-        // Index might be missing for complex queries
-        if (error.code === 9) { // FAILED_PRECONDITION (missing index)
-            const snapshot = await adminDb.collection('consultations')
-                .where('clientId', '==', userId)
-                .get();
-
-            const consultations = snapshot.docs
-                .map((doc: FirebaseFirestore.QueryDocumentSnapshot) => ({
-                    id: doc.id,
-                    ...doc.data(),
-                    scheduledAt: doc.data().scheduledAt.toDate(),
-                    createdAt: doc.data().createdAt.toDate(),
-                    updatedAt: doc.data().updatedAt?.toDate(),
-                    startedAt: doc.data().startedAt?.toDate(),
-                    endedAt: doc.data().endedAt?.toDate(),
-                })) as Consultation[];
-
-            // Client-side sort
-            consultations.sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
-            return { consultations };
-        }
         console.error('Error fetching consultations:', error);
         return { consultations: [], error: error.message };
     }
@@ -608,3 +610,237 @@ export async function getUsersForCallAction(): Promise<{ users: { id: string; na
         return { users: [], error: 'Failed to fetch users' };
     }
 }
+
+// ============================================
+// Session Tracking & Rating Actions
+// ============================================
+
+/**
+ * Start the session timer - records the actual start time
+ */
+export async function startSessionAction(consultationId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId) {
+            return { success: false, error: 'Consultation ID is required' };
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).update({
+            actualStartTime: FieldValue.serverTimestamp(),
+            status: 'in_progress',
+        });
+
+        console.log('[Session] Started for consultation:', consultationId);
+        return { success: true };
+    } catch (error) {
+        console.error('[startSession] Error:', error);
+        return { success: false, error: 'Failed to start session' };
+    }
+}
+
+/**
+ * End the session - records end time and calculates duration
+ */
+export async function endSessionAction(
+    consultationId: string,
+    actualDurationSeconds: number
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!consultationId) {
+            return { success: false, error: 'Consultation ID is required' };
+        }
+
+        await adminDb.collection('consultations').doc(consultationId).update({
+            actualEndTime: FieldValue.serverTimestamp(),
+            actualDurationSeconds,
+            status: 'completed',
+        });
+
+        console.log('[Session] Ended for consultation:', consultationId, 'Duration:', actualDurationSeconds, 'seconds');
+        return { success: true };
+    } catch (error) {
+        console.error('[endSession] Error:', error);
+        return { success: false, error: 'Failed to end session' };
+    }
+}
+
+/**
+ * Submit a rating for a completed session
+ */
+export async function submitSessionRatingAction(params: {
+    consultationId: string;
+    rating: number;
+    feedback?: string;
+    raterUserId: string;
+    raterRole: 'client' | 'host';
+}): Promise<{ success: boolean; error?: string }> {
+    try {
+        const { consultationId, rating, feedback, raterUserId, raterRole } = params;
+
+        if (!consultationId || !rating || rating < 1 || rating > 5) {
+            return { success: false, error: 'Invalid rating data' };
+        }
+
+        const updateData: Record<string, any> = {
+            [raterRole === 'client' ? 'clientRating' : 'hostRating']: rating,
+            [raterRole === 'client' ? 'clientFeedback' : 'hostFeedback']: feedback || null,
+            [`${raterRole}RatedAt`]: FieldValue.serverTimestamp(),
+        };
+
+        await adminDb.collection('consultations').doc(consultationId).update(updateData);
+
+        // Also update the expert's average rating
+        const consultationDoc = await adminDb.collection('consultations').doc(consultationId).get();
+        const consultationData = consultationDoc.data();
+
+        if (consultationData && raterRole === 'client') {
+            const expertId = consultationData.consultantId;
+            if (expertId) {
+                // Get all ratings for this expert
+                const expertConsultations = await adminDb.collection('consultations')
+                    .where('consultantId', '==', expertId)
+                    .where('clientRating', '>', 0)
+                    .get();
+
+                if (!expertConsultations.empty) {
+                    let totalRating = 0;
+                    let count = 0;
+                    expertConsultations.docs.forEach(doc => {
+                        const data = doc.data();
+                        if (data.clientRating) {
+                            totalRating += data.clientRating;
+                            count++;
+                        }
+                    });
+
+                    const avgRating = count > 0 ? Math.round((totalRating / count) * 10) / 10 : 5.0;
+
+                    await adminDb.collection('users').doc(expertId).update({
+                        'expertProfile.rating': avgRating,
+                        'expertProfile.totalConsultations': FieldValue.increment(1),
+                    });
+                }
+            }
+        }
+
+        console.log('[Rating] Submitted for consultation:', consultationId, 'Rating:', rating);
+        return { success: true };
+    } catch (error) {
+        console.error('[submitSessionRating] Error:', error);
+        return { success: false, error: 'Failed to submit rating' };
+    }
+}
+
+/**
+ * Get session history for a user (as client or host)
+ */
+export async function getSessionHistoryAction(userId: string, role: 'client' | 'host', limit = 20): Promise<{
+    sessions: any[];
+    error?: string;
+}> {
+    try {
+        if (!userId) {
+            return { sessions: [], error: 'User ID is required' };
+        }
+
+        const field = role === 'client' ? 'clientId' : 'consultantId';
+
+        const snapshot = await adminDb.collection('consultations')
+            .where(field, '==', userId)
+            .where('status', 'in', ['completed', 'cancelled'])
+            .orderBy('scheduledAt', 'desc')
+            .limit(limit)
+            .get();
+
+        const sessions = snapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                scheduledAt: data.scheduledAt?.toDate?.() || null,
+                actualStartTime: data.actualStartTime?.toDate?.() || null,
+                actualEndTime: data.actualEndTime?.toDate?.() || null,
+            };
+        });
+
+        return { sessions };
+    } catch (error) {
+        console.error('[getSessionHistory] Error:', error);
+        return { sessions: [], error: 'Failed to fetch session history' };
+    }
+}
+
+/**
+ * Get earnings summary for an expert
+ */
+export async function getExpertEarningsAction(expertId: string): Promise<{
+    totalEarnings: number;
+    thisMonthEarnings: number;
+    totalSessions: number;
+    thisMonthSessions: number;
+    avgRating: number;
+    error?: string;
+}> {
+    try {
+        if (!expertId) {
+            return {
+                totalEarnings: 0,
+                thisMonthEarnings: 0,
+                totalSessions: 0,
+                thisMonthSessions: 0,
+                avgRating: 0,
+                error: 'Expert ID is required'
+            };
+        }
+
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+        // Get all completed sessions
+        const allSessionsSnapshot = await adminDb.collection('consultations')
+            .where('consultantId', '==', expertId)
+            .where('status', '==', 'completed')
+            .get();
+
+        let totalEarnings = 0;
+        let thisMonthEarnings = 0;
+        let totalRating = 0;
+        let ratingCount = 0;
+        let thisMonthCount = 0;
+
+        allSessionsSnapshot.docs.forEach(doc => {
+            const data = doc.data();
+            const creditsCost = data.creditsCost || 0;
+            totalEarnings += creditsCost;
+
+            if (data.clientRating) {
+                totalRating += data.clientRating;
+                ratingCount++;
+            }
+
+            const sessionDate = data.scheduledAt?.toDate?.();
+            if (sessionDate && sessionDate >= startOfMonth) {
+                thisMonthEarnings += creditsCost;
+                thisMonthCount++;
+            }
+        });
+
+        return {
+            totalEarnings,
+            thisMonthEarnings,
+            totalSessions: allSessionsSnapshot.size,
+            thisMonthSessions: thisMonthCount,
+            avgRating: ratingCount > 0 ? Math.round((totalRating / ratingCount) * 10) / 10 : 5.0,
+        };
+    } catch (error) {
+        console.error('[getExpertEarnings] Error:', error);
+        return {
+            totalEarnings: 0,
+            thisMonthEarnings: 0,
+            totalSessions: 0,
+            thisMonthSessions: 0,
+            avgRating: 0,
+            error: 'Failed to fetch earnings'
+        };
+    }
+}
+

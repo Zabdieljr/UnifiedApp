@@ -160,20 +160,54 @@ export function ConsultationCard({
                             </div>
                         )}
 
-                        {/* Rating (for past consultations) */}
-                        {!isUpcoming && consultation.rating && (
-                            <div className="flex items-center gap-1 mb-4">
-                                {Array.from({ length: 5 }).map((_, i) => (
-                                    <Star
-                                        key={i}
-                                        className={cn(
-                                            "h-4 w-4",
-                                            i < consultation.rating!
-                                                ? "text-amber-500 fill-amber-500"
-                                                : "text-muted-foreground/30"
-                                        )}
-                                    />
-                                ))}
+                        {/* Session Stats & Rating (for past consultations) */}
+                        {!isUpcoming && (
+                            <div className="flex items-center justify-between mb-4 p-3 rounded-lg bg-muted/50">
+                                <div className="flex items-center gap-4">
+                                    {/* Actual Duration */}
+                                    {consultation.actualDurationSeconds && (
+                                        <div className="text-sm">
+                                            <span className="text-muted-foreground">Duration: </span>
+                                            <span className="font-medium">
+                                                {Math.floor(consultation.actualDurationSeconds / 60)} min
+                                            </span>
+                                        </div>
+                                    )}
+
+                                    {/* Credits Spent */}
+                                    {consultation.creditsCost && (
+                                        <div className="text-sm">
+                                            <span className="text-muted-foreground">Cost: </span>
+                                            <span className="font-medium text-violet-600">{consultation.creditsCost} credits</span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Rating */}
+                                {(consultation.clientRating || consultation.rating) && (
+                                    <div className="flex items-center gap-1">
+                                        {Array.from({ length: 5 }).map((_, i) => (
+                                            <Star
+                                                key={i}
+                                                className={cn(
+                                                    "h-4 w-4",
+                                                    i < (consultation.clientRating || consultation.rating || 0)
+                                                        ? "text-amber-500 fill-amber-500"
+                                                        : "text-muted-foreground/30"
+                                                )}
+                                            />
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Client Feedback (for past consultations) */}
+                        {!isUpcoming && consultation.clientFeedback && (
+                            <div className="mb-4 p-3 rounded-lg bg-muted/30 border-l-2 border-amber-500">
+                                <p className="text-sm text-muted-foreground italic line-clamp-2">
+                                    &ldquo;{consultation.clientFeedback}&rdquo;
+                                </p>
                             </div>
                         )}
 
@@ -211,11 +245,13 @@ export function ConsultationCard({
                                             Watch Recording
                                         </Button>
                                     )}
-                                    <Button variant="ghost" size="sm" onClick={onViewSummary} className="gap-1 ml-auto">
-                                        <FileText className="h-3 w-3" />
-                                        View Details
-                                        <ChevronRight className="h-3 w-3" />
-                                    </Button>
+                                    <Link href={`/video-consultations/history/${consultation.id}`}>
+                                        <Button variant="ghost" size="sm" className="gap-1 ml-auto">
+                                            <FileText className="h-3 w-3" />
+                                            View Details
+                                            <ChevronRight className="h-3 w-3" />
+                                        </Button>
+                                    </Link>
                                 </>
                             )}
                         </div>

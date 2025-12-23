@@ -1,9 +1,14 @@
 'use client';
 
-import { useState, useEffect, useRef, use } from 'react';
+import { useState, useEffect, useRef, use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, db } from '@/firebase';
-import { getConsultationByIdAction } from '@/app/actions/consultation-actions';
+import {
+    getConsultationByIdAction,
+    startSessionAction,
+    endSessionAction,
+    submitSessionRatingAction
+} from '@/app/actions/consultation-actions';
 import { Consultation } from '@/types/video-consultation';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -21,6 +26,8 @@ import {
     Shield,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SessionTimer } from '@/components/consultations/session-timer';
+import { PostCallRating } from '@/components/consultations/post-call-rating';
 
 // WebRTC configuration
 const rtcConfig: RTCConfiguration = {
@@ -46,6 +53,11 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     const [isMuted, setIsMuted] = useState(false);
     const [isVideoOff, setIsVideoOff] = useState(false);
     const [elapsedTime, setElapsedTime] = useState(0);
+
+    // Session tracking
+    const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
+    const [showRatingModal, setShowRatingModal] = useState(false);
+    const [finalDuration, setFinalDuration] = useState(0);
 
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -148,6 +160,13 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                     console.log('[WebRTC] Connection state:', pc.connectionState);
                     if (pc.connectionState === 'connected') {
                         setStatus('connected');
+                        // Start session tracking
+                        if (!sessionStartTime) {
+                            const now = new Date();
+                            setSessionStartTime(now);
+                            startSessionAction(id).catch(console.error);
+                            console.log('[Session] Started at:', now);
+                        }
                     } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
                         console.warn('[WebRTC] Disconnected/Failed');
                         // Optional: Attempt restart or notify user
@@ -345,6 +364,15 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
             peerConnectionRef.current.close();
         }
 
+        // Calculate session duration
+        const duration = sessionStartTime
+            ? Math.floor((new Date().getTime() - sessionStartTime.getTime()) / 1000)
+            : elapsedTime;
+        setFinalDuration(duration);
+
+        // End session in Firestore
+        await endSessionAction(id, duration);
+
         // Clean up Firestore signaling data
         if (db) {
             try {
@@ -365,8 +393,29 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
             }
         }
 
-        toast({ title: 'Call Ended', description: 'Redirecting...' });
-        setTimeout(() => router.push('/video-consultations'), 1500);
+        // Show rating modal for client
+        const isClient = user?.uid === consultation?.clientId;
+        if (isClient) {
+            setShowRatingModal(true);
+        } else {
+            toast({ title: 'Call Ended', description: 'Session completed successfully.' });
+            setTimeout(() => router.push('/video-consultations'), 1500);
+        }
+    };
+
+    const handleRatingSubmit = async (rating: number, feedback?: string) => {
+        if (!user || !consultation) return;
+
+        await submitSessionRatingAction({
+            consultationId: id,
+            rating,
+            feedback,
+            raterUserId: user.uid,
+            raterRole: 'client',
+        });
+
+        toast({ title: 'Thank you!', description: 'Your feedback has been submitted.' });
+        router.push('/video-consultations');
     };
 
     const toggleMute = () => {
@@ -531,6 +580,39 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                     </Button>
                 </div>
             </div>
+
+            {/* Session Timer - positioned bottom left */}
+            {status === 'connected' && (
+                <div className="absolute bottom-28 left-4 z-20">
+                    <SessionTimer
+                        bookedDuration={consultation.duration || consultation.durationMinutes || 30}
+                        startTime={sessionStartTime}
+                        onTimeUp={() => {
+                            toast({
+                                title: '⏰ Time is up!',
+                                description: 'Your booked session time has ended.',
+                            });
+                        }}
+                        onTick={(seconds) => setElapsedTime(seconds)}
+                        compact={false}
+                    />
+                </div>
+            )}
+
+            {/* Post-Call Rating Modal */}
+            <PostCallRating
+                isOpen={showRatingModal}
+                onClose={() => {
+                    setShowRatingModal(false);
+                    router.push('/video-consultations');
+                }}
+                onSubmit={handleRatingSubmit}
+                counterpartName={counterpartName || 'Expert'}
+                counterpartPhoto={counterpartPhoto}
+                sessionDuration={finalDuration}
+                topic={consultation.topic}
+            />
         </div>
     );
 }
+
