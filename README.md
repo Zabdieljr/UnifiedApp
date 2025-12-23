@@ -1,83 +1,216 @@
 # BEZA UnifiedAPP - Smart Farming Companion
 
-Am Zabdiel Welcome to BEZA UnifiedAPP, a comprehensive web application designed to be a smart companion for modern farmers and agricultural professionals. It provides a suite of tools to manage farm operations, identify pests, consult with experts, and access a library of agricultural knowledge.
+A comprehensive web application designed to be a smart companion for modern farmers and agricultural professionals. It provides a suite of tools to manage farm operations, identify pests, consult with experts, engage with the community, learn through courses, and shop for agricultural products.
 
-## About The Project
+---
 
-This application is built with a modern web stack, leveraging server-side rendering for performance and a rich, interactive user interface for a seamless user experience. It connects to Firebase for backend services, including authentication, database, and file storage.
+## ✨ Key Features
 
-### Key Features
+### 🏠 Dashboard & Analytics
+- Central hub with at-a-glance metrics
+- User statistics, content engagement, and system health
+- Real-time activity tracking and analytics
 
-*   **Dashboard**: A central hub providing an at-a-glance overview of key metrics, including user statistics, content engagement, and system health.
-*   **AI-Powered Pest Identification**: Utilizes Google's generative AI (via Genkit) to identify agricultural pests from either an uploaded image or a textual description.
-*   **Hierarchical Topics Management**: Create and manage a multi-level content structure with Main Topics, Sub-Topics, and Sub-Sub-Topics, complete with dynamic category management.
-*   **Content & Library Management**: Administrators can create, manage, and view content for the public-facing library, complete with filters and image uploads.
-*   **Pest Database**: A dedicated module to manage a comprehensive list of agricultural pests, including their types and categories.
-*   **Consultations Management**: A system for users to submit questions and for administrators to manage and assign those consultations to agricultural advisors.
-*   **Moon Phase Tracking**: A dedicated page to view the current moon phase and a full monthly lunar calendar, powered by an external API.
-*   **User Management**: A directory to view and manage all registered users, including their roles and activity.
-*   **Advisor & Sponsor Directories**: Manage lists of agricultural advisors and content sponsors.
-*   **Media Storage Management**: An interface to view, upload, replace, and delete files in Firebase Storage, with built-in diagnostic checks.
-*   **User Profile & Theme Settings**: Allows users to update their profile information (name, email, avatar) and customize the application's appearance with multiple themes.
+### 🌿 AI-Powered Pest Identification
+- Utilizes Google's Genkit AI to identify agricultural pests
+- Upload images or provide text descriptions
+- Comprehensive pest database with types and categories
 
-## Technology Stack
+### 💬 Community Hub
+- Create and share posts with the community
+- Topic-based discussions with hierarchical organization
+- Reactions, comments, and resharing
+- Trending posts sidebar
+- User profiles with follow/unfollow
 
-This project is built with the following technologies:
+### 🎓 Academy
+- Curated video courses for agricultural education
+- Progress tracking with lesson completion
+- Course enrollment and certificates
+- Course Studio for content creators
+- YouTube embed support with progress tracking
 
-*   **Framework**: [Next.js v15.3.3](https://nextjs.org/) (with App Router)
-*   **Language**: [TypeScript](https://www.typescriptlang.org/)
-*   **Styling**: [Tailwind CSS](https://tailwindcss.com/)
-*   **UI Components**: [Shadcn/ui](https://ui.shadcn.com/)
-*   **Generative AI**: [Firebase Genkit](https://firebase.google.com/docs/genkit)
-*   **Backend & Database**: [Firebase](https://firebase.google.com/) (Authentication, Firestore, Storage)
-*   **Forms**: [React Hook Form](https://react-hook-form.com/) & [Zod](https://zod.dev/) for validation
+### 🛒 Shop
+- E-commerce platform for agricultural products
+- Product categories, filtering, and search
+- Shopping cart with persistent state
+- Checkout with Stripe and NMI payment gateways
+- Order history and tracking
+- Favorites and wishlists
 
-## Getting Started
+### 💳 Subscriptions
+- Tiered subscription plans (Seed, Sprout, Harvest, Orchard)
+- Feature gating based on subscription level
+- Subscription management and billing
+- Promotional codes and discounts
 
-To get a local copy up and running, follow these simple steps.
+### 💬 Real-time Chat
+- Private messaging between users
+- Group conversations
+- Message reactions and read receipts
+- Media attachments and previews
+- Typing indicators
+
+### 🆘 Support System
+- **Floating Support Menu** with glassmorphism design
+- Guided tour with `driver.js` (page-specific steps)
+- Contact form with email notifications
+- Live chat agent status indicator
+- Admin panel for support request management
+- Keyboard navigation and accessibility
+
+### 🔔 Notifications
+- Real-time notification system
+- In-app notification center
+- Push notification support
+
+### 👥 User Management
+- Role-based access control (Admin, Advisor, Farmer, Moderator, Regular)
+- User directory with filtering
+- Profile customization with themes
+
+### 📚 Content Management
+- Hierarchical Topics (Main, Sub, Sub-Sub)
+- Content library with rich media
+- Consultations management for advisors
+- Moon phase tracking
+
+---
+
+## 🛠 Technology Stack
+
+| Category | Technology |
+|----------|------------|
+| **Framework** | [Next.js 16](https://nextjs.org/) (App Router) |
+| **Language** | [TypeScript](https://www.typescriptlang.org/) |
+| **Styling** | [Tailwind CSS](https://tailwindcss.com/) |
+| **UI Components** | [Shadcn/ui](https://ui.shadcn.com/) |
+| **Animations** | [Framer Motion](https://www.framer.com/motion/) |
+| **AI** | [Firebase Genkit](https://firebase.google.com/docs/genkit) + Gemini |
+| **Backend** | [Firebase](https://firebase.google.com/) (Auth, Firestore, Storage, RTDB) |
+| **Payments** | [Stripe](https://stripe.com/) + [NMI](https://www.nmi.com/) |
+| **Email** | [Resend](https://resend.com/) |
+| **Tours** | [Driver.js](https://driverjs.com/) |
+| **Forms** | [React Hook Form](https://react-hook-form.com/) + [Zod](https://zod.dev/) |
+| **State** | [Zustand](https://zustand-demo.pmnd.rs/) |
+
+---
+
+## 🚀 Getting Started
 
 ### Prerequisites
 
-*   Node.js (v18 or later recommended)
-*   npm or yarn
+- Node.js v18+ 
+- npm or yarn
+- Firebase project
 
-### Installation & Setup
+### Installation
 
-1.  **Clone the repository:**
-    ```sh
-    git clone <your-repository-url>
-    cd <repository-directory>
-    ```
+```bash
+# Clone the repository
+git clone <your-repository-url>
+cd UnifiedApp
 
-2.  **Install NPM packages:**
-    ```sh
-    npm install
-    ```
+# Install dependencies
+npm install
 
-3.  **Set up environment variables:**
-    Create a `.env` file in the root of the project and add your Firebase project credentials. You can get these from your Firebase project settings.
+# Set up environment variables
+cp .env.example .env
+```
 
-    ```
-    # Firebase Admin SDK Configuration
-    FIREBASE_PROJECT_ID="your-firebase-project-id"
-    FIREBASE_CLIENT_EMAIL="your-firebase-client-email"
-    FIREBASE_PRIVATE_KEY="your-firebase-private-key"
-    FIREBASE_STORAGE_BUCKET="your-firebase-storage-bucket.appspot.com"
+### Environment Variables
 
-    # Gemini API Key for Genkit
-    GEMINI_API_KEY="your-gemini-api-key"
-    ```
+```env
+# Firebase Admin SDK
+FIREBASE_PROJECT_ID="your-project-id"
+FIREBASE_CLIENT_EMAIL="your-client-email"
+FIREBASE_PRIVATE_KEY="your-private-key"
+FIREBASE_STORAGE_BUCKET="your-bucket.appspot.com"
 
-4.  **Run the development server:**
-    This command starts the Next.js application.
-    ```sh
-    npm run dev
-    ```
+# Firebase Client (for frontend)
+NEXT_PUBLIC_FIREBASE_API_KEY="your-api-key"
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN="your-auth-domain"
+NEXT_PUBLIC_FIREBASE_PROJECT_ID="your-project-id"
 
-5.  **Run the Genkit development server:**
-    In a separate terminal, this command starts the Genkit AI flows so your app can use them.
-    ```sh
-    genkit dev
-    ```
+# AI
+GEMINI_API_KEY="your-gemini-api-key"
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result. The Genkit development UI will be available at [http://localhost:4000](http://localhost:4000).
+# Payments
+STRIPE_SECRET_KEY="sk_..."
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY="pk_..."
+NMI_SECURITY_KEY="your-nmi-key"
+
+# Email (Resend)
+RESEND_API_KEY="re_..."
+RESEND_FROM_EMAIL="Support <support@yourdomain.com>"
+SUPPORT_ADMIN_EMAIL="admin@yourdomain.com"
+
+# App URL
+NEXT_PUBLIC_APP_URL="http://localhost:3000"
+```
+
+### Running the App
+
+```bash
+# Start development server
+npm run dev
+
+# In a separate terminal, start Genkit (for AI features)
+npm run genkit:dev
+```
+
+Open [http://localhost:3000](http://localhost:3000) to view the app.
+
+---
+
+## 📁 Project Structure
+
+```
+src/
+├── app/                    # Next.js App Router pages
+│   ├── (dashboard)/        # Protected dashboard routes
+│   │   ├── academy/        # Learning platform
+│   │   ├── community/      # Social features
+│   │   ├── admin/          # Admin panels
+│   │   └── ...
+│   ├── shop/               # E-commerce routes
+│   └── actions/            # Server actions
+├── components/             # React components
+│   ├── ui/                 # Shadcn/ui components
+│   ├── chat/               # Chat & support components
+│   ├── community/          # Community components
+│   ├── academy/            # Academy components
+│   └── shop/               # Shop components
+├── hooks/                  # Custom React hooks
+├── lib/                    # Utilities and helpers
+├── context/                # React context providers
+├── firebase/               # Firebase configuration
+└── types/                  # TypeScript types
+```
+
+---
+
+## 🔐 Security
+
+- Firebase Authentication with multiple providers
+- Role-based access control with permission system
+- Firestore security rules for data protection
+- Server-side validation with Zod
+- Environment variable protection
+
+---
+
+## 📜 License
+
+This project is proprietary software. All rights reserved.
+
+---
+
+## 👨‍💻 Author
+
+**Zabdiel** - Creator and Lead Developer
+
+---
+
+*Built with ❤️ for the agricultural community*
+
