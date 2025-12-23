@@ -103,10 +103,10 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
           ))}
         </nav>
         <div className="flex flex-1 items-center justify-end space-x-2">
-          <div className="hidden md:block">
+          <div className="hidden md:block" data-tour="shop-search">
             <SearchBar />
           </div>
-          <Link href="/shop/cart">
+          <Link href="/shop/cart" data-tour="shop-cart">
             <Button variant="ghost" size="icon" className="relative" aria-label="Shopping Cart">
               {isCartLoading ? (
                 <Loader2 className="h-5 w-5 animate-spin" />

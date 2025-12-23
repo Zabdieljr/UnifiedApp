@@ -58,7 +58,7 @@ const DASHBOARD_TOUR_STEPS: DriveStep[] = [
 
 const COMMUNITY_TOUR_STEPS: DriveStep[] = [
     {
-        element: '[data-tour="new-post"]',
+        element: '[data-tour="create-post"]',
         popover: {
             title: '✍️ Create a Post',
             description: 'Share your thoughts, questions, or discoveries with the community.',
@@ -67,12 +67,69 @@ const COMMUNITY_TOUR_STEPS: DriveStep[] = [
         },
     },
     {
+        element: '[data-tour="topic-browser"]',
+        popover: {
+            title: '📂 Topic Browser',
+            description: 'Explore topics to find discussions that interest you. Filter posts by category.',
+            side: 'bottom',
+            align: 'start',
+        },
+    },
+    {
+        element: '[data-tour="community-search"]',
+        popover: {
+            title: '🔎 Search Posts',
+            description: 'Search for specific posts, authors, or keywords to find exactly what you need.',
+            side: 'bottom',
+            align: 'center',
+        },
+    },
+    {
         element: '[data-tour="post-feed"]',
         popover: {
             title: '📰 Community Feed',
-            description: 'Browse posts from the community. Like, comment, and engage with others!',
+            description: 'Browse posts from the community. Like, comment, share, and engage with others!',
             side: 'top',
             align: 'center',
+        },
+    },
+    {
+        element: '[data-tour="trending-sidebar"]',
+        popover: {
+            title: '🔥 Trending Now',
+            description: 'See what\'s popular in the community. Discover top posts and active discussions.',
+            side: 'left',
+            align: 'start',
+        },
+    },
+];
+
+const ACADEMY_TOUR_STEPS: DriveStep[] = [
+    {
+        element: '[data-tour="course-catalog"]',
+        popover: {
+            title: '📚 Course Catalog',
+            description: 'Browse all available courses. Filter by level, category, or instructor.',
+            side: 'bottom',
+            align: 'center',
+        },
+    },
+    {
+        element: '[data-tour="continue-learning"]',
+        popover: {
+            title: '▶️ Continue Learning',
+            description: 'Pick up where you left off. Your progress is saved automatically.',
+            side: 'bottom',
+            align: 'center',
+        },
+    },
+    {
+        element: '[data-tour="course-progress"]',
+        popover: {
+            title: '📊 Your Progress',
+            description: 'Track your learning journey. See completed lessons and certificates earned.',
+            side: 'left',
+            align: 'start',
         },
     },
 ];
@@ -88,6 +145,15 @@ const SHOP_TOUR_STEPS: DriveStep[] = [
         },
     },
     {
+        element: '[data-tour="shop-search"]',
+        popover: {
+            title: '🔍 Search Products',
+            description: 'Find products quickly by name, description, or SKU.',
+            side: 'bottom',
+            align: 'center',
+        },
+    },
+    {
         element: '[data-tour="shop-cart"]',
         popover: {
             title: '🛒 Shopping Cart',
@@ -96,7 +162,17 @@ const SHOP_TOUR_STEPS: DriveStep[] = [
             align: 'end',
         },
     },
+    {
+        element: '[data-tour="product-grid"]',
+        popover: {
+            title: '🛍️ Product Gallery',
+            description: 'Browse our curated selection. Click any product for details and reviews.',
+            side: 'top',
+            align: 'center',
+        },
+    },
 ];
+
 
 export interface UseGuidedTourOptions {
     onComplete?: () => void;
@@ -113,6 +189,8 @@ export function useGuidedTour(options: UseGuidedTourOptions = {}) {
 
         if (pathname.includes('/community')) {
             return [...DASHBOARD_TOUR_STEPS, ...COMMUNITY_TOUR_STEPS];
+        } else if (pathname.includes('/academy')) {
+            return [...DASHBOARD_TOUR_STEPS, ...ACADEMY_TOUR_STEPS];
         } else if (pathname.includes('/shop')) {
             return [...DASHBOARD_TOUR_STEPS, ...SHOP_TOUR_STEPS];
         }

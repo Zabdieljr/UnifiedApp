@@ -114,7 +114,7 @@ export default function AcademyPage() {
             </motion.div>
 
             {/* Controls */}
-            <div className="flex flex-col md:flex-row gap-4 items-center justify-between sticky top-0 py-4 bg-background/80 backdrop-blur-lg z-20 -mx-6 px-6 border-b border-border/40">
+            <div className="flex flex-col md:flex-row gap-4 items-center justify-between sticky top-0 py-4 bg-background/80 backdrop-blur-lg z-20 -mx-6 px-6 border-b border-border/40" data-tour="course-catalog">
                 <Tabs defaultValue="all" className="w-full md:w-auto" onValueChange={setActiveTab}>
                     <TabsList className="grid w-full grid-cols-3 md:w-[400px]">
                         <TabsTrigger value="all">All Courses</TabsTrigger>
@@ -150,7 +150,7 @@ export default function AcademyPage() {
                     </Button>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-20">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-20" data-tour="course-grid">
                     {filteredCourses.map((course, index) => (
                         <motion.div
                             key={course.id}
