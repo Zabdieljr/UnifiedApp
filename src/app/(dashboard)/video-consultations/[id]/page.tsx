@@ -50,6 +50,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
     const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+    const iceCandidatesQueue = useRef<RTCIceCandidate[]>([]);
 
     // Load Consultation Data
     useEffect(() => {
@@ -83,41 +84,63 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     // Initialize WebRTC
     useEffect(() => {
         if (!consultation || !user) return;
+
+        // Prevent re-initialization if already connected or setting up
+        if (peerConnectionRef.current) {
+            console.log('[WebRTC] Already setup, skipping...');
+            return;
+        }
+
         console.log('[WebRTC] Starting setup for consultation:', id);
 
         let pc: RTCPeerConnection;
         let unsubscribeOffer: (() => void) | undefined;
         let unsubscribeAnswer: (() => void) | undefined;
+        let unsubscribeOfferCandidates: (() => void) | undefined;
+        let unsubscribeAnswerCandidates: (() => void) | undefined;
 
         async function setupWebRTC() {
             try {
-                // Get local media
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-                setLocalStream(stream);
-                if (localVideoRef.current) {
-                    localVideoRef.current.srcObject = stream;
+                // 1. Get local media FIRST
+                let stream: MediaStream;
+                try {
+                    console.log('[WebRTC] Requesting user media...');
+                    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                    console.log('[WebRTC] Got local stream with tracks:', stream.getTracks().map(t => `${t.kind}:${t.id}`));
+                    setLocalStream(stream);
+                } catch (mediaErr) {
+                    console.error('Media access error:', mediaErr);
+                    toast({
+                        title: 'Camera Access Denied',
+                        description: 'Please allow access to your camera and microphone to join the call.',
+                        variant: 'destructive'
+                    });
+                    return;
                 }
 
-                // Create peer connection
+                // 2. Create peer connection
                 pc = new RTCPeerConnection(rtcConfig);
                 peerConnectionRef.current = pc;
 
-                // Add local tracks to connection
+                // 3. Add local tracks to connection
                 stream.getTracks().forEach(track => {
+                    console.log('[WebRTC] Adding local track to PC:', track.kind);
                     pc.addTrack(track, stream);
                 });
 
-                // Handle incoming remote stream
+                // 4. Handle incoming remote stream
                 const remoteMediaStream = new MediaStream();
                 setRemoteStream(remoteMediaStream);
 
                 pc.ontrack = (event) => {
+                    console.log('[WebRTC] ontrack event received:', event.track.kind);
                     event.streams[0].getTracks().forEach(track => {
+                        console.log('[WebRTC] Adding remote track to stream:', track.kind, track.id);
                         remoteMediaStream.addTrack(track);
                     });
-                    if (remoteVideoRef.current) {
-                        remoteVideoRef.current.srcObject = remoteMediaStream;
-                    }
+
+                    // Create a new MediaStream reference to trigger state update
+                    setRemoteStream(new MediaStream(remoteMediaStream.getTracks()));
                     setStatus('connected');
                 };
 
@@ -125,87 +148,134 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                     console.log('[WebRTC] Connection state:', pc.connectionState);
                     if (pc.connectionState === 'connected') {
                         setStatus('connected');
+                    } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+                        console.warn('[WebRTC] Disconnected/Failed');
+                        // Optional: Attempt restart or notify user
                     }
                 };
 
-                // Signaling via Firestore
-                const callDocRef = doc(db, 'calls', id);
-                const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
-                const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
+                pc.oniceconnectionstatechange = () => {
+                    console.log('[WebRTC] ICE Connection state:', pc.iceConnectionState);
+                }
 
-                const isHost = user!.uid === consultation!.consultantId;
-
-                // Collect ICE candidates and store them
-                pc.onicecandidate = async (event) => {
-                    if (event.candidate) {
-                        const candidateCollection = isHost ? offerCandidatesRef : answerCandidatesRef;
-                        await addDoc(candidateCollection, event.candidate.toJSON());
+                // Helper to safely add ICE candidates
+                const addIceCandidate = (candidate: RTCIceCandidate) => {
+                    if (pc.remoteDescription && pc.remoteDescription.type) {
+                        pc.addIceCandidate(candidate).catch(e => console.error('[WebRTC] Error adding ICE candidate:', e));
+                    } else {
+                        console.log('[WebRTC] Buffering ICE candidate (remote description not set)');
+                        iceCandidatesQueue.current.push(candidate);
                     }
                 };
 
-                if (isHost) {
-                    // HOST: Create offer
-                    const offer = await pc.createOffer();
-                    await pc.setLocalDescription(offer);
-
-                    await setDoc(callDocRef, {
-                        offer: { type: offer.type, sdp: offer.sdp },
-                        createdAt: new Date(),
-                    });
-
-                    // Listen for answer
-                    unsubscribeAnswer = onSnapshot(callDocRef, (snapshot) => {
-                        const data = snapshot.data();
-                        if (data?.answer && !pc.currentRemoteDescription) {
-                            const answer = new RTCSessionDescription(data.answer);
-                            pc.setRemoteDescription(answer);
+                const processIceQueue = async () => {
+                    console.log('[WebRTC] Processing buffered ICE candidates:', iceCandidatesQueue.current.length);
+                    while (iceCandidatesQueue.current.length > 0) {
+                        const candidate = iceCandidatesQueue.current.shift();
+                        if (candidate) {
+                            try {
+                                await pc.addIceCandidate(candidate);
+                            } catch (e) {
+                                console.error('[WebRTC] Error adding buffered ICE candidate:', e);
+                            }
                         }
-                    });
+                    }
+                };
 
-                    // Listen for ICE candidates from guest
-                    onSnapshot(answerCandidatesRef, (snapshot) => {
-                        snapshot.docChanges().forEach((change) => {
-                            if (change.type === 'added') {
-                                const candidate = new RTCIceCandidate(change.doc.data());
-                                pc.addIceCandidate(candidate);
+                // 5. Signaling via Firestore
+                try {
+                    const callDocRef = doc(db, 'calls', id);
+                    const offerCandidatesRef = collection(callDocRef, 'offerCandidates');
+                    const answerCandidatesRef = collection(callDocRef, 'answerCandidates');
+
+                    const isHost = user!.uid === consultation!.consultantId;
+                    console.log('[WebRTC] Role:', isHost ? 'HOST' : 'GUEST');
+
+                    // Collect ICE candidates and store them
+                    pc.onicecandidate = async (event) => {
+                        if (event.candidate) {
+                            const candidateCollection = isHost ? offerCandidatesRef : answerCandidatesRef;
+                            try {
+                                await addDoc(candidateCollection, event.candidate.toJSON());
+                            } catch (e) {
+                                console.error('Error sending ICE candidate:', e);
+                            }
+                        }
+                    };
+
+                    if (isHost) {
+                        // HOST: Create offer
+                        console.log('[WebRTC] Creating offer...');
+                        const offer = await pc.createOffer();
+                        console.log('[WebRTC] Offer created, SDP video present:', offer.sdp?.includes('m=video'));
+                        await pc.setLocalDescription(offer);
+
+                        await setDoc(callDocRef, {
+                            offer: { type: offer.type, sdp: offer.sdp },
+                            createdAt: new Date(),
+                        });
+
+                        // Listen for answer
+                        unsubscribeAnswer = onSnapshot(callDocRef, async (snapshot) => {
+                            const data = snapshot.data();
+                            if (data?.answer && !pc.currentRemoteDescription) {
+                                console.log('[WebRTC] Received answer');
+                                const answer = new RTCSessionDescription(data.answer);
+                                await pc.setRemoteDescription(answer);
+                                await processIceQueue();
                             }
                         });
-                    });
 
-                } else {
-                    // GUEST: Listen for offer, then create answer
-                    unsubscribeOffer = onSnapshot(callDocRef, async (snapshot) => {
-                        const data = snapshot.data();
-                        if (data?.offer && !pc.currentRemoteDescription) {
-                            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
-
-                            const answer = await pc.createAnswer();
-                            await pc.setLocalDescription(answer);
-
-                            await updateDoc(callDocRef, {
-                                answer: { type: answer.type, sdp: answer.sdp },
+                        // Listen for ICE candidates from guest
+                        unsubscribeAnswerCandidates = onSnapshot(answerCandidatesRef, (snapshot) => {
+                            snapshot.docChanges().forEach((change) => {
+                                if (change.type === 'added') {
+                                    const candidate = new RTCIceCandidate(change.doc.data());
+                                    addIceCandidate(candidate);
+                                }
                             });
-                        }
-                    });
+                        });
 
-                    // Listen for ICE candidates from host
-                    onSnapshot(offerCandidatesRef, (snapshot) => {
-                        snapshot.docChanges().forEach((change) => {
-                            if (change.type === 'added') {
-                                const candidate = new RTCIceCandidate(change.doc.data());
-                                pc.addIceCandidate(candidate);
+                    } else {
+                        // GUEST: Listen for offer, then create answer
+                        unsubscribeOffer = onSnapshot(callDocRef, async (snapshot) => {
+                            const data = snapshot.data();
+                            if (data?.offer && !pc.currentRemoteDescription) {
+                                console.log('[WebRTC] Received offer, creating answer...');
+                                await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
+                                await processIceQueue();
+
+                                const answer = await pc.createAnswer();
+                                console.log('[WebRTC] Answer created, SDP video present:', answer.sdp?.includes('m=video'));
+                                await pc.setLocalDescription(answer);
+
+                                await updateDoc(callDocRef, {
+                                    answer: { type: answer.type, sdp: answer.sdp },
+                                });
                             }
                         });
+
+                        // Listen for ICE candidates from host
+                        unsubscribeOfferCandidates = onSnapshot(offerCandidatesRef, (snapshot) => {
+                            snapshot.docChanges().forEach((change) => {
+                                if (change.type === 'added') {
+                                    const candidate = new RTCIceCandidate(change.doc.data());
+                                    addIceCandidate(candidate);
+                                }
+                            });
+                        });
+                    }
+                } catch (signalingErr) {
+                    console.error('Signaling error:', signalingErr);
+                    toast({
+                        title: 'Connection Error',
+                        description: 'Could not connect to the secure room. Please try again.',
+                        variant: 'destructive'
                     });
                 }
 
             } catch (err) {
-                console.error('WebRTC setup error:', err);
-                toast({
-                    title: 'Camera Error',
-                    description: 'Could not access camera/microphone.',
-                    variant: 'destructive'
-                });
+                console.error('Unexpected setup error:', err);
             }
         }
 
@@ -213,14 +283,37 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
 
         // Cleanup
         return () => {
+            console.log('[WebRTC] Cleaning up...');
             if (unsubscribeOffer) unsubscribeOffer();
             if (unsubscribeAnswer) unsubscribeAnswer();
+            if (unsubscribeOfferCandidates) unsubscribeOfferCandidates();
+            if (unsubscribeAnswerCandidates) unsubscribeAnswerCandidates();
             if (pc) pc.close();
             if (localStream) {
                 localStream.getTracks().forEach(track => track.stop());
             }
+            peerConnectionRef.current = null;
         };
-    }, [consultation, user, id, toast]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, user?.uid, consultation?.id]); // Minimize dependency changes
+
+    // Effect to attach local video
+    useEffect(() => {
+        if (localVideoRef.current && localStream) {
+            console.log('[WebRTC] Attaching local stream to video element');
+            localVideoRef.current.srcObject = localStream;
+            localVideoRef.current.play().catch(e => console.error('[WebRTC] Error playing local video:', e));
+        }
+    }, [localStream]);
+
+    // Effect to attach remote video
+    useEffect(() => {
+        if (remoteVideoRef.current && remoteStream) {
+            console.log('[WebRTC] Attaching remote stream to video element. Tracks:', remoteStream.getTracks().length);
+            remoteVideoRef.current.srcObject = remoteStream;
+            remoteVideoRef.current.play().catch(e => console.error('[WebRTC] Error playing remote video:', e));
+        }
+    }, [remoteStream]);
 
     // Timer
     useEffect(() => {
@@ -334,7 +427,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
 
             {/* Main Video Area (Remote) */}
             <div className="flex-1 relative flex items-center justify-center bg-zinc-900">
-                {remoteStream && remoteStream.getTracks().length > 0 ? (
+                {status === 'connected' && remoteStream ? (
                     <video
                         ref={remoteVideoRef}
                         autoPlay
