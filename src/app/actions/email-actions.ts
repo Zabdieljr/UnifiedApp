@@ -2,8 +2,18 @@
 
 import { Resend } from 'resend';
 
-// Initialize Resend - API key should be set as RESEND_API_KEY environment variable
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Lazy initialization - only create Resend instance when needed
+let resendInstance: Resend | null = null;
+
+function getResend(): Resend | null {
+    if (!process.env.RESEND_API_KEY) {
+        return null;
+    }
+    if (!resendInstance) {
+        resendInstance = new Resend(process.env.RESEND_API_KEY);
+    }
+    return resendInstance;
+}
 
 // Default sender - should be a verified domain in Resend
 const DEFAULT_FROM = process.env.RESEND_FROM_EMAIL || 'Support <support@yourdomain.com>';
@@ -21,7 +31,9 @@ interface SendEmailParams {
  * Send an email using Resend
  */
 export async function sendEmailAction(params: SendEmailParams) {
-    if (!process.env.RESEND_API_KEY) {
+    const resend = getResend();
+
+    if (!resend) {
         console.warn('[Email] RESEND_API_KEY not configured - email not sent');
         return { success: false, error: 'Email service not configured' };
     }
