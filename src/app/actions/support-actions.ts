@@ -1,0 +1,133 @@
+'use server';
+
+import { z } from 'zod';
+import { adminDb } from '@/firebase/admin';
+import { FieldValue } from 'firebase-admin/firestore';
+import { revalidatePath } from 'next/cache';
+import { createNotificationAction } from './notification-actions';
+
+// ============================================
+// Zod Schemas
+// ============================================
+
+const contactFormSchema = z.object({
+    name: z.string().min(2, 'Name must be at least 2 characters.'),
+    email: z.string().email('Please enter a valid email address.'),
+    subject: z.string().min(5, 'Subject must be at least 5 characters.'),
+    message: z.string().min(10, 'Message must be at least 10 characters.'),
+});
+
+export type ContactFormInput = z.infer<typeof contactFormSchema>;
+
+// ============================================
+// Server Actions
+// ============================================
+
+/**
+ * Submits a contact form request.
+ * Saves to Firestore `support_requests` collection.
+ * Optionally notifies admins.
+ */
+export async function submitContactFormAction(data: ContactFormInput) {
+    try {
+        const validatedFields = contactFormSchema.safeParse(data);
+
+        if (!validatedFields.success) {
+            const errors = validatedFields.error.flatten().fieldErrors;
+            return {
+                error: Object.values(errors).flat().join(', ') || 'Invalid form data.',
+            };
+        }
+
+        const { name, email, subject, message } = validatedFields.data;
+
+        const docRef = await adminDb.collection('support_requests').add({
+            name,
+            email,
+            subject,
+            message,
+            status: 'pending', // pending, in_progress, resolved, closed
+            createdAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+
+        // Optionally notify admin users (could be enhanced to use a role-based query)
+        // For now, we'll just log it
+        console.log(`[Support Request] New request from ${name} (${email}): ${subject}`);
+
+        revalidatePath('/admin/support'); // If an admin dashboard exists
+
+        return { success: true, id: docRef.id };
+    } catch (error: any) {
+        console.error('[submitContactFormAction] Error:', error);
+        return { error: error.message || 'Failed to submit contact form.' };
+    }
+}
+
+/**
+ * Get all support requests (for admin panel).
+ */
+export async function getSupportRequestsAction(limitCount: number = 50) {
+    try {
+        const snapshot = await adminDb
+            .collection('support_requests')
+            .orderBy('createdAt', 'desc')
+            .limit(limitCount)
+            .get();
+
+        const requests = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+            createdAt: doc.data().createdAt?.toDate() || new Date(),
+            updatedAt: doc.data().updatedAt?.toDate() || new Date(),
+        }));
+
+        return { requests };
+    } catch (error: any) {
+        console.error('[getSupportRequestsAction] Error:', error);
+        return { error: error.message || 'Failed to fetch support requests.' };
+    }
+}
+
+/**
+ * Update support request status.
+ */
+export async function updateSupportRequestStatusAction(
+    requestId: string,
+    status: 'pending' | 'in_progress' | 'resolved' | 'closed'
+) {
+    try {
+        if (!requestId) {
+            return { error: 'Request ID is required.' };
+        }
+
+        await adminDb.collection('support_requests').doc(requestId).update({
+            status,
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+
+        revalidatePath('/admin/support');
+        return { success: true };
+    } catch (error: any) {
+        console.error('[updateSupportRequestStatusAction] Error:', error);
+        return { error: error.message || 'Failed to update request status.' };
+    }
+}
+
+/**
+ * Record a guided tour start event for analytics.
+ */
+export async function recordGuidedTourStartAction(userId?: string) {
+    try {
+        await adminDb.collection('analytics_events').add({
+            eventType: 'guided_tour_started',
+            userId: userId || 'anonymous',
+            timestamp: FieldValue.serverTimestamp(),
+        });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('[recordGuidedTourStartAction] Error:', error);
+        return { error: error.message || 'Failed to record tour event.' };
+    }
+}

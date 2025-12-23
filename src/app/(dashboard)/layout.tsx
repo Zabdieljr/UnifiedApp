@@ -159,7 +159,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
     return (
         <SidebarProvider>
             {!isPending && (
-                <Sidebar>
+                <Sidebar data-tour="sidebar">
                     <SidebarContent>
                         <DashboardNav userRole={userRole} />
                     </SidebarContent>
@@ -171,7 +171,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                     <div className="w-full flex-1">
                         {!isPending && (
                             <form>
-                                <div className="relative">
+                                <div className="relative" data-tour="search">
                                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         type="search"
@@ -184,7 +184,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                     </div>
                     {/* Notification Bell */}
                     {!isPending && (
-                        <Link href="/notifications">
+                        <Link href="/notifications" data-tour="notifications">
                             <Button variant="ghost" size="icon" className="relative">
                                 <Bell className="h-5 w-5" />
                                 {unreadNotificationCount > 0 && (
@@ -200,7 +200,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                     )}
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="rounded-full p-0">
+                            <Button variant="ghost" size="icon" className="rounded-full p-0" data-tour="user-menu">
                                 <AvatarWithStatus
                                     src={user?.photoURL}
                                     fallback={getInitials(user?.displayName)}
