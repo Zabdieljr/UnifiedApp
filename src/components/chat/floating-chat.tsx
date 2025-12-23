@@ -1,86 +1,10 @@
 
 'use client';
 
-import React from 'react';
-import { Button } from '@/components/ui/button';
-import { MessageSquare, CornerRightUp } from 'lucide-react';
-import { ChatWidget } from './chat-widget';
-import { AnimatePresence, motion } from 'framer-motion';
-import { useChatStore } from '@/hooks/use-chat-store';
-import { useUser } from '@/firebase';
-import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
-import { Badge } from '../ui/badge';
-import { usePermissions } from '@/hooks/use-permissions';
+// Re-export the new FloatingSupportMenu as FloatingChat for backwards compatibility
+// This allows existing imports to continue working
 
+export { FloatingSupportMenu as FloatingChat } from './floating-support-menu';
 
-export function FloatingChat() {
-  const { user } = useUser();
-  const { isChatOpen, openChat, closeChat } = useChatStore();
-  const totalUnreadCount = useTotalUnreadCount(user?.uid);
-  const { hasPermission, isLoading } = usePermissions();
-
-  // Hide chat if user doesn't have ChatBox permission
-  const canUseChatBox = hasPermission('ChatBox', 'view');
-
-  const handleToggle = () => {
-    if (isChatOpen) {
-      closeChat();
-    } else {
-      openChat();
-    }
-  };
-
-  const bounceAnimation = {
-    y: ["0%", "-10%", "0%"],
-    transition: {
-      duration: 1.5,
-      repeat: Infinity,
-      ease: "easeInOut",
-    },
-  };
-
-  // Don't render chat at all if user lacks permission
-  if (isLoading) return null;
-  if (!canUseChatBox) return null;
-
-  return (
-    <div className="fixed bottom-4 right-4 z-50">
-      <AnimatePresence>
-        {isChatOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 50, scale: 0.9 }}
-            transition={{ duration: 0.2 }}
-            className="w-[calc(100vw-2rem)] h-[calc(100vh-5rem)] sm:w-[700px] sm:h-[600px] bg-card border rounded-lg shadow-2xl flex flex-col"
-          >
-            <ChatWidget onClose={closeChat} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <motion.div
-        initial={{ scale: 0 }}
-        animate={{ scale: 1 }}
-        transition={{ delay: 0.5, type: 'spring', stiffness: 200, damping: 20 }}
-        className="relative"
-      >
-        <motion.div animate={totalUnreadCount > 0 ? bounceAnimation : {}}>
-          <Button
-            size="icon"
-            className="rounded-full w-14 h-14 shadow-lg"
-            onClick={handleToggle}
-            aria-label={isChatOpen ? 'Close chat' : 'Open chat'}
-          >
-            {isChatOpen ? <CornerRightUp className="h-6 w-6" /> : <MessageSquare className="h-6 w-6" />}
-          </Button>
-        </motion.div>
-        {totalUnreadCount > 0 && !isChatOpen && (
-          <Badge className="absolute -top-1 -right-1 h-6 w-6 flex items-center justify-center pointer-events-none">
-            {totalUnreadCount}
-          </Badge>
-        )}
-      </motion.div>
-    </div>
-  );
-}
-
+// Also export the new component directly for new code
+export { FloatingSupportMenu } from './floating-support-menu';

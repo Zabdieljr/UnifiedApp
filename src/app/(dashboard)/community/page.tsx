@@ -197,6 +197,7 @@ export default function CommunityPage() {
                   onClick={() => setShowNewPostForm(!showNewPostForm)}
                   size="lg"
                   className="bg-white text-purple-700 hover:bg-white/90 shadow-lg hover:shadow-xl transition-all duration-300"
+                  data-tour="create-post"
                 >
                   <PenLine className="mr-2 h-5 w-5" />
                   Create Post
@@ -259,27 +260,29 @@ export default function CommunityPage() {
         </div>
 
         {/* Topic Browser with Sticky Action Button */}
-        <TopicBrowser
-          action={
-            canCreatePosts ? (
-              <Button
-                onClick={() => setShowNewPostForm(!showNewPostForm)}
-                size="sm"
-                className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md hover:shadow-lg transition-all"
-              >
-                <PenLine className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">Post</span>
-              </Button>
-            ) : (
-              <Link href="/pricing">
-                <Button size="sm" variant="outline" className="gap-2">
-                  <Lock className="h-4 w-4" />
-                  <span className="hidden sm:inline">Upgrade</span>
+        <div data-tour="topic-browser">
+          <TopicBrowser
+            action={
+              canCreatePosts ? (
+                <Button
+                  onClick={() => setShowNewPostForm(!showNewPostForm)}
+                  size="sm"
+                  className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md hover:shadow-lg transition-all"
+                >
+                  <PenLine className="mr-2 h-4 w-4" />
+                  <span className="hidden sm:inline">Post</span>
                 </Button>
-              </Link>
-            )
-          }
-        />
+              ) : (
+                <Link href="/pricing">
+                  <Button size="sm" variant="outline" className="gap-2">
+                    <Lock className="h-4 w-4" />
+                    <span className="hidden sm:inline">Upgrade</span>
+                  </Button>
+                </Link>
+              )
+            }
+          />
+        </div>
 
         {/* Spotlights Row - Academy on Left, Shop on Right */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -289,7 +292,7 @@ export default function CommunityPage() {
 
         {/* Search and View Toggle */}
         <div className="flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
+          <div className="relative flex-1" data-tour="community-search">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input
               placeholder="Search posts, authors, topics..."
@@ -326,7 +329,7 @@ export default function CommunityPage() {
           {/* Posts Feed */}
           <div className={cn(
             viewMode === 'card' ? "space-y-4" : "space-y-2"
-          )}>
+          )} data-tour="post-feed">
             {isLoading ? (
               // Premium skeleton loading
               Array.from({ length: 3 }).map((_, i) => (
@@ -397,7 +400,7 @@ export default function CommunityPage() {
           </div>
 
           {/* Trending Sidebar - visible on large screens */}
-          <aside className="hidden lg:block">
+          <aside className="hidden lg:block" data-tour="trending-sidebar">
             <div className="sticky top-4">
               <TrendingSidebar />
             </div>
