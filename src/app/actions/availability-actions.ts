@@ -250,3 +250,65 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
         return [];
     }
 }
+
+/**
+ * Get expert's availability schedule (for the availability management page)
+ */
+export async function getExpertAvailabilityAction(expertId: string): Promise<{
+    availability: AvailabilitySlot[];
+    bufferMinutes: number;
+    timezone: string;
+    error?: string;
+}> {
+    try {
+        if (!expertId) {
+            return { availability: [], bufferMinutes: 15, timezone: 'UTC', error: 'Expert ID required' };
+        }
+
+        const userDoc = await adminDb.collection('users').doc(expertId).get();
+        if (!userDoc.exists) {
+            return { availability: [], bufferMinutes: 15, timezone: 'UTC', error: 'User not found' };
+        }
+
+        const data = userDoc.data();
+        const profile = data?.expertProfile || {};
+
+        return {
+            availability: profile.availability || [],
+            bufferMinutes: profile.bufferMinutes || 15,
+            timezone: profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+        };
+    } catch (error) {
+        console.error('[getExpertAvailability] Error:', error);
+        return { availability: [], bufferMinutes: 15, timezone: 'UTC', error: 'Failed to fetch availability' };
+    }
+}
+
+/**
+ * Set expert's availability schedule
+ */
+export async function setExpertAvailabilityAction(
+    expertId: string,
+    availability: AvailabilitySlot[],
+    bufferMinutes: number = 15
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        await adminDb.collection('users').doc(expertId).update({
+            'expertProfile.availability': availability,
+            'expertProfile.bufferMinutes': bufferMinutes,
+            'expertProfile.timezone': Intl.DateTimeFormat().resolvedOptions().timeZone,
+            updatedAt: new Date(),
+        });
+
+        console.log('[setExpertAvailability] Updated for:', expertId, 'Slots:', availability.length);
+        return { success: true };
+    } catch (error) {
+        console.error('[setExpertAvailability] Error:', error);
+        return { success: false, error: 'Failed to save availability' };
+    }
+}
+

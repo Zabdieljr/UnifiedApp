@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar } from 'lucide-react';
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -63,6 +63,8 @@ const navGroups: NavGroup[] = [
     items: [
       { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' },
       { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'VideoCalls' },
+      { href: '/expert-dashboard', label: 'Expert Dashboard', icon: BarChart3, permission: 'VideoCalls' },
+      { href: '/expert-availability', label: 'My Availability', icon: Calendar, permission: 'VideoCalls' },
       { href: '/consultations', label: 'Consultations', icon: MessageSquare, permission: 'Consultations' },
       { href: '/advisors', label: 'Advisors', icon: Leaf, permission: 'Advisors' },
       { href: '/pests', label: 'Pests', icon: Bug, permission: 'Pests' },
