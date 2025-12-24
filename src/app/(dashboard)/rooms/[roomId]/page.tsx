@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser } from '@/firebase';
 import {
@@ -41,72 +41,21 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import {
+    getRoomByIdAction,
+    getRoomChatAction,
+    joinRoomAction,
+    leaveRoomAction,
+    sendRoomChatAction,
+    raiseHandAction,
+    promoteToSpeakerAction,
+    sendReactionAction,
+    RoomChatMessage,
+} from '@/app/actions/live-actions';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
-// Mock room data generator
-function generateMockRoom(roomId: string): LiveRoom {
-    const now = new Date();
-
-    return {
-        id: roomId,
-        title: 'Weekly AMA: Ask the Founders Anything',
-        description: 'Join us for our weekly AMA session with the founding team. Ask questions about our roadmap, vision, and anything else on your mind!',
-        category: ROOM_CATEGORIES.find(c => c.id === 'ama'),
-        status: 'live',
-        visibility: 'public',
-        hostId: 'user-1',
-        hostName: 'Sarah Chen',
-        hostPhotoURL: undefined,
-        coHosts: ['user-2'],
-        speakers: [
-            { userId: 'user-1', displayName: 'Sarah Chen', role: 'host', isMuted: false, isSpeaking: true, speakingIntensity: 0.7, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
-            { userId: 'user-2', displayName: 'Marcus Johnson', role: 'speaker', isMuted: false, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
-            { userId: 'user-3', displayName: 'Emily Rodriguez', role: 'speaker', isMuted: true, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
-            { userId: 'user-4', displayName: 'Alex Kim', role: 'speaker', isMuted: false, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
-        ],
-        listeners: Array.from({ length: 38 }, (_, i) => ({
-            userId: `listener-${i}`,
-            displayName: `Listener ${i + 1}`,
-            role: 'listener' as const,
-            isMuted: true,
-            isSpeaking: false,
-            speakingIntensity: 0,
-            hasRaisedHand: i < 5,
-            handRaisedAt: i < 5 ? new Date(now.getTime() - i * 60000) : undefined,
-            joinedAt: new Date(),
-            isHost: false,
-        })),
-        totalParticipants: 42,
-        maxParticipants: 100,
-        startedAt: new Date(now.getTime() - 25 * 60 * 1000),
-        createdAt: new Date(),
-        isRecording: true,
-        tags: ['ama', 'founders', 'community'],
-        peakParticipants: 52,
-        handsRaisedCount: 5,
-        reactionsCount: 234,
-    };
-}
-
-// Chat message type
-interface ChatMessage {
-    id: string;
-    userId: string;
-    displayName: string;
-    photoURL?: string;
-    content: string;
-    timestamp: Date;
-}
-
-// Generate mock chat messages
-function generateMockChat(): ChatMessage[] {
-    return [
-        { id: '1', userId: 'user-5', displayName: 'Jordan', content: 'Great discussion! 🔥', timestamp: new Date() },
-        { id: '2', userId: 'user-6', displayName: 'Casey', content: 'Can you talk about the roadmap?', timestamp: new Date() },
-        { id: '3', userId: 'user-7', displayName: 'Riley', content: 'Love this community! ❤️', timestamp: new Date() },
-        { id: '4', userId: 'user-8', displayName: 'Quinn', content: 'When is the next feature dropping?', timestamp: new Date() },
-        { id: '5', userId: 'user-9', displayName: 'Morgan', content: '+1 on the roadmap question', timestamp: new Date() },
-    ];
-}
+// Chat message type (re-export from actions for convenience)
+type ChatMessage = RoomChatMessage;
 
 // Room header with info
 function RoomHeader({ room }: { room: LiveRoom }) {
@@ -263,31 +212,67 @@ export default function RoomPage() {
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
     const isHost = room?.hostId === currentUserId;
 
-    // Load room data
+    // Track if we've joined
+    const hasJoined = useRef(false);
+
+    // Load room data from backend
     useEffect(() => {
         const loadRoom = async () => {
             setIsLoading(true);
-            await new Promise(resolve => setTimeout(resolve, 800));
 
-            const roomData = generateMockRoom(roomId);
-            setRoom(roomData);
-            setChatMessages(generateMockChat());
+            try {
+                // Fetch room data from Firestore
+                const roomData = await getRoomByIdAction(roomId);
 
-            // Extract hand raises from listeners
-            const raises = roomData.listeners
-                .filter(l => l.hasRaisedHand)
-                .map(l => ({
-                    userId: l.userId,
-                    displayName: l.displayName,
-                    photoURL: l.photoURL,
-                    raisedAt: l.handRaisedAt || new Date(),
-                }));
-            setHandRaises(raises);
+                if (!roomData) {
+                    setRoom(null);
+                    setIsLoading(false);
+                    return;
+                }
+
+                // Auto-join the room if user is logged in and hasn't joined yet
+                if (user?.uid && !hasJoined.current) {
+                    hasJoined.current = true;
+                    await joinRoomAction(roomId, user.uid);
+                    // Refetch to get updated participant list
+                    const updatedRoom = await getRoomByIdAction(roomId);
+                    if (updatedRoom) {
+                        setRoom(updatedRoom);
+                    } else {
+                        setRoom(roomData);
+                    }
+                } else {
+                    setRoom(roomData);
+                }
+
+                // Fetch chat messages
+                const chatData = await getRoomChatAction(roomId);
+                setChatMessages(chatData);
+
+                // Extract hand raises from listeners
+                const currentRoom = roomData;
+                const raises = (currentRoom.listeners || [])
+                    .filter((l: RoomParticipant) => l.hasRaisedHand)
+                    .map((l: RoomParticipant) => ({
+                        userId: l.userId,
+                        displayName: l.displayName,
+                        photoURL: l.photoURL,
+                        raisedAt: l.handRaisedAt || new Date(),
+                    }));
+                setHandRaises(raises);
+            } catch (error) {
+                console.error('Error loading room:', error);
+                toast({
+                    title: 'Error loading room',
+                    description: 'Please try again',
+                    variant: 'destructive',
+                });
+            }
 
             setIsLoading(false);
         };
         loadRoom();
-    }, [roomId]);
+    }, [roomId, user?.uid, toast]);
 
     // Simulate speaking animation
     useEffect(() => {
@@ -324,49 +309,101 @@ export default function RoomPage() {
         setControls(prev => ({ ...prev, isDeafened: !prev.isDeafened }));
     }, []);
 
-    const handleRaiseHand = useCallback(() => {
-        setControls(prev => ({ ...prev, isHandRaised: !prev.isHandRaised }));
-        toast({
-            title: controls.isHandRaised ? 'Hand lowered' : 'Hand raised',
-            description: controls.isHandRaised ? undefined : 'The host will see your request',
-            duration: 2000,
-        });
-    }, [controls.isHandRaised, toast]);
+    const handleRaiseHand = useCallback(async () => {
+        if (!user?.uid) return;
 
-    const handleReaction = useCallback((emoji: string) => {
+        const newState = !controls.isHandRaised;
+        setControls(prev => ({ ...prev, isHandRaised: newState }));
+
+        const result = await raiseHandAction(roomId, user.uid, newState);
+        if (result.success) {
+            toast({
+                title: newState ? 'Hand raised' : 'Hand lowered',
+                description: newState ? 'The host will see your request' : undefined,
+                duration: 2000,
+            });
+        } else {
+            // Revert on error
+            setControls(prev => ({ ...prev, isHandRaised: !newState }));
+        }
+    }, [controls.isHandRaised, roomId, user?.uid, toast]);
+
+    const handleReaction = useCallback(async (emoji: string) => {
+        await sendReactionAction(roomId, emoji);
         toast({
             title: `You reacted ${emoji}`,
             duration: 1500,
         });
-    }, [toast]);
+    }, [roomId, toast]);
 
-    const handleLeaveRoom = useCallback(() => {
+    const handleLeaveRoom = useCallback(async () => {
+        if (user?.uid) {
+            await leaveRoomAction(roomId, user.uid);
+        }
         toast({
             title: 'Left the room',
             description: 'You left quietly',
         });
         router.push('/rooms');
-    }, [router, toast]);
+    }, [roomId, user?.uid, router, toast]);
 
-    const handlePromoteToSpeaker = useCallback((userId: string) => {
-        toast({
-            title: 'Invitation sent',
-            description
-                : 'Waiting for them to accept...',
-        });
-    }, [toast]);
+    const handlePromoteToSpeaker = useCallback(async (targetUserId: string) => {
+        if (!user?.uid || !isHost) return;
 
-    const handleSendMessage = useCallback((content: string) => {
-        const newMsg: ChatMessage = {
-            id: Date.now().toString(),
+        const result = await promoteToSpeakerAction(roomId, targetUserId, user.uid);
+        if (result.success) {
+            toast({
+                title: 'Promoted to speaker',
+                description: 'User is now a speaker',
+            });
+            // Refetch room to update UI
+            const updatedRoom = await getRoomByIdAction(roomId);
+            if (updatedRoom) {
+                setRoom(updatedRoom);
+                // Update hand raises
+                const raises = (updatedRoom.listeners || [])
+                    .filter((l: RoomParticipant) => l.hasRaisedHand)
+                    .map((l: RoomParticipant) => ({
+                        userId: l.userId,
+                        displayName: l.displayName,
+                        photoURL: l.photoURL,
+                        raisedAt: l.handRaisedAt || new Date(),
+                    }));
+                setHandRaises(raises);
+            }
+        } else {
+            toast({
+                title: 'Error',
+                description: result.error || 'Could not promote user',
+                variant: 'destructive',
+            });
+        }
+    }, [roomId, user?.uid, isHost, toast]);
+
+    const handleSendMessage = useCallback(async (content: string) => {
+        if (!user?.uid) return;
+
+        // Optimistic update
+        const tempMsg: ChatMessage = {
+            id: `temp-${Date.now()}`,
             userId: currentUserId,
             displayName: user?.displayName || 'You',
             photoURL: user?.photoURL || undefined,
             content,
             timestamp: new Date(),
         };
-        setChatMessages(prev => [...prev, newMsg]);
-    }, [currentUserId, user]);
+        setChatMessages(prev => [...prev, tempMsg]);
+
+        const result = await sendRoomChatAction(roomId, user.uid, content);
+        if (!result.success) {
+            // Remove optimistic message on error
+            setChatMessages(prev => prev.filter(m => m.id !== tempMsg.id));
+            toast({
+                title: 'Error sending message',
+                variant: 'destructive',
+            });
+        }
+    }, [currentUserId, roomId, user?.uid, user?.displayName, user?.photoURL, toast]);
 
     if (isLoading) {
         return (
@@ -400,132 +437,134 @@ export default function RoomPage() {
     }
 
     return (
-        <div className="h-[calc(100vh-4rem)] flex flex-col pb-24">
-            {/* Room Header */}
-            <RoomHeader room={room} />
+        <RoleBasedGuard feature="Rooms">
+            <div className="h-[calc(100vh-4rem)] flex flex-col pb-24">
+                {/* Room Header */}
+                <RoomHeader room={room} />
 
-            {/* Main Content */}
-            <div className="flex-1 overflow-auto">
-                <div className="max-w-3xl mx-auto py-8 px-4">
-                    {/* Room Description */}
-                    {room.description && (
-                        <motion.div
-                            initial={{ opacity: 0, y: 20 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="mb-8 p-4 rounded-xl bg-muted/50"
-                        >
-                            <p className="text-sm text-muted-foreground">{room.description}</p>
-                        </motion.div>
-                    )}
+                {/* Main Content */}
+                <div className="flex-1 overflow-auto">
+                    <div className="max-w-3xl mx-auto py-8 px-4">
+                        {/* Room Description */}
+                        {room.description && (
+                            <motion.div
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="mb-8 p-4 rounded-xl bg-muted/50"
+                            >
+                                <p className="text-sm text-muted-foreground">{room.description}</p>
+                            </motion.div>
+                        )}
 
-                    {/* Participant Grid */}
-                    <ParticipantGrid
-                        speakers={room.speakers}
-                        listeners={room.listeners}
-                        handRaises={handRaises}
-                        isHost={isHost}
-                        onPromoteToSpeaker={handlePromoteToSpeaker}
-                        currentUserId={currentUserId}
-                    />
+                        {/* Participant Grid */}
+                        <ParticipantGrid
+                            speakers={room.speakers}
+                            listeners={room.listeners}
+                            handRaises={handRaises}
+                            isHost={isHost}
+                            onPromoteToSpeaker={handlePromoteToSpeaker}
+                            currentUserId={currentUserId}
+                        />
+                    </div>
                 </div>
-            </div>
 
-            {/* Room Controls (floating bottom bar) */}
-            <RoomControls
-                isSpeaker={isSpeaker}
-                isHost={isHost}
-                controls={controls}
-                onToggleMute={handleToggleMute}
-                onToggleDeafen={handleToggleDeafen}
-                onRaiseHand={handleRaiseHand}
-                onLeaveRoom={handleLeaveRoom}
-                onReaction={handleReaction}
-                onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
-                onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
-                participantCount={room.totalParticipants}
-                messageCount={chatMessages.length}
-            />
+                {/* Room Controls (floating bottom bar) */}
+                <RoomControls
+                    isSpeaker={isSpeaker}
+                    isHost={isHost}
+                    controls={controls}
+                    onToggleMute={handleToggleMute}
+                    onToggleDeafen={handleToggleDeafen}
+                    onRaiseHand={handleRaiseHand}
+                    onLeaveRoom={handleLeaveRoom}
+                    onReaction={handleReaction}
+                    onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
+                    onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
+                    participantCount={room.totalParticipants}
+                    messageCount={chatMessages.length}
+                />
 
-            {/* Chat Side Panel */}
-            <Sheet open={controls.showChat} onOpenChange={(open) => setControls(prev => ({ ...prev, showChat: open }))}>
-                <SheetContent side="right" className="w-80 p-0">
-                    <SheetHeader className="p-4 border-b">
-                        <SheetTitle className="flex items-center gap-2">
-                            <MessageSquare className="h-5 w-5" />
-                            Room Chat
-                        </SheetTitle>
-                    </SheetHeader>
-                    <ChatPanel messages={chatMessages} onSendMessage={handleSendMessage} />
-                </SheetContent>
-            </Sheet>
+                {/* Chat Side Panel */}
+                <Sheet open={controls.showChat} onOpenChange={(open) => setControls(prev => ({ ...prev, showChat: open }))}>
+                    <SheetContent side="right" className="w-80 p-0">
+                        <SheetHeader className="p-4 border-b">
+                            <SheetTitle className="flex items-center gap-2">
+                                <MessageSquare className="h-5 w-5" />
+                                Room Chat
+                            </SheetTitle>
+                        </SheetHeader>
+                        <ChatPanel messages={chatMessages} onSendMessage={handleSendMessage} />
+                    </SheetContent>
+                </Sheet>
 
-            {/* Participants Side Panel */}
-            <Sheet open={controls.showParticipants} onOpenChange={(open) => setControls(prev => ({ ...prev, showParticipants: open }))}>
-                <SheetContent side="right" className="w-80 p-0">
-                    <SheetHeader className="p-4 border-b">
-                        <SheetTitle className="flex items-center gap-2">
-                            <Users className="h-5 w-5" />
-                            Participants ({room.totalParticipants})
-                        </SheetTitle>
-                    </SheetHeader>
-                    <ScrollArea className="h-[calc(100vh-80px)]">
-                        <div className="p-4 space-y-4">
-                            {/* Speakers */}
-                            <div>
-                                <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                                    Speakers ({room.speakers.length})
-                                </h4>
-                                <div className="space-y-2">
-                                    {room.speakers.map((speaker) => (
-                                        <div key={speaker.userId} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted">
-                                            <Avatar className="h-9 w-9">
-                                                <AvatarImage src={speaker.photoURL} />
-                                                <AvatarFallback className="text-xs">
-                                                    {speaker.displayName.charAt(0)}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-1">
-                                                    <span className="font-medium text-sm truncate">{speaker.displayName}</span>
-                                                    {speaker.isHost && <Crown className="h-3 w-3 text-amber-500" />}
+                {/* Participants Side Panel */}
+                <Sheet open={controls.showParticipants} onOpenChange={(open) => setControls(prev => ({ ...prev, showParticipants: open }))}>
+                    <SheetContent side="right" className="w-80 p-0">
+                        <SheetHeader className="p-4 border-b">
+                            <SheetTitle className="flex items-center gap-2">
+                                <Users className="h-5 w-5" />
+                                Participants ({room.totalParticipants})
+                            </SheetTitle>
+                        </SheetHeader>
+                        <ScrollArea className="h-[calc(100vh-80px)]">
+                            <div className="p-4 space-y-4">
+                                {/* Speakers */}
+                                <div>
+                                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                                        Speakers ({room.speakers.length})
+                                    </h4>
+                                    <div className="space-y-2">
+                                        {room.speakers.map((speaker) => (
+                                            <div key={speaker.userId} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted">
+                                                <Avatar className="h-9 w-9">
+                                                    <AvatarImage src={speaker.photoURL} />
+                                                    <AvatarFallback className="text-xs">
+                                                        {speaker.displayName.charAt(0)}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-1">
+                                                        <span className="font-medium text-sm truncate">{speaker.displayName}</span>
+                                                        {speaker.isHost && <Crown className="h-3 w-3 text-amber-500" />}
+                                                    </div>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        {speaker.isHost ? 'Host' : 'Speaker'}
+                                                    </span>
                                                 </div>
-                                                <span className="text-xs text-muted-foreground">
-                                                    {speaker.isHost ? 'Host' : 'Speaker'}
-                                                </span>
                                             </div>
-                                        </div>
-                                    ))}
+                                        ))}
+                                    </div>
                                 </div>
-                            </div>
 
-                            {/* Listeners */}
-                            <div>
-                                <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
-                                    Listeners ({room.listeners.length})
-                                </h4>
-                                <div className="space-y-2">
-                                    {room.listeners.slice(0, 20).map((listener) => (
-                                        <div key={listener.userId} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted">
-                                            <Avatar className="h-9 w-9">
-                                                <AvatarImage src={listener.photoURL} />
-                                                <AvatarFallback className="text-xs">
-                                                    {listener.displayName.charAt(0)}
-                                                </AvatarFallback>
-                                            </Avatar>
-                                            <span className="font-medium text-sm truncate">{listener.displayName}</span>
-                                        </div>
-                                    ))}
-                                    {room.listeners.length > 20 && (
-                                        <p className="text-xs text-muted-foreground text-center py-2">
-                                            +{room.listeners.length - 20} more
-                                        </p>
-                                    )}
+                                {/* Listeners */}
+                                <div>
+                                    <h4 className="text-xs font-medium text-muted-foreground uppercase tracking-wider mb-2">
+                                        Listeners ({room.listeners.length})
+                                    </h4>
+                                    <div className="space-y-2">
+                                        {room.listeners.slice(0, 20).map((listener) => (
+                                            <div key={listener.userId} className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted">
+                                                <Avatar className="h-9 w-9">
+                                                    <AvatarImage src={listener.photoURL} />
+                                                    <AvatarFallback className="text-xs">
+                                                        {listener.displayName.charAt(0)}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <span className="font-medium text-sm truncate">{listener.displayName}</span>
+                                            </div>
+                                        ))}
+                                        {room.listeners.length > 20 && (
+                                            <p className="text-xs text-muted-foreground text-center py-2">
+                                                +{room.listeners.length - 20} more
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </ScrollArea>
-                </SheetContent>
-            </Sheet>
-        </div>
+                        </ScrollArea>
+                    </SheetContent>
+                </Sheet>
+            </div>
+        </RoleBasedGuard>
     );
 }

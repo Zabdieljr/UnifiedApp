@@ -41,6 +41,7 @@ export interface RolePermissions {
     // Live Features
     LiveStreaming: Permission;
     VideoCalls: Permission;     // 1-on-1 video consultations
+    Rooms: Permission;          // Audio rooms (Clubhouse/Twitter Spaces style)
 
     // Learning & Commerce
     Academy: Permission;
@@ -114,6 +115,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: fullAccess,
             LiveStreaming: fullAccess,
             VideoCalls: fullAccess,
+            Rooms: fullAccess,
             Academy: fullAccess,
             Shop: fullAccess,
             Credits: fullAccess,
@@ -151,6 +153,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: noAccess,
             LiveStreaming: viewEdit,
             VideoCalls: viewEdit,
+            Rooms: viewEdit,
             Academy: viewEdit,
             Shop: viewOnly,
             Credits: noAccess,
@@ -188,6 +191,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: fullAccess,
             LiveStreaming: fullAccess,
             VideoCalls: viewEdit,
+            Rooms: fullAccess,
             Academy: fullAccess,
             Shop: fullAccess,
             Credits: noAccess,
@@ -225,6 +229,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: noAccess,
             LiveStreaming: viewOnly,
             VideoCalls: viewEdit,
+            Rooms: viewEdit,
             Academy: viewOnly,
             Shop: viewOnly,
             Credits: viewOnly,
@@ -262,6 +267,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: noAccess,
             LiveStreaming: viewOnly,
             VideoCalls: viewEdit,
+            Rooms: viewEdit,
             Academy: viewOnly,
             Shop: viewOnly,
             Credits: viewOnly,
@@ -299,6 +305,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: noAccess,
             LiveStreaming: viewOnly,
             VideoCalls: noAccess,
+            Rooms: viewOnly,
             Academy: viewOnly,
             Shop: viewOnly,
             Credits: noAccess,
@@ -339,6 +346,7 @@ export const DEFAULT_ROLES: Role[] = [
             Media: noAccess,
             LiveStreaming: noAccess,
             VideoCalls: noAccess,
+            Rooms: noAccess,
             Academy: noAccess,
             Shop: noAccess,
             Credits: noAccess,
