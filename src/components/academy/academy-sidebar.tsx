@@ -29,15 +29,24 @@ export function AcademySidebar({ course, currentLessonId, completedLessonIds, on
             <div className="p-4 border-b border-border/50">
                 <h3 className="font-semibold text-lg line-clamp-1">{course.title}</h3>
                 <div className="text-xs text-muted-foreground mt-1 flex items-center gap-2">
-                    <div className="h-1.5 flex-1 bg-secondary rounded-full overflow-hidden">
-                        <div
-                            className="h-full bg-primary transition-all duration-500"
-                            style={{ width: `${Math.round((completedLessonIds.length / course.modules.reduce((acc, m) => acc + m.lessons.length, 0)) * 100)}%` }}
-                        />
-                    </div>
-                    <span>{Math.round((completedLessonIds.length / course.modules.reduce((acc, m) => acc + m.lessons.length, 0)) * 100)}%</span>
+                    {(() => {
+                        const totalLessons = course.modules.reduce((acc, m) => acc + m.lessons.length, 0);
+                        const progressPercent = totalLessons > 0 ? Math.round((completedLessonIds.length / totalLessons) * 100) : 0;
+                        return (
+                            <>
+                                <div className="h-1.5 flex-1 bg-secondary rounded-full overflow-hidden">
+                                    <div
+                                        className="h-full bg-primary transition-all duration-500"
+                                        style={{ width: `${progressPercent}%` }}
+                                    />
+                                </div>
+                                <span>{progressPercent}%</span>
+                            </>
+                        );
+                    })()}
                 </div>
             </div>
+
 
             <ScrollArea className="flex-1">
                 <Accordion type="single" collapsible defaultValue={course.modules[0]?.id} className="w-full">
