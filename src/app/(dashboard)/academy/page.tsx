@@ -35,14 +35,25 @@ export default function AcademyPage() {
 
     const fetchCourses = async () => {
         setLoading(true);
-        const data = await academyService.getCourses();
-        setCourses(data);
-        setLoading(false);
+        try {
+            const data = await academyService.getCourses();
+            setCourses(data);
+        } catch (error) {
+            console.error('[AcademyPage] Error fetching courses:', error);
+            toast({
+                title: "Error",
+                description: "Failed to load courses. Please try again.",
+                variant: "destructive"
+            });
+        } finally {
+            setLoading(false);
+        }
     };
 
     useEffect(() => {
         fetchCourses();
     }, []);
+
 
     const handleSeed = async () => {
         setSeeding(true);

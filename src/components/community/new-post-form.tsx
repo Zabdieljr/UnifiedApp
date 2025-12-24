@@ -86,13 +86,20 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
 
   useEffect(() => {
     async function fetchTopics() {
-      const result = await getAllTopicsWithSubtopicsAction();
-      if (result.topics) {
-        setTopicTree(result.topics);
+      try {
+        const result = await getAllTopicsWithSubtopicsAction();
+        if (result.error) {
+          console.error('[NewPostForm] Error fetching topics:', result.error);
+        } else if (result.topics) {
+          setTopicTree(result.topics);
+        }
+      } catch (error) {
+        console.error('[NewPostForm] Failed to fetch topics:', error);
       }
     }
     fetchTopics();
   }, []);
+
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),

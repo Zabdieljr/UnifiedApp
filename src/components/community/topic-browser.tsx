@@ -68,8 +68,8 @@ function TopicPill({
   const config = topicConfig[title.toLowerCase()] || topicConfig.default;
   const Icon = config.icon;
 
-  // Estimate post count (would be fetched from server in production)
-  const postCount = Math.floor(Math.random() * 50) + 5;
+  // Note: Post count per topic would require additional server query
+  // For now, we hide the badge to avoid misleading users with fake data
 
   return (
     <button
@@ -94,17 +94,7 @@ function TopicPill({
         )} />
       )}
       <span className="truncate max-w-[120px]">{title}</span>
-      {variant === 'child' && !isSelected && (
-        <Badge
-          variant="secondary"
-          className={cn(
-            "ml-1 px-1.5 py-0.5 text-xs font-normal transition-colors",
-            "group-hover:bg-primary/20 group-hover:text-primary"
-          )}
-        >
-          {postCount}
-        </Badge>
-      )}
+      {/* Post count badge - hidden until real data is available */}
     </button>
   );
 }
@@ -121,11 +111,18 @@ export function TopicBrowser({ action }: { action?: React.ReactNode }) {
   useEffect(() => {
     async function fetchTopics() {
       setIsLoading(true);
-      const result = await getAllTopicsWithSubtopicsAction();
-      if (result.topics) {
-        setTopicTree(result.topics);
+      try {
+        const result = await getAllTopicsWithSubtopicsAction();
+        if (result.error) {
+          console.error('[TopicBrowser] Error fetching topics:', result.error);
+        } else if (result.topics) {
+          setTopicTree(result.topics);
+        }
+      } catch (error) {
+        console.error('[TopicBrowser] Failed to fetch topics:', error);
+      } finally {
+        setIsLoading(false);
       }
-      setIsLoading(false);
     }
     fetchTopics();
   }, []);

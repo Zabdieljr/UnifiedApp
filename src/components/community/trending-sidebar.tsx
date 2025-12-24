@@ -247,7 +247,7 @@ export function TrendingSidebar() {
                         </div>
                         <div>
                             <p className="text-2xl font-bold">{posts?.length || 0}</p>
-                            <p className="text-xs text-muted-foreground">Posts this week</p>
+                            <p className="text-xs text-muted-foreground">Recent Posts</p>
                         </div>
                     </div>
                 </CardContent>
