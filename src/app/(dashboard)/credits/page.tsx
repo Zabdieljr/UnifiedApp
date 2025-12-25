@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useToast } from '@/hooks/use-toast';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Mock data generators
 function generateMockWallet(): CreditWallet {
@@ -245,115 +246,117 @@ export default function CreditsPage() {
     }
 
     return (
-        <div className="space-y-8">
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-bold flex items-center gap-3">
-                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
-                            <Coins className="h-5 w-5 text-white" />
-                        </div>
-                        Credits & Billing
-                    </h1>
-                    <p className="text-muted-foreground mt-1">
-                        Manage your credits, subscriptions, and achievements
-                    </p>
-                </div>
-            </div>
-
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-                <TabsList>
-                    <TabsTrigger value="overview" className="gap-2">
-                        <Sparkles className="h-4 w-4" />
-                        Overview
-                    </TabsTrigger>
-                    <TabsTrigger value="shop" className="gap-2">
-                        <ShoppingBag className="h-4 w-4" />
-                        Buy Credits
-                    </TabsTrigger>
-                    <TabsTrigger value="stats" className="gap-2">
-                        <BarChart3 className="h-4 w-4" />
-                        My Stats
-                    </TabsTrigger>
-                    <TabsTrigger value="achievements" className="gap-2">
-                        <Trophy className="h-4 w-4" />
-                        Achievements
-                    </TabsTrigger>
-                </TabsList>
-
-                {/* Overview Tab */}
-                <TabsContent value="overview" className="space-y-6">
-                    <div className="grid gap-6 lg:grid-cols-2">
-                        {/* Wallet */}
-                        {wallet && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                            >
-                                <CreditWalletDisplay
-                                    wallet={wallet}
-                                    transactions={transactions}
-                                    onTopUp={() => setActiveTab('shop')}
-                                    onViewHistory={() => { }}
-                                />
-                            </motion.div>
-                        )}
-
-                        {/* Quick stats */}
-                        {stats && (
-                            <motion.div
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: 0.1 }}
-                                className="space-y-4"
-                            >
-                                <AchievementsDisplay
-                                    unlockedAchievements={stats.achievements}
-                                />
-                            </motion.div>
-                        )}
+        <RoleBasedGuard feature="Credits">
+            <div className="space-y-8">
+                {/* Header */}
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-3xl font-bold flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+                                <Coins className="h-5 w-5 text-white" />
+                            </div>
+                            Credits & Billing
+                        </h1>
+                        <p className="text-muted-foreground mt-1">
+                            Manage your credits, subscriptions, and achievements
+                        </p>
                     </div>
-                </TabsContent>
+                </div>
 
-                {/* Shop Tab */}
-                <TabsContent value="shop">
-                    <CreditStore
-                        currentBalance={wallet?.balance ?? 0}
-                        onPurchasePackage={handlePurchasePackage}
-                        onSubscribe={handleSubscribe}
-                        currentSubscription="free"
-                    />
-                </TabsContent>
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+                    <TabsList>
+                        <TabsTrigger value="overview" className="gap-2">
+                            <Sparkles className="h-4 w-4" />
+                            Overview
+                        </TabsTrigger>
+                        <TabsTrigger value="shop" className="gap-2">
+                            <ShoppingBag className="h-4 w-4" />
+                            Buy Credits
+                        </TabsTrigger>
+                        <TabsTrigger value="stats" className="gap-2">
+                            <BarChart3 className="h-4 w-4" />
+                            My Stats
+                        </TabsTrigger>
+                        <TabsTrigger value="achievements" className="gap-2">
+                            <Trophy className="h-4 w-4" />
+                            Achievements
+                        </TabsTrigger>
+                    </TabsList>
 
-                {/* Stats Tab */}
-                <TabsContent value="stats">
-                    {stats && <ConsultationTracker stats={stats} monthlyGoal={10} />}
-                </TabsContent>
+                    {/* Overview Tab */}
+                    <TabsContent value="overview" className="space-y-6">
+                        <div className="grid gap-6 lg:grid-cols-2">
+                            {/* Wallet */}
+                            {wallet && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                >
+                                    <CreditWalletDisplay
+                                        wallet={wallet}
+                                        transactions={transactions}
+                                        onTopUp={() => setActiveTab('shop')}
+                                        onViewHistory={() => { }}
+                                    />
+                                </motion.div>
+                            )}
 
-                {/* Achievements Tab */}
-                <TabsContent value="achievements">
-                    {stats && (
-                        <AchievementsDisplay
-                            unlockedAchievements={stats.achievements}
-                            inProgressAchievements={ACHIEVEMENTS.filter(
-                                a => !stats.achievements.find(ua => ua.id === a.id)
-                            ).slice(0, 4).map(a => ({ ...a, progress: Math.floor(Math.random() * 70) + 10 }))}
-                            showAll
+                            {/* Quick stats */}
+                            {stats && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: 0.1 }}
+                                    className="space-y-4"
+                                >
+                                    <AchievementsDisplay
+                                        unlockedAchievements={stats.achievements}
+                                    />
+                                </motion.div>
+                            )}
+                        </div>
+                    </TabsContent>
+
+                    {/* Shop Tab */}
+                    <TabsContent value="shop">
+                        <CreditStore
+                            currentBalance={wallet?.balance ?? 0}
+                            onPurchasePackage={handlePurchasePackage}
+                            onSubscribe={handleSubscribe}
+                            currentSubscription="free"
                         />
-                    )}
-                </TabsContent>
-            </Tabs>
+                    </TabsContent>
 
-            {/* Checkout Dialog */}
-            <CheckoutDialog
-                isOpen={checkoutOpen}
-                onClose={() => setCheckoutOpen(false)}
-                package={selectedPackage}
-                plan={selectedPlan}
-                isYearly={isYearly}
-                savedPaymentMethods={paymentMethods}
-                onComplete={handleCheckoutComplete}
-            />
-        </div>
+                    {/* Stats Tab */}
+                    <TabsContent value="stats">
+                        {stats && <ConsultationTracker stats={stats} monthlyGoal={10} />}
+                    </TabsContent>
+
+                    {/* Achievements Tab */}
+                    <TabsContent value="achievements">
+                        {stats && (
+                            <AchievementsDisplay
+                                unlockedAchievements={stats.achievements}
+                                inProgressAchievements={ACHIEVEMENTS.filter(
+                                    a => !stats.achievements.find(ua => ua.id === a.id)
+                                ).slice(0, 4).map(a => ({ ...a, progress: Math.floor(Math.random() * 70) + 10 }))}
+                                showAll
+                            />
+                        )}
+                    </TabsContent>
+                </Tabs>
+
+                {/* Checkout Dialog */}
+                <CheckoutDialog
+                    isOpen={checkoutOpen}
+                    onClose={() => setCheckoutOpen(false)}
+                    package={selectedPackage}
+                    plan={selectedPlan}
+                    isYearly={isYearly}
+                    savedPaymentMethods={paymentMethods}
+                    onComplete={handleCheckoutComplete}
+                />
+            </div>
+        </RoleBasedGuard>
     );
 }

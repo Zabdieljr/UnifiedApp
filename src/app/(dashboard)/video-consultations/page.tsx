@@ -43,6 +43,7 @@ import {
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 import { ExpertCard } from '@/components/consultations/expert-card';
 
@@ -296,189 +297,191 @@ export default function VideoConsultationsPage() {
     };
 
     return (
-        <div className="space-y-8">
-            {/* Hero */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-8 text-white">
-                <div className="absolute inset-0 opacity-20">
-                    <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
-                    <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
-                </div>
-                <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-                                <Video className="h-6 w-6" />
-                            </div>
-                            <div>
-                                <h1 className="text-3xl font-bold">Video Consultations</h1>
-                                <p className="text-white/80">Connect 1-on-1 with experts via live video</p>
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-4 mt-4">
-                            {upcomingConsultations.length > 0 && (
-                                <Badge className="bg-white/20 text-white border-white/30 gap-1">
-                                    <Calendar className="h-3 w-3" />
-                                    {upcomingConsultations.length} Upcoming
-                                </Badge>
-                            )}
-                        </div>
+        <RoleBasedGuard feature="VideoCalls">
+            <div className="space-y-8">
+                {/* Hero */}
+                <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-8 text-white">
+                    <div className="absolute inset-0 opacity-20">
+                        <div className="absolute -top-24 -right-24 w-96 h-96 bg-white rounded-full blur-3xl" />
+                        <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-white rounded-full blur-3xl" />
                     </div>
-                    <Button size="lg" className="bg-white text-violet-600 hover:bg-white/90 gap-2 shadow-xl">
-                        <Sparkles className="h-5 w-5" />
-                        Find an Expert
-                    </Button>
-                </div>
-            </div>
-
-            {/* Incoming Call Banner for "waiting" status consultations */}
-            {upcomingConsultations.filter(c => c.status === 'waiting').map(call => (
-                <motion.div
-                    key={call.id}
-                    initial={{ opacity: 0, y: -20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 p-6 text-white"
-                >
-                    <div className="absolute inset-0">
-                        <div className="absolute inset-0 bg-white/10 animate-pulse" />
-                    </div>
-                    <div className="relative flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                            <div className="h-14 w-14 rounded-full bg-white/20 flex items-center justify-center">
-                                <Video className="h-7 w-7 animate-pulse" />
-                            </div>
-                            <div>
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className="h-2 w-2 rounded-full bg-white animate-ping" />
-                                    <span className="text-sm font-medium">Incoming Call</span>
+                    <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div>
+                            <div className="flex items-center gap-3 mb-2">
+                                <div className="h-12 w-12 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
+                                    <Video className="h-6 w-6" />
                                 </div>
-                                <h3 className="text-xl font-bold">{call.consultantName || 'Someone'} is calling you</h3>
-                                <p className="text-white/80 text-sm">{call.topic}</p>
+                                <div>
+                                    <h1 className="text-3xl font-bold">Video Consultations</h1>
+                                    <p className="text-white/80">Connect 1-on-1 with experts via live video</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4 mt-4">
+                                {upcomingConsultations.length > 0 && (
+                                    <Badge className="bg-white/20 text-white border-white/30 gap-1">
+                                        <Calendar className="h-3 w-3" />
+                                        {upcomingConsultations.length} Upcoming
+                                    </Badge>
+                                )}
                             </div>
                         </div>
-                        <Button
-                            size="lg"
-                            className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl font-bold"
-                            onClick={() => handleJoinCall(call.id)}
-                        >
-                            <Play className="h-5 w-5" />
-                            Join Now
+                        <Button size="lg" className="bg-white text-violet-600 hover:bg-white/90 gap-2 shadow-xl">
+                            <Sparkles className="h-5 w-5" />
+                            Find an Expert
                         </Button>
                     </div>
-                </motion.div>
-            ))}
-
-            {/* My Consultations */}
-            <Tabs defaultValue="upcoming" className="space-y-6">
-                <TabsList>
-                    <TabsTrigger value="upcoming" className="gap-2">
-                        <Calendar className="h-4 w-4" />
-                        Upcoming ({upcomingConsultations.length})
-                    </TabsTrigger>
-                    <TabsTrigger value="past" className="gap-2">
-                        <Clock className="h-4 w-4" />
-                        Past ({pastConsultations.length})
-                    </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="upcoming" className="space-y-4">
-                    {isLoading ? (
-                        <div className="grid gap-4 md:grid-cols-2">
-                            {[1, 2].map((i) => <Skeleton key={i} className="h-48" />)}
-                        </div>
-                    ) : upcomingConsultations.length > 0 ? (
-                        <div className="grid gap-4 md:grid-cols-2">
-                            {upcomingConsultations.map((c) => (
-                                <ConsultationCard
-                                    key={c.id}
-                                    consultation={c}
-                                    viewType="upcoming"
-                                    onJoin={() => handleJoinCall(c.id)}
-                                    onMarkComplete={handleMarkComplete}
-                                    onArchive={handleArchive}
-                                    onDelete={handleDelete}
-                                    onCancel={() => handleCancel(c.id)}
-                                    onAddNote={handleAddNote}
-                                />
-                            ))}
-                        </div>
-                    ) : (
-                        <Card className="py-12 text-center">
-                            <Calendar className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                            <h3 className="text-lg font-semibold mb-2">No upcoming consultations</h3>
-                            <p className="text-muted-foreground mb-4">Book a session with an expert below</p>
-                        </Card>
-                    )}
-                </TabsContent>
-
-                <TabsContent value="past" className="space-y-4">
-                    {pastConsultations.length > 0 ? (
-                        <div className="grid gap-4 md:grid-cols-2">
-                            {pastConsultations.map((c) => (
-                                <ConsultationCard
-                                    key={c.id}
-                                    consultation={c}
-                                    viewType="past"
-                                    onArchive={handleArchive}
-                                    onDelete={handleDelete}
-                                    onAddNote={handleAddNote}
-                                />
-                            ))}
-                        </div>
-                    ) : (
-                        <Card className="py-12 text-center">
-                            <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                            <h3 className="text-lg font-semibold mb-2">No past consultations</h3>
-                            <p className="text-muted-foreground">Your completed sessions will appear here</p>
-                        </Card>
-                    )}
-                </TabsContent>
-            </Tabs>
-
-            {/* Browse Experts */}
-            <div>
-                <div className="flex items-center justify-between mb-6">
-                    <div>
-                        <h2 className="text-2xl font-bold">Find an Expert</h2>
-                        <p className="text-muted-foreground">Book a 1-on-1 video consultation</p>
-                    </div>
-                    <div className="relative w-64">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input placeholder="Search experts..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
-                    </div>
                 </div>
-                {isLoading ? (
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        {[1, 2, 3].map((i) => <Skeleton key={i} className="h-64" />)}
-                    </div>
-                ) : (
-                    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                        {consultants
-                            .filter(c => !searchQuery || c.displayName.toLowerCase().includes(searchQuery.toLowerCase()) || c.specialty.some(s => s.toLowerCase().includes(searchQuery.toLowerCase())))
-                            .map((consultant) => (
-                                <ExpertCard
-                                    key={consultant.userId}
-                                    consultant={consultant}
-                                    onBook={() => setSelectedConsultant(consultant)}
-                                    isAdmin={isAdmin}
-                                    onUpdate={loadData}
-                                />
-                            ))}
-                    </div>
-                )}
-            </div>
 
-            {
-                selectedConsultant && (
-                    <ConsultationBooking
-                        consultant={selectedConsultant}
-                        onBook={handleBook}
-                        onClose={() => setSelectedConsultant(null)}
-                        userCredits={userCredits}
-                        paymentMethods={paymentMethods}
-                        onTopUp={() => router.push('/credits')}
-                    />
-                )
-            }
-        </div >
+                {/* Incoming Call Banner for "waiting" status consultations */}
+                {upcomingConsultations.filter(c => c.status === 'waiting').map(call => (
+                    <motion.div
+                        key={call.id}
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-green-500 to-emerald-600 p-6 text-white"
+                    >
+                        <div className="absolute inset-0">
+                            <div className="absolute inset-0 bg-white/10 animate-pulse" />
+                        </div>
+                        <div className="relative flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-4">
+                                <div className="h-14 w-14 rounded-full bg-white/20 flex items-center justify-center">
+                                    <Video className="h-7 w-7 animate-pulse" />
+                                </div>
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="h-2 w-2 rounded-full bg-white animate-ping" />
+                                        <span className="text-sm font-medium">Incoming Call</span>
+                                    </div>
+                                    <h3 className="text-xl font-bold">{call.consultantName || 'Someone'} is calling you</h3>
+                                    <p className="text-white/80 text-sm">{call.topic}</p>
+                                </div>
+                            </div>
+                            <Button
+                                size="lg"
+                                className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl font-bold"
+                                onClick={() => handleJoinCall(call.id)}
+                            >
+                                <Play className="h-5 w-5" />
+                                Join Now
+                            </Button>
+                        </div>
+                    </motion.div>
+                ))}
+
+                {/* My Consultations */}
+                <Tabs defaultValue="upcoming" className="space-y-6">
+                    <TabsList>
+                        <TabsTrigger value="upcoming" className="gap-2">
+                            <Calendar className="h-4 w-4" />
+                            Upcoming ({upcomingConsultations.length})
+                        </TabsTrigger>
+                        <TabsTrigger value="past" className="gap-2">
+                            <Clock className="h-4 w-4" />
+                            Past ({pastConsultations.length})
+                        </TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="upcoming" className="space-y-4">
+                        {isLoading ? (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {[1, 2].map((i) => <Skeleton key={i} className="h-48" />)}
+                            </div>
+                        ) : upcomingConsultations.length > 0 ? (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {upcomingConsultations.map((c) => (
+                                    <ConsultationCard
+                                        key={c.id}
+                                        consultation={c}
+                                        viewType="upcoming"
+                                        onJoin={() => handleJoinCall(c.id)}
+                                        onMarkComplete={handleMarkComplete}
+                                        onArchive={handleArchive}
+                                        onDelete={handleDelete}
+                                        onCancel={() => handleCancel(c.id)}
+                                        onAddNote={handleAddNote}
+                                    />
+                                ))}
+                            </div>
+                        ) : (
+                            <Card className="py-12 text-center">
+                                <Calendar className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+                                <h3 className="text-lg font-semibold mb-2">No upcoming consultations</h3>
+                                <p className="text-muted-foreground mb-4">Book a session with an expert below</p>
+                            </Card>
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="past" className="space-y-4">
+                        {pastConsultations.length > 0 ? (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {pastConsultations.map((c) => (
+                                    <ConsultationCard
+                                        key={c.id}
+                                        consultation={c}
+                                        viewType="past"
+                                        onArchive={handleArchive}
+                                        onDelete={handleDelete}
+                                        onAddNote={handleAddNote}
+                                    />
+                                ))}
+                            </div>
+                        ) : (
+                            <Card className="py-12 text-center">
+                                <Clock className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+                                <h3 className="text-lg font-semibold mb-2">No past consultations</h3>
+                                <p className="text-muted-foreground">Your completed sessions will appear here</p>
+                            </Card>
+                        )}
+                    </TabsContent>
+                </Tabs>
+
+                {/* Browse Experts */}
+                <div>
+                    <div className="flex items-center justify-between mb-6">
+                        <div>
+                            <h2 className="text-2xl font-bold">Find an Expert</h2>
+                            <p className="text-muted-foreground">Book a 1-on-1 video consultation</p>
+                        </div>
+                        <div className="relative w-64">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input placeholder="Search experts..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
+                        </div>
+                    </div>
+                    {isLoading ? (
+                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-64" />)}
+                        </div>
+                    ) : (
+                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            {consultants
+                                .filter(c => !searchQuery || c.displayName.toLowerCase().includes(searchQuery.toLowerCase()) || c.specialty.some(s => s.toLowerCase().includes(searchQuery.toLowerCase())))
+                                .map((consultant) => (
+                                    <ExpertCard
+                                        key={consultant.userId}
+                                        consultant={consultant}
+                                        onBook={() => setSelectedConsultant(consultant)}
+                                        isAdmin={isAdmin}
+                                        onUpdate={loadData}
+                                    />
+                                ))}
+                        </div>
+                    )}
+                </div>
+
+                {
+                    selectedConsultant && (
+                        <ConsultationBooking
+                            consultant={selectedConsultant}
+                            onBook={handleBook}
+                            onClose={() => setSelectedConsultant(null)}
+                            userCredits={userCredits}
+                            paymentMethods={paymentMethods}
+                            onTopUp={() => router.push('/credits')}
+                        />
+                    )
+                }
+            </div >
+        </RoleBasedGuard>
     );
 }

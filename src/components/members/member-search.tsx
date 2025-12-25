@@ -26,7 +26,7 @@ export function MemberSearch({
     className,
 }: MemberSearchProps) {
     const [localValue, setLocalValue] = useState(value);
-    const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    const debounceRef = useRef<NodeJS.Timeout | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
 
     // Debounce search

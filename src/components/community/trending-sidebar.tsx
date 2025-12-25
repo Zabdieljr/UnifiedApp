@@ -15,13 +15,15 @@ import {
     Eye,
     Flame,
     Users,
-    Clock
+    Clock,
+    Radio,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
 import type { Post } from './post-card';
 import { useActiveUsers } from '@/hooks/use-active-users';
+import { LiveRoom } from '@/types/rooms';
 
 interface TrendingPost {
     id: string;
@@ -99,6 +101,8 @@ function TrendingPostItem({ post, rank }: { post: TrendingPost; rank: number }) 
 export function TrendingSidebar() {
     const firestore = useFirestore();
     const { activeUsers, isLoading: isLoadingActiveUsers } = useActiveUsers(8);
+    const [liveRooms, setLiveRooms] = useState<LiveRoom[]>([]);
+    const [isLoadingRooms, setIsLoadingRooms] = useState(true);
 
     // Fetch recent posts for trending calculation
     const postsQuery = useMemoFirebase(() => {
@@ -111,6 +115,22 @@ export function TrendingSidebar() {
     }, [firestore]);
 
     const { data: posts, isLoading } = useCollection<Post>(postsQuery);
+
+    // Fetch live rooms
+    useEffect(() => {
+        const fetchLiveRooms = async () => {
+            setIsLoadingRooms(true);
+            try {
+                const { getLiveRoomsAction } = await import('@/app/actions/live-actions');
+                const rooms = await getLiveRoomsAction();
+                setLiveRooms(rooms.slice(0, 3)); // Show max 3 rooms
+            } catch (error) {
+                console.error('Failed to fetch live rooms:', error);
+            }
+            setIsLoadingRooms(false);
+        };
+        fetchLiveRooms();
+    }, []);
 
     // Calculate trending posts based on engagement
     const trendingPosts = useMemo(() => {
@@ -234,6 +254,83 @@ export function TrendingSidebar() {
                         <p className="text-sm text-muted-foreground text-center py-2">
                             No one online right now
                         </p>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Live Rooms */}
+            <Card className="overflow-hidden bg-background/60 backdrop-blur-sm border-muted-foreground/10">
+                <CardHeader className="pb-2">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                        <div className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600">
+                            <Radio className="h-4 w-4 text-white" />
+                        </div>
+                        Live Rooms
+                        {liveRooms.length > 0 && (
+                            <Badge variant="secondary" className="ml-auto text-xs bg-green-500/20 text-green-400">
+                                {liveRooms.length} Live
+                            </Badge>
+                        )}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {isLoadingRooms ? (
+                        <div className="space-y-2">
+                            {[1, 2].map((i) => (
+                                <div key={i} className="flex items-center gap-3 p-2">
+                                    <Skeleton className="h-10 w-10 rounded-lg" />
+                                    <div className="flex-1 space-y-1">
+                                        <Skeleton className="h-4 w-24" />
+                                        <Skeleton className="h-3 w-16" />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : liveRooms.length > 0 ? (
+                        <div className="space-y-2">
+                            {liveRooms.map((room) => (
+                                <Link
+                                    key={room.id}
+                                    href={`/rooms/${room.id}`}
+                                    className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors group"
+                                >
+                                    <div className="relative">
+                                        <Avatar className="h-10 w-10">
+                                            <AvatarImage src={room.hostPhotoURL} alt={room.hostName} />
+                                            <AvatarFallback className="bg-gradient-to-br from-violet-500 to-purple-600 text-white text-xs">
+                                                {room.hostName?.split(' ').map(n => n[0]).join('') || '?'}
+                                            </AvatarFallback>
+                                        </Avatar>
+                                        <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-background animate-pulse" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">
+                                            {room.title}
+                                        </p>
+                                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                                            <Users className="h-3 w-3" />
+                                            <span>{(room.speakers?.length || 0) + (room.listeners?.length || 0)} in room</span>
+                                        </div>
+                                    </div>
+                                </Link>
+                            ))}
+                            <Link
+                                href="/rooms"
+                                className="block text-center text-xs text-primary hover:underline py-2"
+                            >
+                                View all rooms →
+                            </Link>
+                        </div>
+                    ) : (
+                        <div className="text-center py-3">
+                            <p className="text-sm text-muted-foreground">No live rooms</p>
+                            <Link
+                                href="/rooms"
+                                className="text-xs text-primary hover:underline"
+                            >
+                                Start a room
+                            </Link>
+                        </div>
                     )}
                 </CardContent>
             </Card>

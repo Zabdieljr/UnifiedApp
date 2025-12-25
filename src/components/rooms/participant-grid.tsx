@@ -8,12 +8,24 @@ import { Badge } from '@/components/ui/badge';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
     Mic,
     MicOff,
     Hand,
     Crown,
     Sparkles,
     MoreHorizontal,
+    UserMinus,
+    Volume2,
+    VolumeX,
+    ArrowDown,
+    UserPlus,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -24,13 +36,31 @@ interface ParticipantGridProps {
     handRaises: HandRaise[];
     isHost: boolean;
     onPromoteToSpeaker?: (userId: string) => void;
-    onMuteParticipant?: (userId: string) => void;
+    onDemoteToListener?: (userId: string) => void;
+    onMuteParticipant?: (userId: string, mute: boolean) => void;
     onRemoveParticipant?: (userId: string) => void;
+    onInviteClick?: () => void;
     currentUserId?: string;
 }
 
 // Circular stage layout for speakers
-function SpeakerStage({ speakers, currentUserId }: { speakers: RoomParticipant[]; currentUserId?: string }) {
+function SpeakerStage({
+    speakers,
+    currentUserId,
+    isHost = false,
+    onMuteParticipant,
+    onDemoteToListener,
+    onRemoveParticipant,
+    onInviteClick,
+}: {
+    speakers: RoomParticipant[];
+    currentUserId?: string;
+    isHost?: boolean;
+    onMuteParticipant?: (userId: string, mute: boolean) => void;
+    onDemoteToListener?: (userId: string) => void;
+    onRemoveParticipant?: (userId: string) => void;
+    onInviteClick?: () => void;
+}) {
     const getPosition = (index: number, total: number) => {
         if (total === 1) return { x: 50, y: 50 }; // Center for single speaker
         if (total === 2) {
@@ -69,6 +99,21 @@ function SpeakerStage({ speakers, currentUserId }: { speakers: RoomParticipant[]
             {/* Stage ring */}
             <div className="absolute inset-8 rounded-full border-2 border-dashed border-muted-foreground/20" />
 
+            {/* Invite button on the stage ring - only visible to hosts */}
+            {isHost && onInviteClick && (
+                <motion.button
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={onInviteClick}
+                    className="absolute bottom-12 left-1/2 transform -translate-x-1/2 z-10 flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-green-500 to-emerald-600 text-white text-sm font-medium shadow-lg hover:shadow-green-500/25 transition-shadow"
+                >
+                    <UserPlus className="h-4 w-4" />
+                    Invite
+                </motion.button>
+            )}
+
             {/* Speakers */}
             <AnimatePresence mode="popLayout">
                 {speakers.map((speaker, index) => {
@@ -92,6 +137,10 @@ function SpeakerStage({ speakers, currentUserId }: { speakers: RoomParticipant[]
                                 participant={speaker}
                                 size="lg"
                                 isCurrentUser={isCurrentUser}
+                                isHost={isHost}
+                                onMute={onMuteParticipant ? (mute) => onMuteParticipant(speaker.userId, mute) : undefined}
+                                onDemote={onDemoteToListener ? () => onDemoteToListener(speaker.userId) : undefined}
+                                onRemove={onRemoveParticipant ? () => onRemoveParticipant(speaker.userId) : undefined}
                             />
                         </motion.div>
                     );
@@ -101,15 +150,23 @@ function SpeakerStage({ speakers, currentUserId }: { speakers: RoomParticipant[]
     );
 }
 
-// Enhanced speaker avatar with audio visualization
+// Enhanced speaker avatar with audio visualization and host controls
 function SpeakerAvatar({
     participant,
     size = 'lg',
     isCurrentUser = false,
+    isHost = false,
+    onMute,
+    onDemote,
+    onRemove,
 }: {
     participant: RoomParticipant;
     size?: 'md' | 'lg' | 'xl';
     isCurrentUser?: boolean;
+    isHost?: boolean;
+    onMute?: (mute: boolean) => void;
+    onDemote?: () => void;
+    onRemove?: () => void;
 }) {
     const sizeClasses = {
         md: 'h-16 w-16',
@@ -122,88 +179,130 @@ function SpeakerAvatar({
         return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
     };
 
+    // Don't show moderation controls for the host themselves
+    const showControls = isHost && !participant.isHost;
+
+    const avatarContent = (
+        <div className="relative group">
+            {/* Speaking ripple effect */}
+            {participant.isSpeaking && !participant.isMuted && (
+                <>
+                    <motion.div
+                        className="absolute inset-0 rounded-full bg-green-500/30"
+                        animate={{ scale: [1, 1.5, 1], opacity: [0.5, 0, 0.5] }}
+                        transition={{ duration: 1, repeat: Infinity }}
+                    />
+                    <motion.div
+                        className="absolute inset-0 rounded-full bg-green-500/20"
+                        animate={{ scale: [1, 2, 1], opacity: [0.3, 0, 0.3] }}
+                        transition={{ duration: 1, repeat: Infinity, delay: 0.3 }}
+                    />
+                </>
+            )}
+
+            {/* Avatar */}
+            <motion.div
+                whileHover={{ scale: 1.05 }}
+                className="relative"
+            >
+                <Avatar className={cn(
+                    sizeClasses[size],
+                    "ring-4 transition-all cursor-pointer",
+                    participant.isSpeaking && !participant.isMuted
+                        ? "ring-green-500 shadow-lg shadow-green-500/50"
+                        : participant.isMuted
+                            ? "ring-red-500/50 grayscale-[30%]"
+                            : "ring-background"
+                )}>
+                    <AvatarImage src={participant.photoURL} />
+                    <AvatarFallback className="bg-gradient-to-br from-violet-500 to-purple-600 text-white text-lg">
+                        {getInitials(participant.displayName)}
+                    </AvatarFallback>
+                </Avatar>
+
+                {/* Mic indicator */}
+                <div className={cn(
+                    "absolute -bottom-1 right-1/2 transform translate-x-1/2",
+                    "h-6 w-6 rounded-full flex items-center justify-center",
+                    participant.isMuted
+                        ? "bg-red-500"
+                        : participant.isSpeaking
+                            ? "bg-green-500 animate-pulse"
+                            : "bg-gray-600"
+                )}>
+                    {participant.isMuted ? (
+                        <MicOff className="h-3 w-3 text-white" />
+                    ) : (
+                        <Mic className="h-3 w-3 text-white" />
+                    )}
+                </div>
+
+                {/* Host crown */}
+                {participant.isHost && (
+                    <motion.div
+                        initial={{ y: -10, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        className="absolute -top-4 left-1/2 transform -translate-x-1/2"
+                    >
+                        <Crown className="h-5 w-5 text-amber-400 drop-shadow-lg" />
+                    </motion.div>
+                )}
+
+                {/* Host controls indicator */}
+                {showControls && (
+                    <div className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-primary flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                        <MoreHorizontal className="h-3 w-3 text-primary-foreground" />
+                    </div>
+                )}
+
+                {/* Current user indicator */}
+                {isCurrentUser && (
+                    <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2">
+                        <Badge variant="secondary" className="text-xs">You</Badge>
+                    </div>
+                )}
+            </motion.div>
+
+            {/* Name */}
+            <p className="text-center text-sm font-medium mt-3 max-w-[80px] truncate">
+                {participant.displayName.split(' ')[0]}
+            </p>
+        </div>
+    );
+
+    // If host and not the speaker's own avatar, show dropdown
+    if (showControls) {
+        return (
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    {avatarContent}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="center" className="w-48">
+                    <DropdownMenuItem onClick={() => onMute?.(!participant.isMuted)}>
+                        {participant.isMuted ? (
+                            <><Volume2 className="h-4 w-4 mr-2" /> Unmute</>) : (
+                            <><VolumeX className="h-4 w-4 mr-2" /> Mute</>)}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={onDemote}>
+                        <ArrowDown className="h-4 w-4 mr-2" />
+                        Move to Listener
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={onRemove} className="text-destructive focus:text-destructive">
+                        <UserMinus className="h-4 w-4 mr-2" />
+                        Remove from Room
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        );
+    }
+
+    // Regular tooltip for non-hosts or own avatar
     return (
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="relative group">
-                        {/* Speaking ripple effect */}
-                        {participant.isSpeaking && !participant.isMuted && (
-                            <>
-                                <motion.div
-                                    className="absolute inset-0 rounded-full bg-green-500/30"
-                                    animate={{ scale: [1, 1.5, 1], opacity: [0.5, 0, 0.5] }}
-                                    transition={{ duration: 1, repeat: Infinity }}
-                                />
-                                <motion.div
-                                    className="absolute inset-0 rounded-full bg-green-500/20"
-                                    animate={{ scale: [1, 2, 1], opacity: [0.3, 0, 0.3] }}
-                                    transition={{ duration: 1, repeat: Infinity, delay: 0.3 }}
-                                />
-                            </>
-                        )}
-
-                        {/* Avatar */}
-                        <motion.div
-                            whileHover={{ scale: 1.05 }}
-                            className="relative"
-                        >
-                            <Avatar className={cn(
-                                sizeClasses[size],
-                                "ring-4 transition-all cursor-pointer",
-                                participant.isSpeaking && !participant.isMuted
-                                    ? "ring-green-500 shadow-lg shadow-green-500/50"
-                                    : participant.isMuted
-                                        ? "ring-red-500/50 grayscale-[30%]"
-                                        : "ring-background"
-                            )}>
-                                <AvatarImage src={participant.photoURL} />
-                                <AvatarFallback className="bg-gradient-to-br from-violet-500 to-purple-600 text-white text-lg">
-                                    {getInitials(participant.displayName)}
-                                </AvatarFallback>
-                            </Avatar>
-
-                            {/* Mic indicator */}
-                            <div className={cn(
-                                "absolute -bottom-1 right-1/2 transform translate-x-1/2",
-                                "h-6 w-6 rounded-full flex items-center justify-center",
-                                participant.isMuted
-                                    ? "bg-red-500"
-                                    : participant.isSpeaking
-                                        ? "bg-green-500 animate-pulse"
-                                        : "bg-gray-600"
-                            )}>
-                                {participant.isMuted ? (
-                                    <MicOff className="h-3 w-3 text-white" />
-                                ) : (
-                                    <Mic className="h-3 w-3 text-white" />
-                                )}
-                            </div>
-
-                            {/* Host crown */}
-                            {participant.isHost && (
-                                <motion.div
-                                    initial={{ y: -10, opacity: 0 }}
-                                    animate={{ y: 0, opacity: 1 }}
-                                    className="absolute -top-4 left-1/2 transform -translate-x-1/2"
-                                >
-                                    <Crown className="h-5 w-5 text-amber-400 drop-shadow-lg" />
-                                </motion.div>
-                            )}
-
-                            {/* Current user indicator */}
-                            {isCurrentUser && (
-                                <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2">
-                                    <Badge variant="secondary" className="text-xs">You</Badge>
-                                </div>
-                            )}
-                        </motion.div>
-
-                        {/* Name */}
-                        <p className="text-center text-sm font-medium mt-3 max-w-[80px] truncate">
-                            {participant.displayName.split(' ')[0]}
-                        </p>
-                    </div>
+                    {avatarContent}
                 </TooltipTrigger>
                 <TooltipContent>
                     <div className="space-y-1">
@@ -301,14 +400,24 @@ export function ParticipantGrid({
     handRaises,
     isHost,
     onPromoteToSpeaker,
+    onDemoteToListener,
     onMuteParticipant,
     onRemoveParticipant,
+    onInviteClick,
     currentUserId,
 }: ParticipantGridProps) {
     return (
         <div className="space-y-8">
             {/* Speaker Stage */}
-            <SpeakerStage speakers={speakers} currentUserId={currentUserId} />
+            <SpeakerStage
+                speakers={speakers}
+                currentUserId={currentUserId}
+                isHost={isHost}
+                onMuteParticipant={onMuteParticipant}
+                onDemoteToListener={onDemoteToListener}
+                onRemoveParticipant={onRemoveParticipant}
+                onInviteClick={onInviteClick}
+            />
 
             {/* Divider */}
             <div className="flex items-center gap-4 px-4">

@@ -15,6 +15,10 @@ import {
     ChevronRight,
     Sparkles,
     Headphones,
+    Lock,
+    UserPlus,
+    Loader2,
+    CheckCircle,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -24,6 +28,8 @@ import { useState, useEffect } from 'react';
 interface RoomCardProps {
     room: LiveRoom;
     onJoin?: () => void;
+    onRequestJoin?: () => void;
+    currentUserId?: string;
     className?: string;
 }
 
@@ -162,9 +168,19 @@ function DurationCounter({ startedAt }: { startedAt: Date }) {
     return <span>{duration}</span>;
 }
 
-export function RoomCard({ room, onJoin, className }: RoomCardProps) {
+export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className }: RoomCardProps) {
     const category = ROOM_CATEGORIES.find(c => c.id === room.category?.id);
     const isLive = room.status === 'live';
+    const isPrivate = room.visibility === 'invite_only';
+    const isInvited = currentUserId && (room.invitedUsers || []).includes(currentUserId);
+    const hasPendingRequest = Boolean(currentUserId && (room.joinRequests || []).some(
+        r => r.userId === currentUserId && r.status === 'pending'
+    ));
+    const hasApprovedRequest = Boolean(currentUserId && (room.joinRequests || []).some(
+        r => r.userId === currentUserId && r.status === 'approved'
+    ));
+    // Can join if: not private, OR invited, OR host, OR just approved
+    const canJoinDirectly = !isPrivate || isInvited || currentUserId === room.hostId || hasApprovedRequest;
     const activeSpeakers = room.speakers.filter(s => s.isSpeaking);
     const displayParticipants = [...room.speakers, ...room.listeners.slice(0, 3)];
 
@@ -200,6 +216,12 @@ export function RoomCard({ room, onJoin, className }: RoomCardProps) {
                                     <Badge variant="secondary" className="bg-green-500/20 text-green-600 gap-1">
                                         <LivePulse />
                                         Live
+                                    </Badge>
+                                )}
+                                {isPrivate && (
+                                    <Badge variant="secondary" className="bg-amber-500/20 text-amber-600 gap-1">
+                                        <Lock className="h-3 w-3" />
+                                        Invite Only
                                     </Badge>
                                 )}
                             </div>
@@ -285,26 +307,52 @@ export function RoomCard({ room, onJoin, className }: RoomCardProps) {
                         </div>
 
                         <Button
-                            onClick={onJoin}
+                            onClick={canJoinDirectly ? onJoin : hasPendingRequest ? undefined : onRequestJoin}
+                            disabled={hasPendingRequest && !canJoinDirectly}
                             className={cn(
                                 "gap-2",
-                                isLive
-                                    ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
-                                    : "bg-primary"
+                                isLive && canJoinDirectly
+                                    ? hasApprovedRequest
+                                        ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 ring-2 ring-green-400 ring-offset-2 ring-offset-background animate-pulse"
+                                        : "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
+                                    : hasPendingRequest
+                                        ? "bg-muted text-muted-foreground cursor-not-allowed"
+                                        : isPrivate && !canJoinDirectly
+                                            ? "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600"
+                                            : "bg-primary"
                             )}
                         >
                             {isLive ? (
-                                <>
-                                    <Radio className="h-4 w-4" />
-                                    Join Room
-                                </>
+                                canJoinDirectly ? (
+                                    hasApprovedRequest ? (
+                                        <>
+                                            <CheckCircle className="h-4 w-4" />
+                                            Accepted! Join Now
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Radio className="h-4 w-4" />
+                                            Join Room
+                                        </>
+                                    )
+                                ) : hasPendingRequest ? (
+                                    <>
+                                        <Loader2 className="h-4 w-4 animate-spin" />
+                                        Request Pending
+                                    </>
+                                ) : (
+                                    <>
+                                        <UserPlus className="h-4 w-4" />
+                                        Ask to Join
+                                    </>
+                                )
                             ) : (
                                 <>
                                     <Clock className="h-4 w-4" />
                                     Remind Me
                                 </>
                             )}
-                            <ChevronRight className="h-4 w-4" />
+                            {(!hasPendingRequest || canJoinDirectly) && <ChevronRight className="h-4 w-4" />}
                         </Button>
                     </div>
                 </CardContent>
