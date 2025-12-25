@@ -17,7 +17,7 @@ export type ParticipantRole = 'host' | 'speaker' | 'listener';
 /**
  * Room visibility
  */
-export type RoomVisibility = 'public' | 'members' | 'private';
+export type RoomVisibility = 'public' | 'invite_only';
 
 /**
  * Room category/topic
@@ -64,13 +64,16 @@ export interface LiveRoom {
     speakers: RoomParticipant[];
     listeners: RoomParticipant[];
     totalParticipants: number;
-    maxParticipants?: number;
+    maxParticipants: number; // Max 20
     scheduledFor?: Date;
     startedAt?: Date;
     endedAt?: Date;
     createdAt: Date;
     isRecording: boolean;
     tags: string[];
+    // Access control
+    invitedUsers: string[];  // User IDs allowed to join invite-only rooms
+    bannedUsers: string[];   // User IDs banned from rejoining
     // Engagement metrics
     peakParticipants: number;
     handsRaisedCount: number;
@@ -106,10 +109,84 @@ export interface CreateRoomData {
     description?: string;
     categoryId?: string;
     visibility: RoomVisibility;
+    invitedUsers?: string[];  // Initial invites for invite-only rooms
     scheduledFor?: Date;
-    maxParticipants?: number;
+    maxParticipants?: number; // Default: 20, max: 20
     tags: string[];
     allowRecording: boolean;
+}
+
+// ============================================
+// Moderation Types
+// ============================================
+
+/**
+ * Moderation action types
+ */
+export type ModerationAction = 'muted' | 'demoted' | 'kicked' | 'banned';
+
+/**
+ * Moderation reason presets
+ */
+export type ModerationReason =
+    | 'disruptive_behavior'
+    | 'inappropriate_content'
+    | 'spam'
+    | 'harassment'
+    | 'off_topic'
+    | 'other';
+
+/**
+ * Moderation log entry for audit trail
+ */
+export interface ModerationLogEntry {
+    id: string;
+    roomId: string;
+    moderatorId: string;
+    moderatorName: string;
+    targetUserId: string;
+    targetUserName: string;
+    action: ModerationAction;
+    reason: ModerationReason;
+    customNote?: string;
+    timestamp: Date;
+}
+
+/**
+ * Moderation reason options for UI
+ */
+export const MODERATION_REASONS: { value: ModerationReason; label: string }[] = [
+    { value: 'disruptive_behavior', label: 'Disruptive Behavior' },
+    { value: 'inappropriate_content', label: 'Inappropriate Content' },
+    { value: 'spam', label: 'Spam' },
+    { value: 'harassment', label: 'Harassment' },
+    { value: 'off_topic', label: 'Off-Topic' },
+    { value: 'other', label: 'Other' },
+];
+
+// ============================================
+// Room Invites
+// ============================================
+
+/**
+ * Room invite status
+ */
+export type InviteStatus = 'pending' | 'accepted' | 'declined' | 'expired';
+
+/**
+ * Room invite record
+ */
+export interface RoomInvite {
+    id: string;
+    roomId: string;
+    roomTitle: string;
+    inviterId: string;
+    inviterName: string;
+    inviteeId: string;
+    inviteeName: string;
+    status: InviteStatus;
+    createdAt: Date;
+    expiresAt: Date;
 }
 
 /**
@@ -159,9 +236,11 @@ export const ROOM_REACTIONS = [
 // Default Room Settings
 // ============================================
 
+export const ROOM_MAX_PARTICIPANTS = 20;
+
 export const DEFAULT_ROOM_SETTINGS: Partial<CreateRoomData> = {
     visibility: 'public',
-    maxParticipants: 100,
+    maxParticipants: ROOM_MAX_PARTICIPANTS,
     tags: [],
     allowRecording: false,
 };

@@ -32,117 +32,15 @@ import {
     Sparkles,
     Zap,
     TrendingUp,
+    Globe,
+    Lock,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { useFeatureAccess } from '@/hooks/use-permissions';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
-// Mock data generator for rooms
-function generateMockRooms(): LiveRoom[] {
-    const now = new Date();
-
-    return [
-        {
-            id: 'room-1',
-            title: 'Weekly AMA: Ask the Founders Anything',
-            description: 'Join us for our weekly AMA session with the founding team.',
-            category: ROOM_CATEGORIES.find(c => c.id === 'ama'),
-            status: 'live',
-            visibility: 'public',
-            hostId: 'user-1',
-            hostName: 'Sarah Chen',
-            hostPhotoURL: undefined,
-            coHosts: ['user-2'],
-            speakers: [
-                { userId: 'user-1', displayName: 'Sarah Chen', role: 'host', isMuted: false, isSpeaking: true, speakingIntensity: 0.7, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
-                { userId: 'user-2', displayName: 'Marcus Johnson', role: 'speaker', isMuted: false, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
-                { userId: 'user-3', displayName: 'Emily Rodriguez', role: 'speaker', isMuted: true, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
-            ],
-            listeners: Array.from({ length: 42 }, (_, i) => ({
-                userId: `listener-${i}`,
-                displayName: `Listener ${i + 1}`,
-                role: 'listener' as const,
-                isMuted: true,
-                isSpeaking: false,
-                speakingIntensity: 0,
-                hasRaisedHand: i < 3,
-                joinedAt: new Date(),
-                isHost: false,
-            })),
-            totalParticipants: 45,
-            maxParticipants: 100,
-            startedAt: new Date(now.getTime() - 25 * 60 * 1000), // 25 mins ago
-            createdAt: new Date(),
-            isRecording: true,
-            tags: ['ama', 'founders', 'community'],
-            peakParticipants: 52,
-            handsRaisedCount: 12,
-            reactionsCount: 234,
-        },
-        {
-            id: 'room-2',
-            title: 'Evening Vibes: Chill Discussion',
-            description: 'A relaxed space to hang out and chat about anything.',
-            category: ROOM_CATEGORIES.find(c => c.id === 'general'),
-            status: 'live',
-            visibility: 'public',
-            hostId: 'user-4',
-            hostName: 'Alex Kim',
-            hostPhotoURL: undefined,
-            coHosts: [],
-            speakers: [
-                { userId: 'user-4', displayName: 'Alex Kim', role: 'host', isMuted: false, isSpeaking: true, speakingIntensity: 0.5, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
-                { userId: 'user-5', displayName: 'Jordan Taylor', role: 'speaker', isMuted: false, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: false },
-            ],
-            listeners: Array.from({ length: 18 }, (_, i) => ({
-                userId: `listener-2-${i}`,
-                displayName: `Listener ${i + 1}`,
-                role: 'listener' as const,
-                isMuted: true,
-                isSpeaking: false,
-                speakingIntensity: 0,
-                hasRaisedHand: false,
-                joinedAt: new Date(),
-                isHost: false,
-            })),
-            totalParticipants: 20,
-            maxParticipants: 50,
-            startedAt: new Date(now.getTime() - 45 * 60 * 1000),
-            createdAt: new Date(),
-            isRecording: false,
-            tags: ['chill', 'networking'],
-            peakParticipants: 28,
-            handsRaisedCount: 5,
-            reactionsCount: 87,
-        },
-        {
-            id: 'room-3',
-            title: 'Workshop: Building Your First App',
-            description: 'Learn the fundamentals of app development in this hands-on workshop.',
-            category: ROOM_CATEGORIES.find(c => c.id === 'workshop'),
-            status: 'scheduled',
-            visibility: 'public',
-            hostId: 'user-6',
-            hostName: 'Casey Morgan',
-            hostPhotoURL: undefined,
-            coHosts: [],
-            speakers: [
-                { userId: 'user-6', displayName: 'Casey Morgan', role: 'host', isMuted: true, isSpeaking: false, speakingIntensity: 0, hasRaisedHand: false, joinedAt: new Date(), isHost: true },
-            ],
-            listeners: [],
-            totalParticipants: 1,
-            maxParticipants: 30,
-            scheduledFor: new Date(now.getTime() + 2 * 60 * 60 * 1000), // 2 hours from now
-            createdAt: new Date(),
-            isRecording: false,
-            tags: ['workshop', 'coding', 'beginner'],
-            peakParticipants: 0,
-            handsRaisedCount: 0,
-            reactionsCount: 0,
-        },
-    ];
-}
 
 // Create Room Dialog
 function CreateRoomDialog({
@@ -157,6 +55,7 @@ function CreateRoomDialog({
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState('general');
+    const [visibility, setVisibility] = useState<'public' | 'invite_only'>('public');
     const [isCreating, setIsCreating] = useState(false);
 
     const handleCreate = async () => {
@@ -169,14 +68,16 @@ function CreateRoomDialog({
             title,
             description,
             categoryId: category,
-            visibility: 'public',
+            visibility,
             tags: [],
             allowRecording: false,
+            maxParticipants: 20, // Always 20
         });
 
         setIsCreating(false);
         setTitle('');
         setDescription('');
+        setVisibility('public');
         onOpenChange(false);
     };
 
@@ -191,7 +92,7 @@ function CreateRoomDialog({
                         Start a Live Room
                     </DialogTitle>
                     <DialogDescription>
-                        Create a space for real-time audio conversations
+                        Create a space for real-time audio conversations (max 20 participants)
                     </DialogDescription>
                 </DialogHeader>
 
@@ -218,6 +119,37 @@ function CreateRoomDialog({
                             onChange={(e) => setDescription(e.target.value)}
                             rows={3}
                         />
+                    </div>
+
+                    {/* Visibility Toggle */}
+                    <div className="space-y-3">
+                        <Label>Room Visibility</Label>
+                        <div className="flex gap-2">
+                            <Button
+                                type="button"
+                                variant={visibility === 'public' ? 'default' : 'outline'}
+                                onClick={() => setVisibility('public')}
+                                className="flex-1 gap-2"
+                            >
+                                <Globe className="h-4 w-4" />
+                                Public
+                            </Button>
+                            <Button
+                                type="button"
+                                variant={visibility === 'invite_only' ? 'default' : 'outline'}
+                                onClick={() => setVisibility('invite_only')}
+                                className="flex-1 gap-2"
+                            >
+                                <Lock className="h-4 w-4" />
+                                Invite Only
+                            </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            {visibility === 'public'
+                                ? 'Anyone can join this room'
+                                : 'Only invited users can join this room'
+                            }
+                        </p>
                     </div>
 
                     {/* Category */}
@@ -274,6 +206,9 @@ export default function RoomsLobbyPage() {
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('all');
     const [showCreateDialog, setShowCreateDialog] = useState(false);
+
+    // Check if user can create rooms
+    const { canEdit: canCreateRoom } = useFeatureAccess('Rooms');
 
     // Load rooms
     useEffect(() => {
@@ -399,14 +334,20 @@ export default function RoomsLobbyPage() {
                             </div>
                         </div>
 
-                        <Button
-                            size="lg"
-                            onClick={() => setShowCreateDialog(true)}
-                            className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl"
-                        >
-                            <Plus className="h-5 w-5" />
-                            Start a Room
-                        </Button>
+                        {canCreateRoom ? (
+                            <Button
+                                size="lg"
+                                onClick={() => setShowCreateDialog(true)}
+                                className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl"
+                            >
+                                <Plus className="h-5 w-5" />
+                                Start a Room
+                            </Button>
+                        ) : (
+                            <p className="text-white/80 text-sm max-w-[200px]">
+                                Join conversations started by moderators and hosts
+                            </p>
+                        )}
                     </div>
                 </div>
 
@@ -455,10 +396,12 @@ export default function RoomsLobbyPage() {
                             <p className="text-muted-foreground mb-4">
                                 {searchQuery
                                     ? 'Try a different search term'
-                                    : 'Be the first to start a conversation!'
+                                    : canCreateRoom
+                                        ? 'Be the first to start a conversation!'
+                                        : 'No conversations are happening right now. Check back later!'
                                 }
                             </p>
-                            {!searchQuery && (
+                            {!searchQuery && canCreateRoom && (
                                 <Button
                                     onClick={() => setShowCreateDialog(true)}
                                     className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"

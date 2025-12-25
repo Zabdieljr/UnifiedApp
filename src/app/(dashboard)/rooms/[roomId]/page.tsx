@@ -9,10 +9,14 @@ import {
     HandRaise,
     RoomControlsState,
     ROOM_CATEGORIES,
-    formatDuration
+    formatDuration,
+    ModerationReason,
 } from '@/types/rooms';
 import { ParticipantGrid } from '@/components/rooms/participant-grid';
 import { RoomControls } from '@/components/rooms/room-controls';
+import { InviteUsersDialog } from '@/components/rooms/invite-users-dialog';
+import { KickUserDialog } from '@/components/rooms/kick-user-dialog';
+import { ModerationLogSheet } from '@/components/rooms/moderation-log-sheet';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -49,6 +53,11 @@ import {
     sendRoomChatAction,
     raiseHandAction,
     promoteToSpeakerAction,
+    demoteToListenerAction,
+    muteParticipantAction,
+    removeParticipantAction,
+    inviteUserToRoomAction,
+    kickParticipantAction,
     sendReactionAction,
     RoomChatMessage,
 } from '@/app/actions/live-actions';
@@ -206,11 +215,16 @@ export default function RoomPage() {
         showParticipants: false,
         showChat: false,
     });
-
     // Determine user role in room
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
     const isHost = room?.hostId === currentUserId;
+
+    // Dialog states
+    const [showInviteDialog, setShowInviteDialog] = useState(false);
+    const [showKickDialog, setShowKickDialog] = useState(false);
+    const [showModerationLog, setShowModerationLog] = useState(false);
+    const [kickTargetUser, setKickTargetUser] = useState<{ id: string; name: string; photo?: string } | null>(null);
 
     // Track if we've joined
     const hasJoined = useRef(false);
@@ -380,6 +394,132 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, isHost, toast]);
 
+    const handleDemoteToListener = useCallback(async (targetUserId: string) => {
+        if (!user?.uid || !isHost) return;
+
+        const result = await demoteToListenerAction(roomId, targetUserId, user.uid);
+        if (result.success) {
+            toast({
+                title: 'Demoted to listener',
+                description: 'User is now a listener',
+            });
+            // Refetch room to update UI
+            const updatedRoom = await getRoomByIdAction(roomId);
+            if (updatedRoom) setRoom(updatedRoom);
+        } else {
+            toast({
+                title: 'Error',
+                description: result.error || 'Could not demote user',
+                variant: 'destructive',
+            });
+        }
+    }, [roomId, user?.uid, isHost, toast]);
+
+    const handleMuteParticipant = useCallback(async (targetUserId: string, mute: boolean) => {
+        if (!user?.uid || !isHost) return;
+
+        const result = await muteParticipantAction(roomId, targetUserId, user.uid, mute);
+        if (result.success) {
+            toast({
+                title: mute ? 'Participant muted' : 'Participant unmuted',
+                duration: 2000,
+            });
+            // Refetch room to update UI
+            const updatedRoom = await getRoomByIdAction(roomId);
+            if (updatedRoom) setRoom(updatedRoom);
+        } else {
+            toast({
+                title: 'Error',
+                description: result.error || 'Could not mute participant',
+                variant: 'destructive',
+            });
+        }
+    }, [roomId, user?.uid, isHost, toast]);
+
+    const handleRemoveParticipant = useCallback(async (targetUserId: string) => {
+        if (!user?.uid || !isHost) return;
+
+        // Find the user to kick
+        const targetSpeaker = room?.speakers.find(s => s.userId === targetUserId);
+        const targetListener = room?.listeners?.find(l => l.userId === targetUserId);
+        const target = targetSpeaker || targetListener;
+
+        if (target) {
+            setKickTargetUser({
+                id: targetUserId,
+                name: target.displayName,
+                photo: target.photoURL,
+            });
+            setShowKickDialog(true);
+        }
+    }, [room, user?.uid, isHost]);
+
+    const handleKickUser = useCallback(async (reason: ModerationReason, customNote?: string, ban?: boolean) => {
+        if (!user?.uid || !isHost || !kickTargetUser) return;
+
+        const result = await kickParticipantAction(
+            roomId,
+            kickTargetUser.id,
+            user.uid,
+            reason,
+            customNote,
+            ban
+        );
+
+        if (result.success) {
+            toast({
+                title: ban ? 'User banned' : 'User removed',
+                description: ban
+                    ? 'User has been removed and banned from the room'
+                    : 'User has been removed from the room',
+            });
+            // Refetch room to update UI
+            const updatedRoom = await getRoomByIdAction(roomId);
+            if (updatedRoom) {
+                setRoom(updatedRoom);
+                // Update hand raises
+                const raises = (updatedRoom.listeners || [])
+                    .filter((l: RoomParticipant) => l.hasRaisedHand)
+                    .map((l: RoomParticipant) => ({
+                        userId: l.userId,
+                        displayName: l.displayName,
+                        photoURL: l.photoURL,
+                        raisedAt: l.handRaisedAt || new Date(),
+                    }));
+                setHandRaises(raises);
+            }
+        } else {
+            toast({
+                title: 'Error',
+                description: result.error || 'Could not remove participant',
+                variant: 'destructive',
+            });
+        }
+        setKickTargetUser(null);
+    }, [roomId, user?.uid, isHost, kickTargetUser, toast]);
+
+    const handleInviteUser = useCallback(async (inviteeId: string) => {
+        if (!user?.uid || !isHost) return;
+
+        const result = await inviteUserToRoomAction(roomId, user.uid, inviteeId);
+        if (result.success) {
+            toast({
+                title: 'Invitation sent',
+                description: 'User can now join this room',
+                duration: 2000,
+            });
+            // Refetch room to update invitedUsers list
+            const updatedRoom = await getRoomByIdAction(roomId);
+            if (updatedRoom) setRoom(updatedRoom);
+        } else {
+            toast({
+                title: 'Error',
+                description: result.error || 'Could not invite user',
+                variant: 'destructive',
+            });
+        }
+    }, [roomId, user?.uid, isHost, toast]);
+
     const handleSendMessage = useCallback(async (content: string) => {
         if (!user?.uid) return;
 
@@ -463,6 +603,10 @@ export default function RoomPage() {
                             handRaises={handRaises}
                             isHost={isHost}
                             onPromoteToSpeaker={handlePromoteToSpeaker}
+                            onDemoteToListener={handleDemoteToListener}
+                            onMuteParticipant={handleMuteParticipant}
+                            onRemoveParticipant={handleRemoveParticipant}
+                            onInviteClick={() => setShowInviteDialog(true)}
                             currentUserId={currentUserId}
                         />
                     </div>
@@ -564,6 +708,36 @@ export default function RoomPage() {
                         </ScrollArea>
                     </SheetContent>
                 </Sheet>
+
+                {/* Invite Users Dialog */}
+                <InviteUsersDialog
+                    open={showInviteDialog}
+                    onOpenChange={setShowInviteDialog}
+                    onInvite={handleInviteUser}
+                    invitedUsers={room.invitedUsers || []}
+                    roomTitle={room.title}
+                />
+
+                {/* Kick User Dialog */}
+                {kickTargetUser && (
+                    <KickUserDialog
+                        open={showKickDialog}
+                        onOpenChange={(open) => {
+                            setShowKickDialog(open);
+                            if (!open) setKickTargetUser(null);
+                        }}
+                        onKick={handleKickUser}
+                        userName={kickTargetUser.name}
+                        userPhoto={kickTargetUser.photo}
+                    />
+                )}
+
+                {/* Moderation Log Sheet */}
+                <ModerationLogSheet
+                    open={showModerationLog}
+                    onOpenChange={setShowModerationLog}
+                    roomId={roomId}
+                />
             </div>
         </RoleBasedGuard>
     );
