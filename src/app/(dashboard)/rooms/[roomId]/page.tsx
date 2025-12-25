@@ -17,6 +17,7 @@ import { RoomControls } from '@/components/rooms/room-controls';
 import { InviteUsersDialog } from '@/components/rooms/invite-users-dialog';
 import { KickUserDialog } from '@/components/rooms/kick-user-dialog';
 import { ModerationLogSheet } from '@/components/rooms/moderation-log-sheet';
+import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -627,6 +628,18 @@ export default function RoomPage() {
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
                 />
+
+                {/* Join Requests Popover - only visible to host */}
+                {isHost && (
+                    <div className="fixed bottom-24 right-8 z-50">
+                        <JoinRequestsPopover
+                            roomId={roomId}
+                            hostId={room.hostId}
+                            currentUserId={currentUserId}
+                            isHost={isHost}
+                        />
+                    </div>
+                )}
 
                 {/* Chat Side Panel */}
                 <Sheet open={controls.showChat} onOpenChange={(open) => setControls(prev => ({ ...prev, showChat: open }))}>

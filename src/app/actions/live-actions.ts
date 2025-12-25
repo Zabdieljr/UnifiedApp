@@ -2,7 +2,7 @@
 
 import { adminDb } from '@/firebase/admin';
 import { LiveStream } from '@/types/live';
-import { LiveRoom, CreateRoomData, ROOM_MAX_PARTICIPANTS, ModerationReason, ModerationLogEntry } from '@/types/rooms';
+import { LiveRoom, CreateRoomData, ROOM_MAX_PARTICIPANTS, ModerationReason, ModerationLogEntry, JoinRequest } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
 
@@ -44,31 +44,98 @@ export async function getLiveStreamsAction(): Promise<LiveStream[]> {
 // Room Actions
 // ============================================
 
+// Helper to convert Firestore timestamps to plain Date objects
+function toDateSafe(ts: any): Date | undefined {
+    if (!ts) return undefined;
+    if (ts.toDate) return ts.toDate();
+    if (ts._seconds) return new Date(ts._seconds * 1000);
+    if (ts instanceof Date) return ts;
+    if (typeof ts === 'string') return new Date(ts);
+    return undefined;
+}
+
+// Helper to convert room data with all timestamps
+function convertRoomData(doc: FirebaseFirestore.DocumentSnapshot): LiveRoom {
+    const data = doc.data()!;
+    return {
+        id: doc.id,
+        ...data,
+        startedAt: toDateSafe(data.startedAt),
+        endedAt: toDateSafe(data.endedAt),
+        scheduledFor: toDateSafe(data.scheduledFor),
+        createdAt: toDateSafe(data.createdAt),
+        speakers: (data.speakers || []).map((s: any) => ({
+            ...s,
+            joinedAt: toDateSafe(s.joinedAt) || new Date(),
+            handRaisedAt: toDateSafe(s.handRaisedAt),
+        })),
+        listeners: (data.listeners || []).map((l: any) => ({
+            ...l,
+            joinedAt: toDateSafe(l.joinedAt) || new Date(),
+            handRaisedAt: toDateSafe(l.handRaisedAt),
+        })),
+    } as LiveRoom;
+}
+
 export async function getLiveRoomsAction(): Promise<LiveRoom[]> {
     try {
+        // Fetch all rooms and filter in code to avoid index requirements
         const snapshot = await adminDb
             .collection('rooms')
-            .where('status', 'in', ['live', 'scheduled'])
             .orderBy('createdAt', 'desc')
-            .limit(20)
+            .limit(50)
             .get();
 
         if (snapshot.empty) {
+            console.log('[getLiveRoomsAction] No rooms found in collection');
             return [];
         }
 
-        return snapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-                startedAt: data.startedAt?.toDate(),
-                scheduledFor: data.scheduledFor?.toDate(),
-                createdAt: data.createdAt?.toDate(),
-                // Map participants/listeners timestamps if needed, relying on UI to handle ISO string or Date object mismatch if types are loose
-                // Assuming types expect Date objects
-            } as any as LiveRoom;
+        const now = new Date();
+
+        const allRooms = snapshot.docs.map(doc => convertRoomData(doc));
+
+        // Filter to only live and scheduled rooms
+        const liveRooms = allRooms.filter(room =>
+            room.status === 'live' || room.status === 'scheduled'
+        );
+
+        // Identify stale rooms (live for more than 4 hours, or no timestamp = assume stale)
+        const staleRoomIds: string[] = [];
+        const activeRooms = liveRooms.filter(room => {
+            if (room.status === 'live') {
+                const startedAt = room.startedAt || room.createdAt;
+                if (!startedAt) {
+                    // No timestamp - treat as stale
+                    staleRoomIds.push(room.id);
+                    console.log(`[getLiveRoomsAction] Room ${room.id} has no timestamp, marking as stale`);
+                    return false;
+                }
+                const age = now.getTime() - new Date(startedAt).getTime();
+                // 4 hours max
+                if (age > 4 * 60 * 60 * 1000) {
+                    staleRoomIds.push(room.id);
+                    console.log(`[getLiveRoomsAction] Room ${room.id} is ${Math.round(age / 3600000)}h old, marking as stale`);
+                    return false; // Filter out stale rooms
+                }
+            }
+            return true;
         });
+
+        // Clean up stale rooms in the background
+        if (staleRoomIds.length > 0) {
+            console.log(`[getLiveRoomsAction] Marking ${staleRoomIds.length} stale rooms as ended`);
+            // Don't await - do this in background
+            Promise.all(staleRoomIds.map(id =>
+                adminDb.collection('rooms').doc(id).update({
+                    status: 'ended',
+                    endedAt: new Date(),
+                })
+            )).catch(err => console.error('[getLiveRoomsAction] Error cleaning up stale rooms:', err));
+        }
+
+        console.log(`[getLiveRoomsAction] Found ${activeRooms.length} active rooms (${liveRooms.length - activeRooms.length} stale filtered out)`);
+        return activeRooms;
     } catch (error) {
         console.error('[getLiveRoomsAction] Error:', error);
         return [];
@@ -155,30 +222,13 @@ export async function getRoomByIdAction(roomId: string): Promise<LiveRoom | null
             return null;
         }
 
-        const data = doc.data()!;
-        return {
-            id: doc.id,
-            ...data,
-            startedAt: data.startedAt?.toDate(),
-            endedAt: data.endedAt?.toDate(),
-            scheduledFor: data.scheduledFor?.toDate(),
-            createdAt: data.createdAt?.toDate(),
-            speakers: (data.speakers || []).map((s: any) => ({
-                ...s,
-                joinedAt: s.joinedAt?.toDate?.() || new Date(s.joinedAt),
-                handRaisedAt: s.handRaisedAt?.toDate?.() || undefined,
-            })),
-            listeners: (data.listeners || []).map((l: any) => ({
-                ...l,
-                joinedAt: l.joinedAt?.toDate?.() || new Date(l.joinedAt),
-                handRaisedAt: l.handRaisedAt?.toDate?.() || undefined,
-            })),
-        } as LiveRoom;
+        return convertRoomData(doc);
     } catch (error) {
         console.error('[getRoomByIdAction] Error:', error);
         return null;
     }
 }
+
 
 export async function joinRoomAction(roomId: string, userId: string): Promise<{ success: boolean; error?: string }> {
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
@@ -913,5 +963,161 @@ export async function unbanUserAction(
     } catch (error: any) {
         console.error('[unbanUserAction] Error:', error);
         return { success: false, error: error.message };
+    }
+}
+
+// ============================================
+// Join Request Actions (for private rooms)
+// ============================================
+
+export async function requestToJoinRoomAction(
+    roomId: string,
+    userId: string
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId) {
+        return { success: false, error: 'Room ID and User ID required' };
+    }
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+
+        if (!roomDoc.exists) {
+            return { success: false, error: 'Room not found' };
+        }
+
+        const roomData = roomDoc.data()!;
+
+        // Check if room is invite-only
+        if (roomData.visibility !== 'invite_only') {
+            return { success: false, error: 'This room does not require join requests' };
+        }
+
+        // Check if user is already invited
+        if ((roomData.invitedUsers || []).includes(userId)) {
+            return { success: false, error: 'You are already invited to this room' };
+        }
+
+        // Check if user is banned
+        if ((roomData.bannedUsers || []).includes(userId)) {
+            return { success: false, error: 'You are banned from this room' };
+        }
+
+        // Check if user already has a pending request
+        const existingRequests = roomData.joinRequests || [];
+        if (existingRequests.some((r: any) => r.userId === userId && r.status === 'pending')) {
+            return { success: false, error: 'You already have a pending request' };
+        }
+
+        // Get user info
+        const userDoc = await adminDb.collection('users').doc(userId).get();
+        const userData = userDoc.exists ? userDoc.data() : null;
+
+        const newRequest: JoinRequest = {
+            userId,
+            displayName: userData?.displayName || userData?.name || 'Unknown User',
+            photoURL: userData?.photoURL || userData?.avatarUrl,
+            requestedAt: new Date(),
+            status: 'pending',
+        };
+
+        await roomRef.update({
+            joinRequests: FieldValue.arrayUnion(newRequest),
+        });
+
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[requestToJoinRoomAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function respondToJoinRequestAction(
+    roomId: string,
+    hostId: string,
+    requestUserId: string,
+    approve: boolean
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !hostId || !requestUserId) {
+        return { success: false, error: 'Room ID, Host ID, and Request User ID required' };
+    }
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+
+        if (!roomDoc.exists) {
+            return { success: false, error: 'Room not found' };
+        }
+
+        const roomData = roomDoc.data()!;
+
+        // Verify requester is host
+        if (roomData.hostId !== hostId) {
+            return { success: false, error: 'Only the host can respond to join requests' };
+        }
+
+        // Find the pending request
+        const joinRequests = roomData.joinRequests || [];
+        const requestIndex = joinRequests.findIndex(
+            (r: any) => r.userId === requestUserId && r.status === 'pending'
+        );
+
+        if (requestIndex === -1) {
+            return { success: false, error: 'Join request not found' };
+        }
+
+        // Update request status and optionally add to invited users
+        const updatedRequests = [...joinRequests];
+        updatedRequests[requestIndex] = {
+            ...updatedRequests[requestIndex],
+            status: approve ? 'approved' : 'denied',
+        };
+
+        const updateData: any = {
+            joinRequests: updatedRequests,
+        };
+
+        if (approve) {
+            // Add user to invited list so they can join
+            updateData.invitedUsers = FieldValue.arrayUnion(requestUserId);
+        }
+
+        await roomRef.update(updateData);
+
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[respondToJoinRequestAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function getJoinRequestsAction(
+    roomId: string
+): Promise<JoinRequest[]> {
+    if (!roomId) return [];
+
+    try {
+        const roomDoc = await adminDb.collection('rooms').doc(roomId).get();
+
+        if (!roomDoc.exists) {
+            return [];
+        }
+
+        const roomData = roomDoc.data()!;
+        const requests = (roomData.joinRequests || []) as any[];
+
+        // Return only pending requests and convert timestamps
+        return requests
+            .filter((r: any) => r.status === 'pending')
+            .map((r: any) => ({
+                ...r,
+                requestedAt: toDateSafe(r.requestedAt) || new Date(),
+            }));
+    } catch (error) {
+        console.error('[getJoinRequestsAction] Error:', error);
+        return [];
     }
 }

@@ -419,7 +419,33 @@ export default function RoomsLobbyPage() {
                                 <RoomCard
                                     key={room.id}
                                     room={room}
+                                    currentUserId={user?.uid}
                                     onJoin={() => handleJoinRoom(room.id)}
+                                    onRequestJoin={async () => {
+                                        if (!user?.uid) return;
+                                        try {
+                                            const { requestToJoinRoomAction } = await import('@/app/actions/live-actions');
+                                            const result = await requestToJoinRoomAction(room.id, user.uid);
+                                            if (result.success) {
+                                                toast({
+                                                    title: 'Request sent!',
+                                                    description: 'The host will be notified of your request to join.',
+                                                });
+                                            } else {
+                                                toast({
+                                                    title: 'Could not send request',
+                                                    description: result.error || 'Please try again',
+                                                    variant: 'destructive',
+                                                });
+                                            }
+                                        } catch (err) {
+                                            toast({
+                                                title: 'Error',
+                                                description: 'Failed to send join request',
+                                                variant: 'destructive',
+                                            });
+                                        }
+                                    }}
                                 />
                             ))}
                         </AnimatePresence>

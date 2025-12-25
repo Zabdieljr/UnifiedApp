@@ -74,6 +74,7 @@ export interface LiveRoom {
     // Access control
     invitedUsers: string[];  // User IDs allowed to join invite-only rooms
     bannedUsers: string[];   // User IDs banned from rejoining
+    joinRequests?: JoinRequest[]; // Pending join requests for private rooms
     // Engagement metrics
     peakParticipants: number;
     handsRaisedCount: number;
@@ -99,6 +100,17 @@ export interface HandRaise {
     photoURL?: string;
     raisedAt: Date;
     topic?: string; // What they want to speak about
+}
+
+/**
+ * Join request for private rooms
+ */
+export interface JoinRequest {
+    userId: string;
+    displayName: string;
+    photoURL?: string;
+    requestedAt: Date;
+    status: 'pending' | 'approved' | 'denied';
 }
 
 /**
