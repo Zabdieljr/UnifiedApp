@@ -973,7 +973,7 @@ export async function unbanUserAction(
 export async function requestToJoinRoomAction(
     roomId: string,
     userId: string
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string; alreadyInvited?: boolean }> {
     if (!roomId || !userId) {
         return { success: false, error: 'Room ID and User ID required' };
     }
@@ -993,9 +993,9 @@ export async function requestToJoinRoomAction(
             return { success: false, error: 'This room does not require join requests' };
         }
 
-        // Check if user is already invited
+        // Check if user is already invited - they can join directly
         if ((roomData.invitedUsers || []).includes(userId)) {
-            return { success: false, error: 'You are already invited to this room' };
+            return { success: true, alreadyInvited: true };
         }
 
         // Check if user is banned

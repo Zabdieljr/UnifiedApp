@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, db } from '@/firebase';
+import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { LiveRoom, RoomParticipant, ROOM_CATEGORIES, CreateRoomData } from '@/types/rooms';
 import { RoomCard } from '@/components/rooms/room-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -210,7 +211,7 @@ export default function RoomsLobbyPage() {
     // Check if user can create rooms
     const { canEdit: canCreateRoom } = useFeatureAccess('Rooms');
 
-    // Load rooms
+    // Load rooms initially with server action, then subscribe to real-time updates
     useEffect(() => {
         const loadRooms = async () => {
             setIsLoading(true);
@@ -225,6 +226,54 @@ export default function RoomsLobbyPage() {
             }
         };
         loadRooms();
+
+        // Subscribe to real-time updates for rooms
+        // Simple query to avoid complex index requirements (sorting done client-side)
+        const roomsQuery = query(
+            collection(db, 'rooms'),
+            where('status', 'in', ['live', 'scheduled'])
+        );
+
+        const unsubscribe = onSnapshot(roomsQuery, (snapshot) => {
+            const updatedRooms = snapshot.docs.map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    ...data,
+                    startedAt: data.startedAt?.toDate?.() || data.startedAt,
+                    endedAt: data.endedAt?.toDate?.() || data.endedAt,
+                    scheduledFor: data.scheduledFor?.toDate?.() || data.scheduledFor,
+                    createdAt: data.createdAt?.toDate?.() || data.createdAt,
+                    speakers: (data.speakers || []).map((s: any) => ({
+                        ...s,
+                        joinedAt: s.joinedAt?.toDate?.() || s.joinedAt || new Date(),
+                        handRaisedAt: s.handRaisedAt?.toDate?.() || s.handRaisedAt,
+                    })),
+                    listeners: (data.listeners || []).map((l: any) => ({
+                        ...l,
+                        joinedAt: l.joinedAt?.toDate?.() || l.joinedAt || new Date(),
+                        handRaisedAt: l.handRaisedAt?.toDate?.() || l.handRaisedAt,
+                    })),
+                    joinRequests: (data.joinRequests || []).map((r: any) => ({
+                        ...r,
+                        requestedAt: r.requestedAt?.toDate?.() || r.requestedAt || new Date(),
+                    })),
+                } as LiveRoom;
+            });
+
+            // Sort by createdAt descending (client-side to bypass index requirement)
+            updatedRooms.sort((a, b) => {
+                const timeA = a.createdAt instanceof Date ? a.createdAt.getTime() : 0;
+                const timeB = b.createdAt instanceof Date ? b.createdAt.getTime() : 0;
+                return timeB - timeA;
+            });
+
+            setRooms(updatedRooms);
+        }, (error) => {
+            console.error('Error listening to rooms:', error);
+        });
+
+        return () => unsubscribe();
     }, []);
 
     // Filter rooms
@@ -427,10 +476,20 @@ export default function RoomsLobbyPage() {
                                             const { requestToJoinRoomAction } = await import('@/app/actions/live-actions');
                                             const result = await requestToJoinRoomAction(room.id, user.uid);
                                             if (result.success) {
-                                                toast({
-                                                    title: 'Request sent!',
-                                                    description: 'The host will be notified of your request to join.',
-                                                });
+                                                // Check if user was already invited (approved)
+                                                if (result.alreadyInvited) {
+                                                    toast({
+                                                        title: 'You\'re approved!',
+                                                        description: 'Joining the room now...',
+                                                    });
+                                                    router.push(`/rooms/${room.id}`);
+                                                } else {
+                                                    toast({
+                                                        title: 'Request sent!',
+                                                        description: 'The host will be notified of your request to join.',
+                                                    });
+                                                }
+                                                // Real-time subscription will update the UI automatically
                                             } else {
                                                 toast({
                                                     title: 'Could not send request',

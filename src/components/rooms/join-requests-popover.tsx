@@ -43,10 +43,9 @@ export function JoinRequestsPopover({
         return null;
     }
 
-    // Fetch join requests
+    // Fetch join requests on mount and poll
     useEffect(() => {
         const fetchRequests = async () => {
-            setIsLoading(true);
             try {
                 const data = await getJoinRequestsAction(roomId);
                 setRequests(data);
@@ -56,19 +55,14 @@ export function JoinRequestsPopover({
             setIsLoading(false);
         };
 
-        if (open) {
-            fetchRequests();
-        }
+        // Fetch immediately
+        fetchRequests();
 
-        // Poll for new requests every 10 seconds when popover is open
-        const interval = setInterval(() => {
-            if (open) {
-                getJoinRequestsAction(roomId).then(setRequests).catch(console.error);
-            }
-        }, 10000);
+        // Poll for new requests every 5 seconds
+        const interval = setInterval(fetchRequests, 5000);
 
         return () => clearInterval(interval);
-    }, [roomId, open]);
+    }, [roomId]);
 
     const handleRespond = useCallback(async (userId: string, approve: boolean) => {
         if (!currentUserId) return;
@@ -96,22 +90,34 @@ export function JoinRequestsPopover({
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="relative h-10 w-10 rounded-xl"
+                <motion.div
+                    animate={pendingCount > 0 ? { scale: [1, 1.02, 1] } : {}}
+                    transition={{ duration: 1.5, repeat: Infinity }}
                 >
-                    <Bell className="h-5 w-5" />
-                    {pendingCount > 0 && (
-                        <motion.span
-                            initial={{ scale: 0 }}
-                            animate={{ scale: 1 }}
-                            className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-amber-500 text-white text-xs flex items-center justify-center font-bold"
-                        >
-                            {pendingCount}
-                        </motion.span>
-                    )}
-                </Button>
+                    <Button
+                        variant={pendingCount > 0 ? "default" : "secondary"}
+                        className={cn(
+                            "relative gap-2 h-12 px-4 rounded-xl shadow-lg",
+                            pendingCount > 0 && "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white"
+                        )}
+                    >
+                        <Bell className={cn("h-5 w-5", pendingCount > 0 && "animate-bounce")} />
+                        {pendingCount > 0 ? (
+                            <span className="font-semibold">{pendingCount} Request{pendingCount > 1 ? 's' : ''}</span>
+                        ) : (
+                            <span className="text-sm">Join Requests</span>
+                        )}
+                        {pendingCount > 0 && (
+                            <motion.span
+                                initial={{ scale: 0 }}
+                                animate={{ scale: 1 }}
+                                className="absolute -top-2 -right-2 h-6 w-6 rounded-full bg-red-500 text-white text-xs flex items-center justify-center font-bold ring-2 ring-background"
+                            >
+                                {pendingCount}
+                            </motion.span>
+                        )}
+                    </Button>
+                </motion.div>
             </PopoverTrigger>
             <PopoverContent
                 className="w-80 p-0"

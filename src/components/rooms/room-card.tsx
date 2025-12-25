@@ -18,6 +18,7 @@ import {
     Lock,
     UserPlus,
     Loader2,
+    CheckCircle,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -175,7 +176,11 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
     const hasPendingRequest = Boolean(currentUserId && (room.joinRequests || []).some(
         r => r.userId === currentUserId && r.status === 'pending'
     ));
-    const canJoinDirectly = !isPrivate || isInvited || currentUserId === room.hostId;
+    const hasApprovedRequest = Boolean(currentUserId && (room.joinRequests || []).some(
+        r => r.userId === currentUserId && r.status === 'approved'
+    ));
+    // Can join if: not private, OR invited, OR host, OR just approved
+    const canJoinDirectly = !isPrivate || isInvited || currentUserId === room.hostId || hasApprovedRequest;
     const activeSpeakers = room.speakers.filter(s => s.isSpeaking);
     const displayParticipants = [...room.speakers, ...room.listeners.slice(0, 3)];
 
@@ -307,7 +312,9 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                             className={cn(
                                 "gap-2",
                                 isLive && canJoinDirectly
-                                    ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
+                                    ? hasApprovedRequest
+                                        ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 ring-2 ring-green-400 ring-offset-2 ring-offset-background animate-pulse"
+                                        : "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
                                     : hasPendingRequest
                                         ? "bg-muted text-muted-foreground cursor-not-allowed"
                                         : isPrivate && !canJoinDirectly
@@ -317,10 +324,17 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                         >
                             {isLive ? (
                                 canJoinDirectly ? (
-                                    <>
-                                        <Radio className="h-4 w-4" />
-                                        Join Room
-                                    </>
+                                    hasApprovedRequest ? (
+                                        <>
+                                            <CheckCircle className="h-4 w-4" />
+                                            Accepted! Join Now
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Radio className="h-4 w-4" />
+                                            Join Room
+                                        </>
+                                    )
                                 ) : hasPendingRequest ? (
                                     <>
                                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -338,7 +352,7 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                                     Remind Me
                                 </>
                             )}
-                            {!hasPendingRequest && <ChevronRight className="h-4 w-4" />}
+                            {(!hasPendingRequest || canJoinDirectly) && <ChevronRight className="h-4 w-4" />}
                         </Button>
                     </div>
                 </CardContent>
