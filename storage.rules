@@ -57,5 +57,10 @@ service firebase.storage {
     match /ingredients/{allPaths=**} {
       allow write: if request.auth != null;
     }
+
+    // Brand assets (logos, favicons)
+    match /brand/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
   }
 }

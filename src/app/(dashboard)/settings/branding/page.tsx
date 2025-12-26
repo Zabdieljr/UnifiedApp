@@ -1,10 +1,13 @@
 'use client';
 
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
-import { BrandProvider, useBrand } from '@/context/brand-context';
+import { useBrand } from '@/context/brand-context';
 import { ThemeEditor } from '@/components/branding/theme-editor';
 import { LogoUploader } from '@/components/branding/logo-uploader';
 import { TerminologyEditor } from '@/components/branding/terminology-editor';
+import { TypographyEditor } from '@/components/branding/typography-editor';
+import { IdentityEditor } from '@/components/branding/identity-editor';
+import { LoginPageEditor } from '@/components/branding/login-page-editor';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -138,9 +141,70 @@ function BrandingPageContent() {
             </div>
 
             {/* Content sections */}
-            <ThemeEditor />
-            <LogoUploader />
-            <TerminologyEditor />
+            <div className="grid gap-8 lg:grid-cols-[1fr,300px]">
+                <div className="space-y-8">
+                    {/* Identity Section */}
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-lg font-semibold text-foreground/80">
+                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-xs text-primary">1</span>
+                            Brand Identity
+                        </div>
+                        <IdentityEditor />
+                        <LogoUploader />
+                    </div>
+
+                    {/* Visual Style Section */}
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-lg font-semibold text-foreground/80">
+                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-xs text-primary">2</span>
+                            Visual Style
+                        </div>
+                        <ThemeEditor />
+                        <TypographyEditor />
+                    </div>
+
+                    {/* Terminology Section */}
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-lg font-semibold text-foreground/80">
+                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-xs text-primary">3</span>
+                            Language
+                        </div>
+                        <TerminologyEditor />
+                    </div>
+
+                    {/* Login Page Section */}
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-lg font-semibold text-foreground/80">
+                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-xs text-primary">4</span>
+                            Login Page
+                        </div>
+                        <LoginPageEditor />
+                    </div>
+                </div>
+
+                {/* Sidebar / Quick Nav (Optional, for now just empty or could hold helper tips) */}
+                <div className="hidden lg:block space-y-6">
+                    <div className="sticky top-6">
+                        <div className="rounded-xl border bg-card p-6 space-y-4">
+                            <h3 className="font-semibold">Quick Tips</h3>
+                            <ul className="space-y-3 text-sm text-muted-foreground">
+                                <li className="flex gap-2">
+                                    <Sparkles className="h-4 w-4 shrink-0 text-amber-500" />
+                                    Use the Magic Wand in Theme Editor to auto-generate colors from your primary brand color.
+                                </li>
+                                <li className="flex gap-2">
+                                    <Palette className="h-4 w-4 shrink-0 text-violet-500" />
+                                    Check both Light and Dark modes to ensure your colors work everywhere.
+                                </li>
+                                <li className="flex gap-2">
+                                    <Loader2 className="h-4 w-4 shrink-0 text-blue-500" />
+                                    Don't forget to save your changes!
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             {/* Floating save button (visible when scrolling) */}
             {isDirty && (
@@ -166,10 +230,8 @@ function BrandingPageContent() {
 
 export default function BrandingPage() {
     return (
-        <RoleBasedGuard allowedRoles={['Admin']}>
-            <BrandProvider>
-                <BrandingPageContent />
-            </BrandProvider>
+        <RoleBasedGuard feature="Branding" requiredPermission="view">
+            <BrandingPageContent />
         </RoleBasedGuard>
     );
 }

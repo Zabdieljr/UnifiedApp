@@ -18,6 +18,8 @@ interface BrandContextValue {
     updateBrand: (updates: Partial<BrandConfig>) => Promise<void>;
     updateTheme: (updates: Partial<BrandConfig['theme']>) => Promise<void>;
     updateColors: (colors: Partial<ColorPalette>) => Promise<void>;
+    updateTypography: (typography: Partial<BrandConfig['theme']['typography']>) => void;
+    updateShape: (shape: Partial<BrandConfig['theme']['shape']>) => void;
     applyPreset: (presetName: string) => void;
     resetToDefault: () => Promise<void>;
     isDirty: boolean;
@@ -224,6 +226,34 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         }));
     }, []);
 
+    // Update typography
+    const updateTypography = useCallback((typography: Partial<BrandConfig['theme']['typography']>) => {
+        setBrand(prev => ({
+            ...prev,
+            theme: {
+                ...prev.theme,
+                typography: {
+                    ...prev.theme.typography,
+                    ...typography,
+                },
+            },
+        }));
+    }, []);
+
+    // Update shape
+    const updateShape = useCallback((shape: Partial<BrandConfig['theme']['shape']>) => {
+        setBrand(prev => ({
+            ...prev,
+            theme: {
+                ...prev.theme,
+                shape: {
+                    ...prev.theme.shape,
+                    ...shape,
+                },
+            },
+        }));
+    }, []);
+
     // Apply a preset theme
     const applyPreset = useCallback((presetName: string) => {
         // Import dynamically to avoid circular dependency
@@ -280,11 +310,13 @@ export function BrandProvider({ children }: { children: React.ReactNode }) {
         updateBrand,
         updateTheme,
         updateColors,
+        updateTypography,
+        updateShape,
         applyPreset,
         resetToDefault,
         isDirty,
         saveBrand,
-    }), [brand, isLoading, error, updateBrand, updateTheme, updateColors, applyPreset, resetToDefault, isDirty, saveBrand]);
+    }), [brand, isLoading, error, updateBrand, updateTheme, updateColors, updateTypography, updateShape, applyPreset, resetToDefault, isDirty, saveBrand]);
 
     return (
         <BrandContext.Provider value={value}>

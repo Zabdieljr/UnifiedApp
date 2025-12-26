@@ -86,6 +86,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Admin",
     items: [
+      { href: '/settings/branding', label: 'Branding', icon: Leaf, permission: 'Branding' },
       { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Moderation' },
       { href: '/users', label: 'Users', icon: Users, permission: 'Users' },
       { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'Users' },
