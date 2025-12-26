@@ -493,7 +493,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                         ref={remoteVideoRef}
                         autoPlay
                         playsInline
-                        className="w-full h-full object-contain"
+                        className="max-w-full max-h-full object-contain"
                     />
                 ) : (
                     <div className="text-center space-y-6">
@@ -606,7 +606,8 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                             });
                         }}
                         onTick={(seconds) => setElapsedTime(seconds)}
-                        compact
+                        displayMode="mini"
+                        expandable={true}
                     />
                 </div>
             )}
