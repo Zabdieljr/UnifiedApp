@@ -493,7 +493,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                         ref={remoteVideoRef}
                         autoPlay
                         playsInline
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain"
                     />
                 ) : (
                     <div className="text-center space-y-6">
@@ -593,9 +593,9 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                 </div>
             </div>
 
-            {/* Session Timer - positioned bottom left */}
+            {/* Session Timer - positioned bottom left, compact on mobile */}
             {status === 'connected' && (
-                <div className="absolute bottom-28 left-4 z-20">
+                <div className="absolute bottom-28 left-4 z-20 max-w-[calc(100vw-8rem)] sm:max-w-none">
                     <SessionTimer
                         bookedDuration={consultation.duration || consultation.durationMinutes || 30}
                         startTime={sessionStartTime}
@@ -606,7 +606,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                             });
                         }}
                         onTick={(seconds) => setElapsedTime(seconds)}
-                        compact={false}
+                        compact
                     />
                 </div>
             )}
