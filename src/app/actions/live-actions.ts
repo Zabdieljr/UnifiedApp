@@ -74,6 +74,11 @@ function convertRoomData(doc: FirebaseFirestore.DocumentSnapshot): LiveRoom {
             joinedAt: toDateSafe(l.joinedAt) || new Date(),
             handRaisedAt: toDateSafe(l.handRaisedAt),
         })),
+        // Convert joinRequests timestamps to plain Date objects
+        joinRequests: (data.joinRequests || []).map((r: any) => ({
+            ...r,
+            requestedAt: toDateSafe(r.requestedAt) || new Date(),
+        })),
     } as LiveRoom;
 }
 

@@ -91,15 +91,15 @@ export function SessionTimer({
     if (compact) {
         return (
             <div className={cn(
-                "flex items-center gap-2 font-mono text-sm",
-                isOvertime && "text-red-500",
-                isWarning && !isOvertime && "text-amber-500",
-                !isWarning && !isOvertime && "text-white"
+                "inline-flex items-center gap-1.5 font-mono text-xs px-2.5 py-1.5 rounded-full backdrop-blur-md",
+                isOvertime && "bg-red-500/20 text-red-400 border border-red-500/30",
+                isWarning && !isOvertime && "bg-amber-500/20 text-amber-400 border border-amber-500/30",
+                !isWarning && !isOvertime && "bg-zinc-900/80 text-white border border-zinc-700/50"
             )}>
-                <Clock className="h-4 w-4" />
-                <span>{formatTime(showRemaining ? remainingSeconds : elapsedSeconds)}</span>
+                <Clock className="h-3 w-3" />
+                <span className="font-semibold">{formatTime(showRemaining ? remainingSeconds : elapsedSeconds)}</span>
                 {isWarning && !isOvertime && (
-                    <AlertTriangle className="h-4 w-4 animate-pulse" />
+                    <AlertTriangle className="h-3 w-3 animate-pulse" />
                 )}
             </div>
         );
