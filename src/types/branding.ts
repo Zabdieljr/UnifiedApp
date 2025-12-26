@@ -92,6 +92,28 @@ export interface FooterColumn {
     links: { id: string; label: string; href: string }[];
 }
 
+// Login page configuration
+export interface LoginPageConfig {
+    layout: 'centered' | 'split-left' | 'split-right';
+    backgroundType: 'gradient' | 'image';
+    backgroundImage?: string;
+    gradientFrom?: string;
+    gradientTo?: string;
+    animationType?: 'none' | 'floating' | 'pulse' | 'kenburns' | 'shimmer' | 'particles';
+    overlayOpacity?: number; // 0-100
+    welcomeText?: string;
+    showTagline?: boolean;
+    showBrandingOnImage?: boolean; // Show logo/name on top of image
+    // Form-side logo options
+    showFormLogo?: boolean;
+    logoSize?: 'small' | 'medium' | 'large' | 'xlarge';
+    logoAnimation?: 'none' | 'bounce' | 'pulse' | 'spin' | 'float';
+    // Image fitting options
+    imageFit?: 'cover' | 'contain' | 'fill' | 'none';
+    imagePosition?: 'center' | 'top' | 'bottom' | 'left' | 'right';
+    imageScale?: number; // 50-200 (percentage zoom)
+}
+
 // Complete brand configuration
 export interface BrandConfig {
     id: string;
@@ -100,6 +122,7 @@ export interface BrandConfig {
     terminology: CustomTerminology;
     socialLinks: SocialLinks;
     footer: FooterConfig;
+    loginPage: LoginPageConfig;
     createdAt?: { seconds: number; nanoseconds: number };
     updatedAt?: { seconds: number; nanoseconds: number };
 }
@@ -243,6 +266,23 @@ export const DEFAULT_BRAND_CONFIG: BrandConfig = {
         showPoweredBy: true,
         copyright: '© {year} All rights reserved.',
         columns: [],
+    },
+    loginPage: {
+        layout: 'split-right',
+        backgroundType: 'gradient',
+        gradientFrom: '#8B5CF6',
+        gradientTo: '#D8B4FE',
+        animationType: 'floating',
+        overlayOpacity: 0,
+        welcomeText: 'Welcome Back',
+        showTagline: true,
+        showBrandingOnImage: false,
+        showFormLogo: true,
+        logoSize: 'medium',
+        logoAnimation: 'float',
+        imageFit: 'contain',
+        imagePosition: 'center',
+        imageScale: 100,
     },
 };
 

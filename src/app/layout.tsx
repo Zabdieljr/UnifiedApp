@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase';
 import { ThemeProvider } from '@/components/theme-provider';
 import { BrandProvider } from '@/context/brand-context';
+import { FontLoader } from '@/components/branding/font-loader';
 
 export const metadata: Metadata = {
   title: 'BEZA UnifiedAPP',
@@ -32,6 +33,7 @@ export default function RootLayout({
         >
           <FirebaseClientProvider>
             <BrandProvider>
+              <FontLoader />
               {children}
             </BrandProvider>
           </FirebaseClientProvider>
