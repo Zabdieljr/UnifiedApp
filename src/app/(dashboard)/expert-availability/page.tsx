@@ -2,22 +2,33 @@
 
 import { useState, useEffect } from 'react';
 import { useUser } from '@/firebase';
-import { AvailabilitySlot } from '@/types/video-consultation';
+import { AvailabilitySlot, DateOverride, VacationPeriod } from '@/types/video-consultation';
 import {
     getExpertAvailabilityAction,
-    setExpertAvailabilityAction
+    setExpertAvailabilityAction,
+    addDateOverrideAction,
+    removeDateOverrideAction,
+    addVacationPeriodAction,
+    removeVacationPeriodAction,
+    toggleAcceptingBookingsAction,
+    updateBufferTimeAction
 } from '@/app/actions/availability-actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from '@/components/ui/dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { useToast } from '@/hooks/use-toast';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { format, parseISO, isAfter, isBefore } from 'date-fns';
 import {
     Calendar,
     Clock,
@@ -27,6 +38,11 @@ import {
     Trash2,
     CheckCircle,
     AlertCircle,
+    CalendarOff,
+    Palmtree,
+    Power,
+    X,
+    CalendarDays,
 } from 'lucide-react';
 
 const DAYS_OF_WEEK = [
@@ -67,9 +83,21 @@ export default function ExpertAvailabilityPage() {
         }))
     );
 
-    // Buffer time between sessions
+    // Enhanced scheduling state
     const [bufferMinutes, setBufferMinutes] = useState(15);
+    const [acceptingBookings, setAcceptingBookings] = useState(true);
+    const [dateOverrides, setDateOverrides] = useState<DateOverride[]>([]);
+    const [vacationPeriods, setVacationPeriods] = useState<VacationPeriod[]>([]);
     const [timezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+    // Dialog states
+    const [showDateBlockerDialog, setShowDateBlockerDialog] = useState(false);
+    const [showVacationDialog, setShowVacationDialog] = useState(false);
+    const [selectedBlockDate, setSelectedBlockDate] = useState<Date | undefined>();
+    const [blockReason, setBlockReason] = useState('');
+    const [vacationStart, setVacationStart] = useState<Date | undefined>();
+    const [vacationEnd, setVacationEnd] = useState<Date | undefined>();
+    const [vacationReason, setVacationReason] = useState('');
 
     useEffect(() => {
         async function load() {
@@ -77,8 +105,9 @@ export default function ExpertAvailabilityPage() {
 
             try {
                 const result = await getExpertAvailabilityAction(user.uid);
+
+                // Load availability
                 if (result.availability && result.availability.length > 0) {
-                    // Convert flat slots to grouped by day
                     const grouped = DAYS_OF_WEEK.map(day => {
                         const daySlots = result.availability.filter(
                             (s: AvailabilitySlot) => s.dayOfWeek === day.value
@@ -93,6 +122,12 @@ export default function ExpertAvailabilityPage() {
                     });
                     setAvailability(grouped);
                 }
+
+                // Load enhanced settings
+                setBufferMinutes(result.bufferMinutes || 15);
+                setAcceptingBookings(result.acceptingBookings !== false);
+                setDateOverrides(result.dateOverrides || []);
+                setVacationPeriods(result.vacationPeriods || []);
             } catch (error) {
                 console.error('Error loading availability:', error);
             } finally {
@@ -135,7 +170,7 @@ export default function ExpertAvailabilityPage() {
     const removeSlot = (dayOfWeek: number, slotIndex: number) => {
         setAvailability(prev => prev.map(day => {
             if (day.dayOfWeek !== dayOfWeek) return day;
-            if (day.slots.length <= 1) return day; // Keep at least one slot
+            if (day.slots.length <= 1) return day;
             return {
                 ...day,
                 slots: day.slots.filter((_, i) => i !== slotIndex),
@@ -149,7 +184,6 @@ export default function ExpertAvailabilityPage() {
 
         setIsSaving(true);
         try {
-            // Flatten availability for storage
             const flatSlots: AvailabilitySlot[] = availability.flatMap(day =>
                 day.slots.map(slot => ({
                     dayOfWeek: day.dayOfWeek,
@@ -174,6 +208,106 @@ export default function ExpertAvailabilityPage() {
         }
     };
 
+    const handleToggleBookings = async () => {
+        if (!user) return;
+        const newValue = !acceptingBookings;
+        setAcceptingBookings(newValue);
+
+        const result = await toggleAcceptingBookingsAction(user.uid, newValue);
+        if (!result.success) {
+            setAcceptingBookings(!newValue); // Revert
+            toast({ title: 'Error', description: result.error, variant: 'destructive' });
+        } else {
+            toast({
+                title: newValue ? 'Bookings Enabled' : 'Bookings Paused',
+                description: newValue
+                    ? 'Clients can now book consultations with you.'
+                    : 'New bookings are paused. Existing bookings are unaffected.'
+            });
+        }
+    };
+
+    const handleAddDateBlock = async () => {
+        if (!user || !selectedBlockDate) return;
+
+        const dateStr = format(selectedBlockDate, 'yyyy-MM-dd');
+        const override: DateOverride = {
+            date: dateStr,
+            isBlocked: true,
+            reason: blockReason || undefined
+        };
+
+        const result = await addDateOverrideAction(user.uid, override);
+        if (result.success) {
+            setDateOverrides(prev => [...prev.filter(d => d.date !== dateStr), override]);
+            setShowDateBlockerDialog(false);
+            setSelectedBlockDate(undefined);
+            setBlockReason('');
+            toast({ title: 'Date Blocked', description: `${format(selectedBlockDate, 'MMM d, yyyy')} is now blocked.` });
+        } else {
+            toast({ title: 'Error', description: result.error, variant: 'destructive' });
+        }
+    };
+
+    const handleRemoveDateBlock = async (date: string) => {
+        if (!user) return;
+
+        const result = await removeDateOverrideAction(user.uid, date);
+        if (result.success) {
+            setDateOverrides(prev => prev.filter(d => d.date !== date));
+            toast({ title: 'Block Removed', description: 'Date is now available again.' });
+        } else {
+            toast({ title: 'Error', description: result.error, variant: 'destructive' });
+        }
+    };
+
+    const handleAddVacation = async () => {
+        if (!user || !vacationStart || !vacationEnd) return;
+
+        if (isBefore(vacationEnd, vacationStart)) {
+            toast({ title: 'Invalid Dates', description: 'End date must be after start date.', variant: 'destructive' });
+            return;
+        }
+
+        const result = await addVacationPeriodAction(user.uid, {
+            startDate: format(vacationStart, 'yyyy-MM-dd'),
+            endDate: format(vacationEnd, 'yyyy-MM-dd'),
+            reason: vacationReason || undefined,
+            isActive: true
+        });
+
+        if (result.success && result.vacationId) {
+            const newVacation: VacationPeriod = {
+                id: result.vacationId,
+                startDate: format(vacationStart, 'yyyy-MM-dd'),
+                endDate: format(vacationEnd, 'yyyy-MM-dd'),
+                reason: vacationReason || undefined,
+                isActive: true,
+                createdAt: new Date()
+            };
+            setVacationPeriods(prev => [...prev, newVacation]);
+            setShowVacationDialog(false);
+            setVacationStart(undefined);
+            setVacationEnd(undefined);
+            setVacationReason('');
+            toast({ title: 'Vacation Scheduled', description: `Time off from ${format(vacationStart, 'MMM d')} to ${format(vacationEnd, 'MMM d, yyyy')}` });
+        } else {
+            toast({ title: 'Error', description: result.error, variant: 'destructive' });
+        }
+    };
+
+    const handleRemoveVacation = async (vacationId: string) => {
+        if (!user) return;
+
+        const result = await removeVacationPeriodAction(user.uid, vacationId);
+        if (result.success) {
+            setVacationPeriods(prev => prev.filter(v => v.id !== vacationId));
+            toast({ title: 'Vacation Removed' });
+        } else {
+            toast({ title: 'Error', description: result.error, variant: 'destructive' });
+        }
+    };
+
     if (isLoading) {
         return (
             <div className="max-w-4xl mx-auto space-y-6 p-6">
@@ -193,7 +327,7 @@ export default function ExpertAvailabilityPage() {
                         Availability Settings
                     </h1>
                     <p className="text-muted-foreground">
-                        Set your weekly schedule for video consultations
+                        Manage your schedule, time off, and booking preferences
                     </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -218,10 +352,47 @@ export default function ExpertAvailabilityPage() {
                 </div>
             </div>
 
-            {/* Timezone Info */}
-            <Card>
+            {/* Accepting Bookings Toggle */}
+            <Card className={cn(
+                "border-2 transition-colors",
+                acceptingBookings ? "border-green-500/30 bg-green-500/5" : "border-orange-500/30 bg-orange-500/5"
+            )}>
                 <CardContent className="py-4">
                     <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className={cn(
+                                "p-2 rounded-full",
+                                acceptingBookings ? "bg-green-500/20" : "bg-orange-500/20"
+                            )}>
+                                <Power className={cn(
+                                    "h-5 w-5",
+                                    acceptingBookings ? "text-green-500" : "text-orange-500"
+                                )} />
+                            </div>
+                            <div>
+                                <p className="font-medium">
+                                    {acceptingBookings ? 'Accepting Bookings' : 'Bookings Paused'}
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                    {acceptingBookings
+                                        ? 'Clients can book new consultations with you'
+                                        : 'New bookings are paused. Existing appointments are unaffected.'
+                                    }
+                                </p>
+                            </div>
+                        </div>
+                        <Switch
+                            checked={acceptingBookings}
+                            onCheckedChange={handleToggleBookings}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Timezone & Buffer Info */}
+            <Card>
+                <CardContent className="py-4">
+                    <div className="flex items-center justify-between flex-wrap gap-4">
                         <div className="flex items-center gap-2 text-sm">
                             <Clock className="h-4 w-4 text-muted-foreground" />
                             <span className="text-muted-foreground">Your timezone:</span>
@@ -248,6 +419,204 @@ export default function ExpertAvailabilityPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            {/* Date Overrides & Vacation */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Blocked Dates */}
+                <Card>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-base flex items-center gap-2">
+                            <CalendarOff className="h-4 w-4 text-red-500" />
+                            Blocked Dates
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                            Block specific days you&apos;re unavailable
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        {dateOverrides.filter(d => d.isBlocked).length === 0 ? (
+                            <p className="text-sm text-muted-foreground text-center py-4">
+                                No blocked dates
+                            </p>
+                        ) : (
+                            <div className="space-y-2 max-h-40 overflow-y-auto">
+                                {dateOverrides.filter(d => d.isBlocked).map(override => (
+                                    <div key={override.date} className="flex items-center justify-between p-2 bg-muted/30 rounded-lg">
+                                        <div>
+                                            <p className="text-sm font-medium">{format(parseISO(override.date), 'MMM d, yyyy')}</p>
+                                            {override.reason && <p className="text-xs text-muted-foreground">{override.reason}</p>}
+                                        </div>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-7 w-7"
+                                            onClick={() => handleRemoveDateBlock(override.date)}
+                                        >
+                                            <X className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <Dialog open={showDateBlockerDialog} onOpenChange={setShowDateBlockerDialog}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline" size="sm" className="w-full gap-1">
+                                    <Plus className="h-3 w-3" />
+                                    Block a Date
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Block a Date</DialogTitle>
+                                    <DialogDescription>
+                                        Select a date to mark as unavailable
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                    <CalendarComponent
+                                        mode="single"
+                                        selected={selectedBlockDate}
+                                        onSelect={setSelectedBlockDate}
+                                        disabled={(date) => isBefore(date, new Date())}
+                                        className="rounded-md border mx-auto"
+                                    />
+                                    <div className="space-y-2">
+                                        <Label>Reason (optional)</Label>
+                                        <Input
+                                            placeholder="e.g., Personal appointment"
+                                            value={blockReason}
+                                            onChange={(e) => setBlockReason(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                    <DialogClose asChild>
+                                        <Button variant="outline">Cancel</Button>
+                                    </DialogClose>
+                                    <Button onClick={handleAddDateBlock} disabled={!selectedBlockDate}>
+                                        Block Date
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </CardContent>
+                </Card>
+
+                {/* Vacation Periods */}
+                <Card>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-base flex items-center gap-2">
+                            <Palmtree className="h-4 w-4 text-orange-500" />
+                            Vacation Mode
+                        </CardTitle>
+                        <CardDescription className="text-xs">
+                            Schedule extended time off
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        {vacationPeriods.length === 0 ? (
+                            <p className="text-sm text-muted-foreground text-center py-4">
+                                No vacations scheduled
+                            </p>
+                        ) : (
+                            <div className="space-y-2 max-h-40 overflow-y-auto">
+                                {vacationPeriods.map(vacation => (
+                                    <div key={vacation.id} className="flex items-center justify-between p-2 bg-orange-500/10 rounded-lg">
+                                        <div>
+                                            <p className="text-sm font-medium">
+                                                {format(parseISO(vacation.startDate), 'MMM d')} - {format(parseISO(vacation.endDate), 'MMM d, yyyy')}
+                                            </p>
+                                            {vacation.reason && <p className="text-xs text-muted-foreground">{vacation.reason}</p>}
+                                        </div>
+                                        <Button
+                                            variant="ghost"
+                                            size="icon"
+                                            className="h-7 w-7"
+                                            onClick={() => vacation.id && handleRemoveVacation(vacation.id)}
+                                        >
+                                            <X className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        <Dialog open={showVacationDialog} onOpenChange={setShowVacationDialog}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline" size="sm" className="w-full gap-1">
+                                    <Plus className="h-3 w-3" />
+                                    Add Time Off
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="max-w-md">
+                                <DialogHeader>
+                                    <DialogTitle>Schedule Time Off</DialogTitle>
+                                    <DialogDescription>
+                                        Block a range of dates for vacation or personal time
+                                    </DialogDescription>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div className="space-y-2">
+                                            <Label>Start Date</Label>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button variant="outline" className="w-full justify-start text-left font-normal">
+                                                        <CalendarDays className="mr-2 h-4 w-4" />
+                                                        {vacationStart ? format(vacationStart, 'MMM d, yyyy') : 'Pick a date'}
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-auto p-0">
+                                                    <CalendarComponent
+                                                        mode="single"
+                                                        selected={vacationStart}
+                                                        onSelect={setVacationStart}
+                                                        disabled={(date) => isBefore(date, new Date())}
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
+                                        </div>
+                                        <div className="space-y-2">
+                                            <Label>End Date</Label>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button variant="outline" className="w-full justify-start text-left font-normal">
+                                                        <CalendarDays className="mr-2 h-4 w-4" />
+                                                        {vacationEnd ? format(vacationEnd, 'MMM d, yyyy') : 'Pick a date'}
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-auto p-0">
+                                                    <CalendarComponent
+                                                        mode="single"
+                                                        selected={vacationEnd}
+                                                        onSelect={setVacationEnd}
+                                                        disabled={(date) => vacationStart ? isBefore(date, vacationStart) : isBefore(date, new Date())}
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Reason (optional)</Label>
+                                        <Input
+                                            placeholder="e.g., Summer vacation"
+                                            value={vacationReason}
+                                            onChange={(e) => setVacationReason(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+                                <DialogFooter>
+                                    <DialogClose asChild>
+                                        <Button variant="outline">Cancel</Button>
+                                    </DialogClose>
+                                    <Button onClick={handleAddVacation} disabled={!vacationStart || !vacationEnd}>
+                                        Schedule Time Off
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </CardContent>
+                </Card>
+            </div>
 
             {/* Weekly Schedule */}
             <Card>
@@ -355,7 +724,7 @@ export default function ExpertAvailabilityPage() {
             {/* Quick Actions */}
             <Card>
                 <CardContent className="py-4">
-                    <div className="flex items-center gap-4 text-sm">
+                    <div className="flex items-center gap-4 text-sm flex-wrap">
                         <span className="text-muted-foreground">Quick actions:</span>
                         <Button
                             variant="outline"

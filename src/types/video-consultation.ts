@@ -58,6 +58,13 @@ export interface ConsultantProfile {
     timezone: string;
     badges: string[];
     responseTime: string; // e.g., "Usually responds within 2 hours"
+
+    // Enhanced scheduling fields
+    dateOverrides?: DateOverride[];      // Specific date blocks/overrides
+    vacationPeriods?: VacationPeriod[];  // Extended time off periods
+    bufferMinutes?: number;               // Minutes between consultations (default: 15)
+    maxDailyConsultations?: number;       // Optional daily booking limit
+    acceptingBookings?: boolean;          // Quick toggle to pause new bookings
 }
 
 /**
@@ -69,6 +76,30 @@ export interface AvailabilityException {
     startTime?: string; // If available, override start
     endTime?: string;   // If available, override end
     reason?: string;
+}
+
+/**
+ * Date-specific override for expert availability
+ * More flexible than AvailabilityException - uses string dates for Firestore
+ */
+export interface DateOverride {
+    date: string; // YYYY-MM-DD format for easy querying
+    isBlocked: boolean; // true = day off/unavailable, false = custom hours
+    customSlots?: { startTime: string; endTime: string }[]; // Override slots if not blocked
+    reason?: string; // e.g., "Holiday", "Personal day", "Conference"
+    createdAt?: Date;
+}
+
+/**
+ * Vacation period for experts to block extended time off
+ */
+export interface VacationPeriod {
+    id?: string;
+    startDate: string; // YYYY-MM-DD
+    endDate: string;   // YYYY-MM-DD
+    reason?: string;   // e.g., "Summer vacation", "Medical leave"
+    isActive: boolean; // Can be disabled without deleting
+    createdAt?: Date;
 }
 
 /**
@@ -188,6 +219,7 @@ export interface BookingRequest {
     type: ConsultationType;
     topic: string;
     description?: string;
+    clientNotes?: string; // Preparation notes from client
     timezone: string;
     paymentMethod?: 'credits' | 'card';
     paymentDetails?: {

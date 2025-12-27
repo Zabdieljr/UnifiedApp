@@ -334,6 +334,7 @@ export function ConsultationBooking({
                 type: 'one-on-one',
                 topic,
                 description,
+                clientNotes: description,
                 timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 paymentMethod,
                 paymentDetails: paymentMethod === 'card' ? {
@@ -378,6 +379,7 @@ export function ConsultationBooking({
                 type: 'one-on-one',
                 topic,
                 description,
+                clientNotes: description,
                 timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 paymentMethod,
                 paymentDetails: paymentMethod === 'card' ? {
@@ -681,14 +683,20 @@ export function ConsultationBooking({
                                         </div>
 
                                         <div className="space-y-2">
-                                            <Label htmlFor="description">Additional details (optional)</Label>
+                                            <Label htmlFor="description" className="flex items-center gap-2">
+                                                <Sparkles className="h-4 w-4 text-primary" />
+                                                Preparation Notes (optional)
+                                            </Label>
                                             <Textarea
                                                 id="description"
-                                                placeholder="Share any background information..."
+                                                placeholder="Share any background info, questions you want to cover, or materials you'd like reviewed..."
                                                 value={description}
                                                 onChange={(e) => setDescription(e.target.value)}
-                                                rows={3}
+                                                rows={4}
                                             />
+                                            <p className="text-xs text-muted-foreground">
+                                                These notes will be shared with the expert before your session.
+                                            </p>
                                         </div>
                                     </div>
 

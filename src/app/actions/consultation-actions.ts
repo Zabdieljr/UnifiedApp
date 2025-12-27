@@ -7,65 +7,6 @@ import { FieldValue, Transaction, Timestamp } from 'firebase-admin/firestore';
 import { createNotificationAction } from '@/app/actions/notification-actions';
 import { addMinutes } from 'date-fns';
 
-// Mock experts to seed if none exist (for demo purposes)
-const MOCK_EXPERTS: ConsultantProfile[] = [
-    {
-        userId: 'expert-1',
-        displayName: 'Dr. Sarah Chen',
-        title: 'Senior Business Advisor',
-        specialty: ['Strategy', 'Leadership', 'Scaling'],
-        bio: 'Former Fortune 500 executive with 15+ years helping startups grow.',
-        rating: 4.9,
-        totalConsultations: 342,
-        hourlyRate: 150,
-        availability: [
-            { dayOfWeek: 1, startTime: '09:00', endTime: '17:00', isAvailable: true },
-            { dayOfWeek: 2, startTime: '09:00', endTime: '17:00', isAvailable: true },
-            { dayOfWeek: 3, startTime: '09:00', endTime: '17:00', isAvailable: true },
-            { dayOfWeek: 4, startTime: '09:00', endTime: '17:00', isAvailable: true },
-            { dayOfWeek: 5, startTime: '09:00', endTime: '15:00', isAvailable: true },
-        ],
-        badges: ['verified', 'top-rated', 'fast-responder'],
-        responseTime: 'Usually responds within 2 hours',
-        timezone: 'America/New_York',
-    },
-    {
-        userId: 'expert-2',
-        displayName: 'Marcus Johnson',
-        title: 'Technical Architect',
-        specialty: ['System Design', 'Cloud', 'DevOps'],
-        bio: 'Ex-Google engineer specializing in scalable architecture.',
-        rating: 4.8,
-        totalConsultations: 187,
-        hourlyRate: 200,
-        availability: [
-            { dayOfWeek: 1, startTime: '10:00', endTime: '18:00', isAvailable: true },
-            { dayOfWeek: 3, startTime: '10:00', endTime: '18:00', isAvailable: true },
-            { dayOfWeek: 5, startTime: '10:00', endTime: '16:00', isAvailable: true },
-        ],
-        badges: ['verified', 'expert'],
-        responseTime: 'Usually responds within 4 hours',
-        timezone: 'America/Los_Angeles',
-    },
-    {
-        userId: 'expert-3',
-        displayName: 'Emily Rodriguez',
-        title: 'Marketing Strategist',
-        specialty: ['Growth', 'Branding', 'Social Media'],
-        bio: 'Helped 50+ startups achieve product-market fit.',
-        rating: 4.7,
-        totalConsultations: 256,
-        hourlyRate: 120,
-        availability: [
-            { dayOfWeek: 2, startTime: '08:00', endTime: '16:00', isAvailable: true },
-            { dayOfWeek: 4, startTime: '08:00', endTime: '16:00', isAvailable: true },
-        ],
-        badges: ['verified'],
-        responseTime: 'Usually responds within 1 hour',
-        timezone: 'Europe/London',
-    }
-];
-
 
 export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[], error?: string }> {
     try {
@@ -431,6 +372,22 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
                 actorName: userName,
                 actionUrl: `/consultations/${transactionResult.consultationId}`,
             }).catch(console.error);
+
+            // Schedule email reminders (24h, 1h, 15min before session)
+            try {
+                const { scheduleConsultationRemindersAction } = await import('./reminder-actions');
+                await scheduleConsultationRemindersAction(
+                    transactionResult.consultationId!,
+                    new Date(scheduledAt),
+                    topic,
+                    { id: userId, name: userName },
+                    { id: consultantId, name: expertData.displayName || expertData.name || 'Expert', email: expertData.email }
+                );
+                console.log('[bookConsultation] Reminders scheduled successfully');
+            } catch (reminderError) {
+                // Don't fail the booking if reminders fail
+                console.error('[bookConsultation] Error scheduling reminders:', reminderError);
+            }
         }
 
         return transactionResult;
@@ -439,6 +396,245 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
         console.error('Error booking consultation:', error);
         // If error was thrown inside transaction (like insufficient credits), catch it here
         return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Reschedule a consultation to a new time
+ * Updates both the consultation and booking records
+ */
+export async function rescheduleConsultationAction(
+    consultationId: string,
+    userId: string,
+    newScheduledAt: Date,
+    reason?: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const consultationRef = adminDb.collection('consultations').doc(consultationId);
+        const consultationDoc = await consultationRef.get();
+
+        if (!consultationDoc.exists) {
+            return { success: false, error: 'Consultation not found' };
+        }
+
+        const consultation = consultationDoc.data() as Consultation;
+
+        // Verify user is a participant
+        if (userId !== consultation.clientId && userId !== consultation.consultantId) {
+            return { success: false, error: 'Unauthorized to reschedule this consultation' };
+        }
+
+        // Can only reschedule scheduled or waiting consultations
+        if (!['scheduled', 'waiting'].includes(consultation.status)) {
+            return { success: false, error: `Cannot reschedule a ${consultation.status} consultation` };
+        }
+
+        // Check new time is in the future
+        if (newScheduledAt <= new Date()) {
+            return { success: false, error: 'New time must be in the future' };
+        }
+
+        const duration = consultation.duration || consultation.durationMinutes || 30;
+        const newEndTime = addMinutes(newScheduledAt, duration);
+
+        // Find and update the booking lock record
+        const bookingSnapshot = await adminDb.collection('bookings')
+            .where('consultantId', '==', consultation.consultantId)
+            .where('clientId', '==', consultation.clientId)
+            .where('scheduledAt', '==', consultation.scheduledAt)
+            .limit(1)
+            .get();
+
+        const batch = adminDb.batch();
+
+        // Update consultation
+        batch.update(consultationRef, {
+            scheduledAt: newScheduledAt,
+            updatedAt: new Date(),
+            rescheduledAt: new Date(),
+            rescheduledBy: userId,
+            rescheduleReason: reason || null,
+        });
+
+        // Update booking if found
+        if (!bookingSnapshot.empty) {
+            batch.update(bookingSnapshot.docs[0].ref, {
+                scheduledAt: newScheduledAt,
+                endTime: newEndTime,
+            });
+        }
+
+        await batch.commit();
+
+        // Cancel existing reminders and schedule new ones
+        try {
+            const { cancelConsultationRemindersAction, scheduleConsultationRemindersAction } = await import('./reminder-actions');
+            await cancelConsultationRemindersAction(consultationId);
+            await scheduleConsultationRemindersAction(
+                consultationId,
+                newScheduledAt,
+                consultation.topic,
+                { id: consultation.clientId, name: consultation.clientName },
+                { id: consultation.consultantId, name: consultation.consultantName }
+            );
+        } catch (reminderError) {
+            console.error('[rescheduleConsultation] Error updating reminders:', reminderError);
+        }
+
+        // Notify the other party
+        const otherPartyId = userId === consultation.clientId
+            ? consultation.consultantId
+            : consultation.clientId;
+        const otherPartyName = userId === consultation.clientId
+            ? consultation.consultantName
+            : consultation.clientName;
+        const reschedulerName = userId === consultation.clientId
+            ? consultation.clientName
+            : consultation.consultantName;
+
+        createNotificationAction({
+            userId: otherPartyId,
+            type: 'consultation_rescheduled',
+            priority: 'high',
+            title: 'Consultation Rescheduled',
+            message: `${reschedulerName} rescheduled your session to ${newScheduledAt.toLocaleString()}`,
+            actorId: userId,
+            actorName: reschedulerName,
+            actionUrl: `/video-consultations/${consultationId}`,
+        }).catch(console.error);
+
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error: any) {
+        console.error('[rescheduleConsultation] Error:', error);
+        return { success: false, error: error.message || 'Failed to reschedule consultation' };
+    }
+}
+
+/**
+ * Cancel a consultation with optional refund
+ * Refunds credits to client if paid with credits
+ */
+export async function cancelConsultationAction(
+    consultationId: string,
+    userId: string,
+    reason?: string,
+    processRefund: boolean = true
+): Promise<{ success: boolean; refundedCredits?: number; error?: string }> {
+    try {
+        const consultationRef = adminDb.collection('consultations').doc(consultationId);
+        const consultationDoc = await consultationRef.get();
+
+        if (!consultationDoc.exists) {
+            return { success: false, error: 'Consultation not found' };
+        }
+
+        const consultation = consultationDoc.data() as Consultation;
+
+        // Verify user is a participant
+        if (userId !== consultation.clientId && userId !== consultation.consultantId) {
+            return { success: false, error: 'Unauthorized to cancel this consultation' };
+        }
+
+        // Can only cancel scheduled or waiting consultations
+        if (!['scheduled', 'waiting'].includes(consultation.status)) {
+            return { success: false, error: `Cannot cancel a ${consultation.status} consultation` };
+        }
+
+        // Calculate refund amount based on cancellation timing
+        // Full refund if > 24h before, 50% if > 2h before, no refund if < 2h
+        const now = new Date();
+        const scheduledAt = consultation.scheduledAt instanceof Date
+            ? consultation.scheduledAt
+            : new Date(consultation.scheduledAt);
+        const hoursUntilSession = (scheduledAt.getTime() - now.getTime()) / (1000 * 60 * 60);
+
+        let refundPercentage = 0;
+        if (hoursUntilSession > 24) {
+            refundPercentage = 100;
+        } else if (hoursUntilSession > 2) {
+            refundPercentage = 50;
+        }
+
+        let refundedCredits = 0;
+        const creditCost = consultation.cost || 0;
+
+        await adminDb.runTransaction(async (t: Transaction) => {
+            // Update consultation status
+            t.update(consultationRef, {
+                status: 'cancelled',
+                cancelledAt: new Date(),
+                cancelledBy: userId,
+                cancelReason: reason || null,
+                updatedAt: new Date(),
+            });
+
+            // Find and update booking
+            const bookingSnapshot = await t.get(
+                adminDb.collection('bookings')
+                    .where('consultantId', '==', consultation.consultantId)
+                    .where('clientId', '==', consultation.clientId)
+                    .where('scheduledAt', '==', scheduledAt)
+                    .limit(1)
+            );
+
+            if (!bookingSnapshot.empty) {
+                t.update(bookingSnapshot.docs[0].ref, { status: 'cancelled' });
+            }
+
+            // Process refund if applicable
+            if (processRefund && creditCost > 0 && refundPercentage > 0) {
+                refundedCredits = Math.floor(creditCost * (refundPercentage / 100));
+                const clientRef = adminDb.collection('users').doc(consultation.clientId);
+                t.update(clientRef, {
+                    credits: FieldValue.increment(refundedCredits)
+                });
+            }
+        });
+
+        // Cancel reminders
+        try {
+            const { cancelConsultationRemindersAction } = await import('./reminder-actions');
+            await cancelConsultationRemindersAction(consultationId);
+        } catch (reminderError) {
+            console.error('[cancelConsultation] Error cancelling reminders:', reminderError);
+        }
+
+        // Notify the other party
+        const otherPartyId = userId === consultation.clientId
+            ? consultation.consultantId
+            : consultation.clientId;
+        const cancellerName = userId === consultation.clientId
+            ? consultation.clientName
+            : consultation.consultantName;
+
+        createNotificationAction({
+            userId: otherPartyId,
+            type: 'consultation_cancelled',
+            priority: 'high',
+            title: 'Consultation Cancelled',
+            message: `${cancellerName} cancelled the consultation "${consultation.topic}"${reason ? `: ${reason}` : ''}`,
+            actorId: userId,
+            actorName: cancellerName,
+            actionUrl: '/video-consultations',
+        }).catch(console.error);
+
+        // Notify client about refund
+        if (refundedCredits > 0) {
+            createNotificationAction({
+                userId: consultation.clientId,
+                type: 'credit_refund',
+                priority: 'medium',
+                title: 'Credit Refund',
+                message: `You received a refund of ${refundedCredits} credits for the cancelled consultation.`,
+            }).catch(console.error);
+        }
+
+        revalidatePath('/video-consultations');
+        return { success: true, refundedCredits };
+    } catch (error: any) {
+        console.error('[cancelConsultation] Error:', error);
+        return { success: false, error: error.message || 'Failed to cancel consultation' };
     }
 }
 
@@ -480,12 +676,35 @@ export async function getConsultantAnalyticsAction(consultantId: string) {
         let totalRating = 0;
         let ratedSessions = 0;
 
+        // Monthly earnings aggregation for last 6 months
+        const now = new Date();
+        const monthlyData: Record<string, number> = {};
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        // Initialize last 6 months
+        for (let i = 5; i >= 0; i--) {
+            const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const key = `${months[date.getMonth()]}-${date.getFullYear()}`;
+            monthlyData[key] = 0;
+        }
+
         completedSnapshot.forEach(doc => {
             const data = doc.data();
-            totalRevenue += (data.cost || 0);
+            const cost = data.cost || 0;
+            totalRevenue += cost;
+
             if (data.rating) {
                 totalRating += data.rating;
                 ratedSessions++;
+            }
+
+            // Aggregate monthly earnings
+            if (data.scheduledAt) {
+                const sessionDate = data.scheduledAt.toDate ? data.scheduledAt.toDate() : new Date(data.scheduledAt);
+                const key = `${months[sessionDate.getMonth()]}-${sessionDate.getFullYear()}`;
+                if (monthlyData[key] !== undefined) {
+                    monthlyData[key] += cost;
+                }
             }
         });
 
@@ -499,15 +718,11 @@ export async function getConsultantAnalyticsAction(consultantId: string) {
 
         const upcomingCount = upcomingSnapshot.size;
 
-        // 3. Generate mock monthly data (since we might not have enough historical data)
-        const monthlyEarnings = [
-            { name: 'Jan', value: 0 },
-            { name: 'Feb', value: 0 },
-            { name: 'Mar', value: 0 },
-            { name: 'Apr', value: 0 },
-            { name: 'May', value: 0 },
-            { name: 'Jun', value: 0 },
-        ].map(m => ({ ...m, value: Math.floor(Math.random() * 500) + 100 }));
+        // 3. Format monthly earnings for chart
+        const monthlyEarnings = Object.entries(monthlyData).map(([key, value]) => ({
+            name: key.split('-')[0], // Just the month abbreviation
+            value
+        }));
 
         return {
             totalRevenue,
@@ -948,33 +1163,7 @@ export async function markConsultationCompleteAction(
     }
 }
 
-/**
- * Cancel a consultation
- */
-export async function cancelConsultationAction(
-    consultationId: string,
-    reason?: string
-): Promise<{ success: boolean; error?: string }> {
-    try {
-        if (!consultationId) {
-            return { success: false, error: 'Consultation ID is required' };
-        }
-
-        await adminDb.collection('consultations').doc(consultationId).update({
-            status: 'cancelled',
-            cancellationReason: reason || null,
-            cancelledAt: FieldValue.serverTimestamp(),
-            updatedAt: FieldValue.serverTimestamp(),
-        });
-
-        console.log('[Consultation] Cancelled:', consultationId);
-        revalidatePath('/video-consultations');
-        return { success: true };
-    } catch (error) {
-        console.error('[cancelConsultation] Error:', error);
-        return { success: false, error: 'Failed to cancel consultation' };
-    }
-}
+// cancelConsultationAction is defined earlier in this file with full refund logic
 
 /**
  * Add a note/comment to a consultation

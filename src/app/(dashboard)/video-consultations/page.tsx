@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
 import {
@@ -30,6 +30,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     Video,
     Search,
@@ -39,6 +40,9 @@ import {
     Sparkles,
     Play,
     Shield,
+    Filter,
+    X,
+    Package,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -47,123 +51,8 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 import { ExpertCard } from '@/components/consultations/expert-card';
 
-// Mock consultants
-function generateMockConsultants(): ConsultantProfile[] {
-    return [
-        {
-            userId: 'consultant-1',
-            displayName: 'Dr. Sarah Chen',
-            photoURL: undefined,
-            title: 'Senior Business Advisor',
-            specialty: ['Strategy', 'Leadership', 'Scaling'],
-            bio: 'Former Fortune 500 executive with 15+ years helping startups grow.',
-            rating: 4.9,
-            totalConsultations: 342,
-            hourlyRate: 150,
-            availability: [
-                { dayOfWeek: 1, startTime: '09:00', endTime: '17:00', isAvailable: true },
-                { dayOfWeek: 2, startTime: '09:00', endTime: '17:00', isAvailable: true },
-                { dayOfWeek: 3, startTime: '09:00', endTime: '17:00', isAvailable: true },
-                { dayOfWeek: 4, startTime: '09:00', endTime: '17:00', isAvailable: true },
-                { dayOfWeek: 5, startTime: '09:00', endTime: '15:00', isAvailable: true },
-            ],
-            badges: ['verified', 'top-rated', 'fast-responder'],
-            responseTime: 'Usually responds within 2 hours',
-            timezone: 'UTC'
-        },
-        {
-            userId: 'consultant-2',
-            displayName: 'Marcus Johnson',
-            photoURL: undefined,
-            title: 'Technical Architect',
-            specialty: ['System Design', 'Cloud', 'DevOps'],
-            bio: 'Ex-Google engineer specializing in scalable architecture.',
-            rating: 4.8,
-            totalConsultations: 187,
-            hourlyRate: 200,
-            availability: [
-                { dayOfWeek: 1, startTime: '10:00', endTime: '18:00', isAvailable: true },
-                { dayOfWeek: 3, startTime: '10:00', endTime: '18:00', isAvailable: true },
-                { dayOfWeek: 5, startTime: '10:00', endTime: '16:00', isAvailable: true },
-            ],
-            badges: ['verified', 'expert'],
-            responseTime: 'Usually responds within 4 hours',
-            timezone: 'UTC'
-        },
-        {
-            userId: 'consultant-3',
-            displayName: 'Emily Rodriguez',
-            photoURL: undefined,
-            title: 'Marketing Strategist',
-            specialty: ['Growth', 'Branding', 'Social Media'],
-            bio: 'Helped 50+ startups achieve product-market fit.',
-            rating: 4.7,
-            totalConsultations: 256,
-            hourlyRate: 120,
-            availability: [
-                { dayOfWeek: 2, startTime: '08:00', endTime: '16:00', isAvailable: true },
-                { dayOfWeek: 4, startTime: '08:00', endTime: '16:00', isAvailable: true },
-            ],
-            badges: ['verified'],
-            responseTime: 'Usually responds within 1 hour',
-            timezone: 'UTC'
-        },
-    ];
-}
+// All consultant and consultation data now comes from backend via getExpertsAction and getUserConsultationsAction
 
-// Mock consultations
-function generateMockConsultations(): Consultation[] {
-    const now = new Date();
-    return [
-        {
-            id: 'consult-1',
-            type: 'one-on-one',
-            status: 'scheduled',
-            consultantId: 'consultant-2',
-            consultantName: 'Marcus Johnson',
-            clientId: 'current-user',
-            clientName: 'You',
-            participants: [],
-            scheduledAt: new Date(now.getTime() + 2 * 60 * 60000),
-            duration: 45,
-            timezone: 'America/New_York',
-            topic: 'Architecture Review for New Feature',
-            isRecordingEnabled: true,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            peakParticipants: 0,
-            handsRaisedCount: 0,
-            reactionsCount: 0,
-        },
-        {
-            id: 'consult-2',
-            type: 'one-on-one',
-            status: 'completed',
-            consultantId: 'consultant-3',
-            consultantName: 'Emily Rodriguez',
-            clientId: 'current-user',
-            clientName: 'You',
-            participants: [],
-            scheduledAt: new Date(now.getTime() - 24 * 60 * 60000),
-            duration: 30,
-            timezone: 'America/New_York',
-            topic: 'Brand Positioning Workshop',
-            startedAt: new Date(now.getTime() - 24 * 60 * 60000),
-            endedAt: new Date(now.getTime() - 24 * 60 * 60000 + 30 * 60000),
-            actualDuration: 32,
-            isRecordingEnabled: true,
-            recordingUrl: '/recordings/consult-2.mp4',
-            aiSummary: 'Discussed brand positioning for the new product launch. Key decisions: focus on premium segment, emphasize sustainability...',
-            actionItems: ['Update brand guidelines', 'Create new tagline options'],
-            rating: 5,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            peakParticipants: 2,
-            handsRaisedCount: 0,
-            reactionsCount: 0,
-        },
-    ];
-}
 
 export default function VideoConsultationsPage() {
     const router = useRouter();
@@ -176,7 +65,56 @@ export default function VideoConsultationsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedConsultant, setSelectedConsultant] = useState<ConsultantProfile | null>(null);
-    const [isAdmin, setIsAdmin] = useState(false); // Can be improved with role hook
+    const [isAdmin, setIsAdmin] = useState(false);
+
+    // Expert filters
+    const [specialtyFilter, setSpecialtyFilter] = useState<string>('all');
+    const [ratingFilter, setRatingFilter] = useState<string>('all');
+    const [availabilityFilter, setAvailabilityFilter] = useState<string>('all');
+
+    // Get unique specialties from all consultants
+    const allSpecialties = useMemo(() => {
+        const specialties = new Set<string>();
+        consultants.forEach(c => c.specialty?.forEach(s => specialties.add(s)));
+        return Array.from(specialties).sort();
+    }, [consultants]);
+
+    // Filter consultants based on all criteria
+    const filteredConsultants = useMemo(() => {
+        return consultants.filter(c => {
+            // Search filter
+            const matchesSearch = !searchQuery ||
+                c.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                c.specialty?.some(s => s.toLowerCase().includes(searchQuery.toLowerCase()));
+
+            // Specialty filter
+            const matchesSpecialty = specialtyFilter === 'all' ||
+                c.specialty?.includes(specialtyFilter);
+
+            // Rating filter
+            let matchesRating = true;
+            if (ratingFilter === '4.5+') matchesRating = (c.rating || 0) >= 4.5;
+            else if (ratingFilter === '4.0+') matchesRating = (c.rating || 0) >= 4.0;
+            else if (ratingFilter === '3.5+') matchesRating = (c.rating || 0) >= 3.5;
+
+            // Availability filter (check if accepting bookings)
+            let matchesAvailability = true;
+            if (availabilityFilter === 'available') {
+                matchesAvailability = c.acceptingBookings !== false;
+            }
+
+            return matchesSearch && matchesSpecialty && matchesRating && matchesAvailability;
+        });
+    }, [consultants, searchQuery, specialtyFilter, ratingFilter, availabilityFilter]);
+
+    const hasActiveFilters = specialtyFilter !== 'all' || ratingFilter !== 'all' || availabilityFilter !== 'all';
+
+    const clearFilters = () => {
+        setSpecialtyFilter('all');
+        setRatingFilter('all');
+        setAvailabilityFilter('all');
+        setSearchQuery('');
+    };
 
     const loadData = async () => {
         if (!user) return;
@@ -282,9 +220,15 @@ export default function VideoConsultationsPage() {
     };
 
     const handleCancel = async (id: string) => {
-        const result = await cancelConsultationAction(id);
+        if (!user) return;
+        const result = await cancelConsultationAction(id, user.uid);
         if (result.success) {
-            toast({ title: 'Cancelled', description: 'Consultation has been cancelled.' });
+            toast({
+                title: 'Cancelled',
+                description: result.refundedCredits
+                    ? `Consultation cancelled. ${result.refundedCredits} credits refunded.`
+                    : 'Consultation has been cancelled.'
+            });
             loadData();
         } else {
             toast({ title: 'Error', description: result.error || 'Failed to cancel', variant: 'destructive' });
@@ -325,10 +269,21 @@ export default function VideoConsultationsPage() {
                                 )}
                             </div>
                         </div>
-                        <Button size="lg" className="bg-white text-violet-600 hover:bg-white/90 gap-2 shadow-xl">
-                            <Sparkles className="h-5 w-5" />
-                            Find an Expert
-                        </Button>
+                        <div className="flex gap-3">
+                            <Button size="lg" className="bg-white text-violet-600 hover:bg-white/90 gap-2 shadow-xl">
+                                <Sparkles className="h-5 w-5" />
+                                Find an Expert
+                            </Button>
+                            <Button
+                                size="lg"
+                                variant="outline"
+                                className="border-white/50 text-white hover:bg-white/10 gap-2"
+                                onClick={() => router.push('/video-consultations/packages')}
+                            >
+                                <Package className="h-5 w-5" />
+                                View Packages
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
@@ -438,34 +393,101 @@ export default function VideoConsultationsPage() {
 
                 {/* Browse Experts */}
                 <div>
-                    <div className="flex items-center justify-between mb-6">
-                        <div>
-                            <h2 className="text-2xl font-bold">Find an Expert</h2>
-                            <p className="text-muted-foreground">Book a 1-on-1 video consultation</p>
+                    <div className="flex flex-col gap-4 mb-6">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h2 className="text-2xl font-bold">Find an Expert</h2>
+                                <p className="text-muted-foreground">Book a 1-on-1 video consultation</p>
+                            </div>
+                            <div className="relative w-64">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input placeholder="Search experts..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
+                            </div>
                         </div>
-                        <div className="relative w-64">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input placeholder="Search experts..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
+
+                        {/* Filter Row */}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                                <Filter className="h-4 w-4" />
+                                <span>Filters:</span>
+                            </div>
+
+                            {/* Specialty Filter */}
+                            <Select value={specialtyFilter} onValueChange={setSpecialtyFilter}>
+                                <SelectTrigger className="w-[160px]">
+                                    <SelectValue placeholder="Specialty" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Specialties</SelectItem>
+                                    {allSpecialties.map(s => (
+                                        <SelectItem key={s} value={s}>{s}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+
+                            {/* Rating Filter */}
+                            <Select value={ratingFilter} onValueChange={setRatingFilter}>
+                                <SelectTrigger className="w-[130px]">
+                                    <SelectValue placeholder="Rating" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Ratings</SelectItem>
+                                    <SelectItem value="4.5+">★ 4.5+</SelectItem>
+                                    <SelectItem value="4.0+">★ 4.0+</SelectItem>
+                                    <SelectItem value="3.5+">★ 3.5+</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            {/* Availability Filter */}
+                            <Select value={availabilityFilter} onValueChange={setAvailabilityFilter}>
+                                <SelectTrigger className="w-[150px]">
+                                    <SelectValue placeholder="Availability" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Experts</SelectItem>
+                                    <SelectItem value="available">Available Now</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            {/* Clear Filters */}
+                            {hasActiveFilters && (
+                                <Button variant="ghost" size="sm" onClick={clearFilters} className="gap-1 text-muted-foreground">
+                                    <X className="h-3 w-3" />
+                                    Clear filters
+                                </Button>
+                            )}
+
+                            {/* Results Count */}
+                            <span className="ml-auto text-sm text-muted-foreground">
+                                {filteredConsultants.length} expert{filteredConsultants.length !== 1 ? 's' : ''} found
+                            </span>
                         </div>
                     </div>
                     {isLoading ? (
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                             {[1, 2, 3].map((i) => <Skeleton key={i} className="h-64" />)}
                         </div>
-                    ) : (
+                    ) : filteredConsultants.length > 0 ? (
                         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                            {consultants
-                                .filter(c => !searchQuery || c.displayName.toLowerCase().includes(searchQuery.toLowerCase()) || c.specialty.some(s => s.toLowerCase().includes(searchQuery.toLowerCase())))
-                                .map((consultant) => (
-                                    <ExpertCard
-                                        key={consultant.userId}
-                                        consultant={consultant}
-                                        onBook={() => setSelectedConsultant(consultant)}
-                                        isAdmin={isAdmin}
-                                        onUpdate={loadData}
-                                    />
-                                ))}
+                            {filteredConsultants.map((consultant) => (
+                                <ExpertCard
+                                    key={consultant.userId}
+                                    consultant={consultant}
+                                    onBook={() => setSelectedConsultant(consultant)}
+                                    isAdmin={isAdmin}
+                                    onUpdate={loadData}
+                                />
+                            ))}
                         </div>
+                    ) : (
+                        <Card className="py-12 text-center">
+                            <Search className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
+                            <h3 className="text-lg font-semibold mb-2">No experts found</h3>
+                            <p className="text-muted-foreground mb-4">Try adjusting your filters or search terms</p>
+                            {hasActiveFilters && (
+                                <Button variant="outline" onClick={clearFilters}>Clear all filters</Button>
+                            )}
+                        </Card>
                     )}
                 </div>
 

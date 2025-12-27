@@ -10,9 +10,11 @@ export type NotificationType =
     | 'consultation_booked'    // New booking
     | 'consultation_reminder'  // Session starting soon
     | 'consultation_cancelled' // Session cancelled
+    | 'consultation_rescheduled' // Session rescheduled
     | 'credit_earned'     // Earned credits
     | 'credit_low'        // Low credit balance warning
     | 'credit_expiring'   // Credits expiring soon
+    | 'credit_refund'     // Credit refund processed
     | 'achievement'       // Unlocked achievement
     | 'follow'           // New follower
     | 'like'             // Content liked
@@ -89,9 +91,11 @@ export const NOTIFICATION_CONFIG: Record<NotificationType, {
     consultation_booked: { icon: '📅', color: '#8B5CF6', defaultTitle: 'New Booking' },
     consultation_reminder: { icon: '🎥', color: '#3B82F6', defaultTitle: 'Session Starting' },
     consultation_cancelled: { icon: '❌', color: '#EF4444', defaultTitle: 'Session Cancelled' },
+    consultation_rescheduled: { icon: '📆', color: '#F59E0B', defaultTitle: 'Session Rescheduled' },
     credit_earned: { icon: '💰', color: '#10B981', defaultTitle: 'Credits Earned!' },
     credit_low: { icon: '⚠️', color: '#F59E0B', defaultTitle: 'Low Balance' },
     credit_expiring: { icon: '⏳', color: '#F97316', defaultTitle: 'Credits Expiring' },
+    credit_refund: { icon: '💸', color: '#10B981', defaultTitle: 'Credit Refund' },
     achievement: { icon: '🏆', color: '#FBBF24', defaultTitle: 'Achievement Unlocked!' },
     follow: { icon: '👤', color: '#8B5CF6', defaultTitle: 'New Follower' },
     like: { icon: '❤️', color: '#EC4899', defaultTitle: 'Liked' },
