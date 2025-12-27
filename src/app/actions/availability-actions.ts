@@ -1,10 +1,11 @@
 'use server';
 
 import { adminDb } from '@/firebase/admin';
-import { ConsultantProfile, AvailabilitySlot, AvailabilityException, Booking, CONSULTATION_DURATIONS } from '@/types/video-consultation';
-import { addMinutes, format, isSameDay, parse, startOfDay, endOfDay } from 'date-fns';
+import { ConsultantProfile, AvailabilitySlot, AvailabilityException, Booking, CONSULTATION_DURATIONS, DateOverride, VacationPeriod } from '@/types/video-consultation';
+import { addMinutes, format, isSameDay, parse, startOfDay, endOfDay, isWithinInterval, parseISO } from 'date-fns';
 // @ts-ignore
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
+import { revalidatePath } from 'next/cache';
 
 /**
  * Get consultant's availability schedule
@@ -100,39 +101,84 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
         const profile = data?.expertProfile || {};
         console.log(`[getAvailableSlots] Profile found. Timezone: ${profile.timezone}, Availability rules: ${profile.availability?.length || 0}`);
 
+        // Check if expert is accepting bookings
+        if (profile.acceptingBookings === false) {
+            console.log('[getAvailableSlots] Expert is not accepting bookings');
+            return [];
+        }
+
         const timezone = profile.timezone || 'UTC';
         const availability: AvailabilitySlot[] = profile.availability || [];
         const exceptions: AvailabilityException[] = (profile.availabilityExceptions || []).map((e: any) => ({
             ...e,
             date: e.date.toDate()
         }));
+        const dateOverrides: DateOverride[] = profile.dateOverrides || [];
+        const vacationPeriods: VacationPeriod[] = profile.vacationPeriods || [];
+        const bufferMinutes = profile.bufferMinutes || 15;
 
         // 2. Determine the "day of week" in the CONSULTANT'S timezone
-        // We assume inputDate implies "I want slots on this calendar day".
-        // Convert inputDate (which might be UTC or random loc) to the Target Timezone to get the correct day string
-        // Actually, easiest is to take the year-month-day from inputDate and construct it in target Timezone.
-
-        // This is a bit tricky: inputDate from client is usually "00:00:00 local client time" 
-        // We'll trust the day/month/year components of inputDate.
         const targetYear = inputDate.getFullYear();
         const targetMonth = inputDate.getMonth();
         const targetDay = inputDate.getDate();
 
-        // Construct a "start of day" in the target timezone
-        // We use string parsing to avoid unwanted shifts
-        // Create a date that corresponds to "YYYY-MM-DD 00:00:00" in target timezone
-        // date-fns-tz fromZonedTime takes a string or date and a timezone, returns a UTC Date.
         const dayString = format(inputDate, 'yyyy-MM-dd');
         const startOfDayInZone = fromZonedTime(`${dayString} 00:00:00`, timezone);
 
-        // To find the day of week in that zone, we can switch back
         const zonedDate = toZonedTime(startOfDayInZone, timezone);
         const dayOfWeek = zonedDate.getDay();
 
         console.log(`[getAvailableSlots] Date: ${dayString}, DayOfWeek (in ${timezone}): ${dayOfWeek}`);
 
-        // Check for exceptions first
-        // We compare just the YYYY-MM-DD part
+        // Check for active vacation periods
+        const isOnVacation = vacationPeriods.some(vp => {
+            if (!vp.isActive) return false;
+            const start = parseISO(vp.startDate);
+            const end = parseISO(vp.endDate);
+            const checkDate = parseISO(dayString);
+            return checkDate >= start && checkDate <= end;
+        });
+
+        if (isOnVacation) {
+            console.log('[getAvailableSlots] Expert is on vacation');
+            return [];
+        }
+
+        // Check for date overrides (new system)
+        const dateOverride = dateOverrides.find(d => d.date === dayString);
+        if (dateOverride) {
+            console.log(`[getAvailableSlots] Found date override: blocked=${dateOverride.isBlocked}`);
+            if (dateOverride.isBlocked) return []; // Day is blocked
+
+            // If not blocked and has custom slots, use those
+            if (dateOverride.customSlots && dateOverride.customSlots.length > 0) {
+                // Use custom slots for this day
+                const allSlots: { time: string, isAvailable: boolean }[] = [];
+                const now = new Date();
+
+                for (const customSlot of dateOverride.customSlots) {
+                    let currentSlot = fromZonedTime(`${dayString} ${customSlot.startTime}:00`, timezone);
+                    const slotEnd = fromZonedTime(`${dayString} ${customSlot.endTime}:00`, timezone);
+
+                    while (addMinutes(currentSlot, durationMinutes) <= slotEnd) {
+                        const displayDate = toZonedTime(currentSlot, timezone);
+                        const timeStr = format(displayDate, 'HH:mm');
+                        const isPast = currentSlot < now;
+
+                        allSlots.push({
+                            time: timeStr,
+                            isAvailable: !isPast
+                        });
+
+                        currentSlot = addMinutes(currentSlot, 30);
+                    }
+                }
+
+                return allSlots;
+            }
+        }
+
+        // Check for legacy exceptions
         const exception = exceptions.find(e => {
             const exDateStr = format(toZonedTime(e.date, timezone), 'yyyy-MM-dd');
             return exDateStr === dayString;
@@ -171,13 +217,11 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
         console.log(`[getAvailableSlots] Working hours: ${startStr} - ${endStr}`);
 
         // 3. Fetch existing bookings for this date (in UTC range)
-        // We look for any booking that overlaps with the 24h period of that day in that timezone.
         const dayStartUTC = startOfDayInZone;
         const dayEndUTC = fromZonedTime(`${dayString} 23:59:59.999`, timezone);
 
         const bookingsSnapshot = await adminDb.collection('bookings')
             .where('consultantId', '==', consultantId)
-            // Query a bit wider to be safe, filter precisely in memory
             .where('scheduledAt', '>=', dayStartUTC)
             .where('scheduledAt', '<=', dayEndUTC)
             .get();
@@ -188,9 +232,10 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
             .map(doc => {
                 const booking = doc.data();
                 if (['cancelled', 'no-show'].includes(booking.status)) return null;
+                // Add buffer time to the booking end
                 return {
                     start: booking.scheduledAt.toDate(),
-                    end: booking.endTime.toDate()
+                    end: addMinutes(booking.endTime.toDate(), bufferMinutes)
                 };
             })
             .filter(Boolean) as { start: Date, end: Date }[];
@@ -198,47 +243,33 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
         // 4. Generate all possible slots and filter conflicts
         const slots: { time: string, isAvailable: boolean }[] = [];
 
-        // Parse start/end times in the timezone
         const [startH, startM] = startStr.split(':').map(Number);
         const [endH, endM] = endStr.split(':').map(Number);
 
-        // Calculate absolute start/end times for the work shift
-        // "YYYY-MM-DD HH:mm:00" in timezone -> converted to UTC
         let currentSlot = fromZonedTime(`${dayString} ${startStr}:00`, timezone);
         const workDayEnd = fromZonedTime(`${dayString} ${endStr}:00`, timezone);
-
-        // Log the UTC range
-        // console.log(`[getAvailableSlots] Generating slots from ${currentSlot.toISOString()} to ${workDayEnd.toISOString()}`);
 
         const now = new Date();
 
         while (addMinutes(currentSlot, durationMinutes) <= workDayEnd) {
             const slotEnd = addMinutes(currentSlot, durationMinutes);
 
-            // Check for overlaps with bookings
-            const listCollision = bookedIntervals.some(booking => {
-                // Overlap logic: (StartA < EndB) and (EndA > StartB)
+            // Check for overlaps with bookings (including buffer)
+            const hasCollision = bookedIntervals.some(booking => {
                 return currentSlot < booking.end && slotEnd > booking.start;
             });
 
             // Also check if slot is in the past
             const isPast = currentSlot < now;
 
-            // We return "HH:mm" in the CONSULTANT'S timezone (for display)
-            // or maybe just the start time string provided?
-            // Actually, we should probably just re-format currentSlot using timezone
-            // But if we step by 30 mins, we might drift if not careful? No, addMinutes on UTC date is fine.
-
-            // To get the display time "09:00", "09:30" back from currentSlot (which is UTC):
             const displayDate = toZonedTime(currentSlot, timezone);
             const timeStr = format(displayDate, 'HH:mm');
 
             slots.push({
                 time: timeStr,
-                isAvailable: !listCollision && !isPast
+                isAvailable: !hasCollision && !isPast
             });
 
-            // Increment by 30 mins (standard slot interval)
             currentSlot = addMinutes(currentSlot, 30);
         }
 
@@ -258,16 +289,36 @@ export async function getExpertAvailabilityAction(expertId: string): Promise<{
     availability: AvailabilitySlot[];
     bufferMinutes: number;
     timezone: string;
+    dateOverrides: DateOverride[];
+    vacationPeriods: VacationPeriod[];
+    acceptingBookings: boolean;
+    maxDailyConsultations?: number;
     error?: string;
 }> {
     try {
         if (!expertId) {
-            return { availability: [], bufferMinutes: 15, timezone: 'UTC', error: 'Expert ID required' };
+            return {
+                availability: [],
+                bufferMinutes: 15,
+                timezone: 'UTC',
+                dateOverrides: [],
+                vacationPeriods: [],
+                acceptingBookings: true,
+                error: 'Expert ID required'
+            };
         }
 
         const userDoc = await adminDb.collection('users').doc(expertId).get();
         if (!userDoc.exists) {
-            return { availability: [], bufferMinutes: 15, timezone: 'UTC', error: 'User not found' };
+            return {
+                availability: [],
+                bufferMinutes: 15,
+                timezone: 'UTC',
+                dateOverrides: [],
+                vacationPeriods: [],
+                acceptingBookings: true,
+                error: 'User not found'
+            };
         }
 
         const data = userDoc.data();
@@ -277,10 +328,22 @@ export async function getExpertAvailabilityAction(expertId: string): Promise<{
             availability: profile.availability || [],
             bufferMinutes: profile.bufferMinutes || 15,
             timezone: profile.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
+            dateOverrides: profile.dateOverrides || [],
+            vacationPeriods: profile.vacationPeriods || [],
+            acceptingBookings: profile.acceptingBookings !== false,
+            maxDailyConsultations: profile.maxDailyConsultations,
         };
     } catch (error) {
         console.error('[getExpertAvailability] Error:', error);
-        return { availability: [], bufferMinutes: 15, timezone: 'UTC', error: 'Failed to fetch availability' };
+        return {
+            availability: [],
+            bufferMinutes: 15,
+            timezone: 'UTC',
+            dateOverrides: [],
+            vacationPeriods: [],
+            acceptingBookings: true,
+            error: 'Failed to fetch availability'
+        };
     }
 }
 
@@ -305,10 +368,323 @@ export async function setExpertAvailabilityAction(
         });
 
         console.log('[setExpertAvailability] Updated for:', expertId, 'Slots:', availability.length);
+        revalidatePath('/expert-availability');
         return { success: true };
     } catch (error) {
         console.error('[setExpertAvailability] Error:', error);
         return { success: false, error: 'Failed to save availability' };
     }
 }
+
+// ============================================
+// Date Override Actions
+// ============================================
+
+/**
+ * Add or update a date override for an expert
+ */
+export async function addDateOverrideAction(
+    expertId: string,
+    override: DateOverride
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        const userRef = adminDb.collection('users').doc(expertId);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return { success: false, error: 'User not found' };
+        }
+
+        const data = userDoc.data();
+        const profile = data?.expertProfile || {};
+        let dateOverrides: DateOverride[] = profile.dateOverrides || [];
+
+        // Remove existing override for this date if present
+        dateOverrides = dateOverrides.filter(d => d.date !== override.date);
+
+        // Add the new override
+        dateOverrides.push({
+            ...override,
+            createdAt: new Date()
+        });
+
+        await userRef.update({
+            'expertProfile.dateOverrides': dateOverrides,
+            updatedAt: new Date()
+        });
+
+        console.log('[addDateOverride] Added override for:', override.date);
+        revalidatePath('/expert-availability');
+        return { success: true };
+    } catch (error) {
+        console.error('[addDateOverride] Error:', error);
+        return { success: false, error: 'Failed to add date override' };
+    }
+}
+
+/**
+ * Remove a date override
+ */
+export async function removeDateOverrideAction(
+    expertId: string,
+    date: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        const userRef = adminDb.collection('users').doc(expertId);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return { success: false, error: 'User not found' };
+        }
+
+        const data = userDoc.data();
+        const profile = data?.expertProfile || {};
+        let dateOverrides: DateOverride[] = profile.dateOverrides || [];
+
+        // Remove the override for this date
+        dateOverrides = dateOverrides.filter(d => d.date !== date);
+
+        await userRef.update({
+            'expertProfile.dateOverrides': dateOverrides,
+            updatedAt: new Date()
+        });
+
+        console.log('[removeDateOverride] Removed override for:', date);
+        revalidatePath('/expert-availability');
+        return { success: true };
+    } catch (error) {
+        console.error('[removeDateOverride] Error:', error);
+        return { success: false, error: 'Failed to remove date override' };
+    }
+}
+
+// ============================================
+// Vacation Mode Actions
+// ============================================
+
+/**
+ * Add a vacation period
+ */
+export async function addVacationPeriodAction(
+    expertId: string,
+    vacation: Omit<VacationPeriod, 'id' | 'createdAt'>
+): Promise<{ success: boolean; vacationId?: string; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        const userRef = adminDb.collection('users').doc(expertId);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return { success: false, error: 'User not found' };
+        }
+
+        const data = userDoc.data();
+        const profile = data?.expertProfile || {};
+        const vacationPeriods: VacationPeriod[] = profile.vacationPeriods || [];
+
+        const newVacation: VacationPeriod = {
+            id: `vac_${Date.now()}`,
+            ...vacation,
+            isActive: true,
+            createdAt: new Date()
+        };
+
+        vacationPeriods.push(newVacation);
+
+        await userRef.update({
+            'expertProfile.vacationPeriods': vacationPeriods,
+            updatedAt: new Date()
+        });
+
+        console.log('[addVacationPeriod] Added vacation:', newVacation.id);
+        revalidatePath('/expert-availability');
+        return { success: true, vacationId: newVacation.id };
+    } catch (error) {
+        console.error('[addVacationPeriod] Error:', error);
+        return { success: false, error: 'Failed to add vacation period' };
+    }
+}
+
+/**
+ * Update a vacation period (e.g., toggle active status)
+ */
+export async function updateVacationPeriodAction(
+    expertId: string,
+    vacationId: string,
+    updates: Partial<VacationPeriod>
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId || !vacationId) {
+            return { success: false, error: 'Expert ID and Vacation ID required' };
+        }
+
+        const userRef = adminDb.collection('users').doc(expertId);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return { success: false, error: 'User not found' };
+        }
+
+        const data = userDoc.data();
+        const profile = data?.expertProfile || {};
+        let vacationPeriods: VacationPeriod[] = profile.vacationPeriods || [];
+
+        // Find and update the vacation
+        vacationPeriods = vacationPeriods.map(vp =>
+            vp.id === vacationId ? { ...vp, ...updates } : vp
+        );
+
+        await userRef.update({
+            'expertProfile.vacationPeriods': vacationPeriods,
+            updatedAt: new Date()
+        });
+
+        console.log('[updateVacationPeriod] Updated vacation:', vacationId);
+        revalidatePath('/expert-availability');
+        return { success: true };
+    } catch (error) {
+        console.error('[updateVacationPeriod] Error:', error);
+        return { success: false, error: 'Failed to update vacation period' };
+    }
+}
+
+/**
+ * Remove a vacation period
+ */
+export async function removeVacationPeriodAction(
+    expertId: string,
+    vacationId: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId || !vacationId) {
+            return { success: false, error: 'Expert ID and Vacation ID required' };
+        }
+
+        const userRef = adminDb.collection('users').doc(expertId);
+        const userDoc = await userRef.get();
+
+        if (!userDoc.exists) {
+            return { success: false, error: 'User not found' };
+        }
+
+        const data = userDoc.data();
+        const profile = data?.expertProfile || {};
+        let vacationPeriods: VacationPeriod[] = profile.vacationPeriods || [];
+
+        // Remove the vacation
+        vacationPeriods = vacationPeriods.filter(vp => vp.id !== vacationId);
+
+        await userRef.update({
+            'expertProfile.vacationPeriods': vacationPeriods,
+            updatedAt: new Date()
+        });
+
+        console.log('[removeVacationPeriod] Removed vacation:', vacationId);
+        revalidatePath('/expert-availability');
+        return { success: true };
+    } catch (error) {
+        console.error('[removeVacationPeriod] Error:', error);
+        return { success: false, error: 'Failed to remove vacation period' };
+    }
+}
+
+// ============================================
+// Booking Settings Actions
+// ============================================
+
+/**
+ * Toggle accepting bookings on/off
+ */
+export async function toggleAcceptingBookingsAction(
+    expertId: string,
+    accepting: boolean
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        await adminDb.collection('users').doc(expertId).update({
+            'expertProfile.acceptingBookings': accepting,
+            updatedAt: new Date()
+        });
+
+        console.log('[toggleAcceptingBookings] Set to:', accepting);
+        revalidatePath('/expert-availability');
+        revalidatePath('/video-consultations');
+        return { success: true };
+    } catch (error) {
+        console.error('[toggleAcceptingBookings] Error:', error);
+        return { success: false, error: 'Failed to update booking status' };
+    }
+}
+
+/**
+ * Update buffer time between consultations
+ */
+export async function updateBufferTimeAction(
+    expertId: string,
+    bufferMinutes: number
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        // Validate buffer time
+        if (bufferMinutes < 0 || bufferMinutes > 60) {
+            return { success: false, error: 'Buffer time must be between 0 and 60 minutes' };
+        }
+
+        await adminDb.collection('users').doc(expertId).update({
+            'expertProfile.bufferMinutes': bufferMinutes,
+            updatedAt: new Date()
+        });
+
+        console.log('[updateBufferTime] Set to:', bufferMinutes, 'minutes');
+        revalidatePath('/expert-availability');
+        return { success: true };
+    } catch (error) {
+        console.error('[updateBufferTime] Error:', error);
+        return { success: false, error: 'Failed to update buffer time' };
+    }
+}
+
+/**
+ * Set maximum daily consultations limit
+ */
+export async function setMaxDailyConsultationsAction(
+    expertId: string,
+    maxConsultations: number | null
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        if (!expertId) {
+            return { success: false, error: 'Expert ID required' };
+        }
+
+        await adminDb.collection('users').doc(expertId).update({
+            'expertProfile.maxDailyConsultations': maxConsultations,
+            updatedAt: new Date()
+        });
+
+        console.log('[setMaxDailyConsultations] Set to:', maxConsultations);
+        revalidatePath('/expert-availability');
+        return { success: true };
+    } catch (error) {
+        console.error('[setMaxDailyConsultations] Error:', error);
+        return { success: false, error: 'Failed to update daily limit' };
+    }
+}
+
 

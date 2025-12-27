@@ -52,12 +52,27 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     // Controls
     const [isMuted, setIsMuted] = useState(false);
     const [isVideoOff, setIsVideoOff] = useState(false);
+    const [isScreenSharing, setIsScreenSharing] = useState(false);
+    const [showChat, setShowChat] = useState(false);
     const [elapsedTime, setElapsedTime] = useState(0);
+
+    // Chat state
+    const [chatMessages, setChatMessages] = useState<Array<{
+        id: string;
+        userId: string;
+        userName: string;
+        content: string;
+        timestamp: Date;
+    }>>([]);
+    const [newMessage, setNewMessage] = useState('');
 
     // Session tracking
     const [sessionStartTime, setSessionStartTime] = useState<Date | null>(null);
     const [showRatingModal, setShowRatingModal] = useState(false);
     const [finalDuration, setFinalDuration] = useState(0);
+
+    // Screen share ref
+    const screenStreamRef = useRef<MediaStream | null>(null);
 
     const localVideoRef = useRef<HTMLVideoElement>(null);
     const remoteVideoRef = useRef<HTMLVideoElement>(null);
@@ -444,6 +459,101 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         }
     };
 
+    const toggleScreenShare = async () => {
+        if (!peerConnectionRef.current || !localStream) {
+            toast({ title: 'Error', description: 'Connection not ready', variant: 'destructive' });
+            return;
+        }
+
+        const pc = peerConnectionRef.current;
+
+        if (isScreenSharing) {
+            // Stop screen share, restore camera
+            if (screenStreamRef.current) {
+                screenStreamRef.current.getTracks().forEach(t => t.stop());
+                screenStreamRef.current = null;
+            }
+
+            // Get the original camera track
+            const cameraTrack = localStream.getVideoTracks()[0];
+            if (cameraTrack) {
+                const sender = pc.getSenders().find(s => s.track?.kind === 'video');
+                if (sender) {
+                    await sender.replaceTrack(cameraTrack);
+                }
+            }
+
+            setIsScreenSharing(false);
+            toast({ title: 'Screen share stopped' });
+        } else {
+            // Start screen share
+            try {
+                const screenStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: true,
+                    audio: false
+                } as DisplayMediaStreamOptions);
+                screenStreamRef.current = screenStream;
+                const screenTrack = screenStream.getVideoTracks()[0];
+
+                // Replace camera track with screen track
+                const sender = pc.getSenders().find(s => s.track?.kind === 'video');
+                if (sender) {
+                    await sender.replaceTrack(screenTrack);
+                }
+
+                // Handle user stopping share via browser's "Stop sharing" button
+                screenTrack.onended = () => {
+                    toggleScreenShare();
+                };
+
+                setIsScreenSharing(true);
+                toast({ title: 'Screen share started', description: 'Others can now see your screen' });
+            } catch (err) {
+                console.error('Screen share error:', err);
+                // User cancelled or permission denied - no error needed
+            }
+        }
+    };
+
+    const sendChatMessage = async () => {
+        if (!newMessage.trim() || !user || !consultation) return;
+
+        try {
+            const chatRef = collection(db, 'consultations', id, 'chat');
+            await addDoc(chatRef, {
+                userId: user.uid,
+                userName: user.displayName || 'Anonymous',
+                content: newMessage.trim(),
+                timestamp: new Date()
+            });
+            setNewMessage('');
+        } catch (err) {
+            console.error('Error sending message:', err);
+        }
+    };
+
+    // Subscribe to chat messages
+    useEffect(() => {
+        if (!id) return;
+
+        const chatRef = collection(db, 'consultations', id, 'chat');
+        const unsubscribe = onSnapshot(chatRef, (snapshot) => {
+            const messages = snapshot.docs.map(d => {
+                const data = d.data();
+                return {
+                    id: d.id,
+                    userId: data.userId,
+                    userName: data.userName,
+                    content: data.content,
+                    timestamp: data.timestamp?.toDate?.() || new Date()
+                };
+            }).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+            setChatMessages(messages);
+        });
+
+        return () => unsubscribe();
+    }, [id]);
+
     if (isLoading) {
         return (
             <div className="flex h-screen w-full items-center justify-center bg-zinc-950 text-white">
@@ -572,12 +682,37 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                         {isVideoOff ? <VideoOff className="h-6 w-6" /> : <Video className="h-6 w-6" />}
                     </Button>
 
-                    <Button variant="ghost" size="icon" className="h-12 w-12 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800">
+                    <Button
+                        variant={isScreenSharing ? "default" : "ghost"}
+                        size="icon"
+                        className={cn(
+                            "h-12 w-12 rounded-full transition-all",
+                            isScreenSharing
+                                ? "bg-violet-600 hover:bg-violet-700 text-white"
+                                : "text-zinc-400 hover:text-white hover:bg-zinc-800"
+                        )}
+                        onClick={toggleScreenShare}
+                    >
                         <MonitorUp className="h-5 w-5" />
                     </Button>
 
-                    <Button variant="ghost" size="icon" className="h-12 w-12 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800">
+                    <Button
+                        variant={showChat ? "default" : "ghost"}
+                        size="icon"
+                        className={cn(
+                            "h-12 w-12 rounded-full transition-all relative",
+                            showChat
+                                ? "bg-blue-600 hover:bg-blue-700 text-white"
+                                : "text-zinc-400 hover:text-white hover:bg-zinc-800"
+                        )}
+                        onClick={() => setShowChat(!showChat)}
+                    >
                         <MessageSquare className="h-5 w-5" />
+                        {chatMessages.length > 0 && !showChat && (
+                            <span className="absolute -top-1 -right-1 h-4 w-4 bg-red-500 rounded-full text-xs flex items-center justify-center">
+                                {chatMessages.length > 9 ? '9+' : chatMessages.length}
+                            </span>
+                        )}
                     </Button>
 
                     <div className="w-px h-8 bg-zinc-800 mx-2" />
@@ -609,6 +744,67 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                         displayMode="mini"
                         expandable={true}
                     />
+                </div>
+            )}
+
+            {/* Chat Panel */}
+            {showChat && (
+                <div className="absolute right-4 top-20 bottom-28 w-80 bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-lg shadow-2xl flex flex-col overflow-hidden z-30">
+                    <div className="p-3 border-b border-zinc-700 flex items-center justify-between">
+                        <h3 className="font-semibold text-white text-sm">In-Call Chat</h3>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            onClick={() => setShowChat(false)}
+                        >
+                            <span className="sr-only">Close</span>
+                            ×
+                        </Button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                        {chatMessages.length === 0 ? (
+                            <p className="text-center text-zinc-500 text-sm py-8">
+                                No messages yet. Say hello! 👋
+                            </p>
+                        ) : (
+                            chatMessages.map(msg => (
+                                <div
+                                    key={msg.id}
+                                    className={cn(
+                                        "p-2 rounded-lg text-sm",
+                                        msg.userId === user?.uid
+                                            ? "bg-violet-600 text-white ml-8"
+                                            : "bg-zinc-800 text-zinc-100 mr-8"
+                                    )}
+                                >
+                                    {msg.userId !== user?.uid && (
+                                        <p className="text-xs text-zinc-400 mb-1">{msg.userName}</p>
+                                    )}
+                                    <p>{msg.content}</p>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                    <div className="p-3 border-t border-zinc-700">
+                        <div className="flex gap-2">
+                            <input
+                                type="text"
+                                value={newMessage}
+                                onChange={(e) => setNewMessage(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && sendChatMessage()}
+                                placeholder="Type a message..."
+                                className="flex-1 bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-violet-500"
+                            />
+                            <Button
+                                size="sm"
+                                onClick={sendChatMessage}
+                                disabled={!newMessage.trim()}
+                            >
+                                Send
+                            </Button>
+                        </div>
+                    </div>
                 </div>
             )}
 
