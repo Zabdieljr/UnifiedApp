@@ -219,7 +219,8 @@ export function CheckoutDialog({
                 const result = await purchaseCreditsAction({
                     userId: user.uid,
                     packageId: pkg.id,
-                    customerId: selectedPaymentId !== 'new' ? selectedPaymentId : undefined,
+                    // Use saved payment method ID as paymentToken
+                    paymentToken: selectedPaymentId !== 'new' ? selectedPaymentId : undefined,
                 });
 
                 if (result.success) {

@@ -108,7 +108,22 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
         }
 
         const timezone = profile.timezone || 'UTC';
-        const availability: AvailabilitySlot[] = profile.availability || [];
+
+        // Default availability: Mon-Fri 9am-5pm if not configured
+        const defaultAvailability: AvailabilitySlot[] = [
+            { dayOfWeek: 1, startTime: '09:00', endTime: '17:00', isAvailable: true },
+            { dayOfWeek: 2, startTime: '09:00', endTime: '17:00', isAvailable: true },
+            { dayOfWeek: 3, startTime: '09:00', endTime: '17:00', isAvailable: true },
+            { dayOfWeek: 4, startTime: '09:00', endTime: '17:00', isAvailable: true },
+            { dayOfWeek: 5, startTime: '09:00', endTime: '17:00', isAvailable: true },
+        ];
+
+        const availability: AvailabilitySlot[] = profile.availability?.length > 0
+            ? profile.availability
+            : defaultAvailability;
+
+        console.log(`[getAvailableSlots] Using ${profile.availability?.length > 0 ? 'configured' : 'default'} availability with ${availability.length} rules`);
+
         const exceptions: AvailabilityException[] = (profile.availabilityExceptions || []).map((e: any) => ({
             ...e,
             date: e.date.toDate()
@@ -117,16 +132,36 @@ export async function getAvailableSlotsAction(consultantId: string, inputDate: D
         const vacationPeriods: VacationPeriod[] = profile.vacationPeriods || [];
         const bufferMinutes = profile.bufferMinutes || 15;
 
-        // 2. Determine the "day of week" in the CONSULTANT'S timezone
-        const targetYear = inputDate.getFullYear();
-        const targetMonth = inputDate.getMonth();
-        const targetDay = inputDate.getDate();
+        // 2. Determine the "day of week" - handle serialization from client
+        // When Date is passed via server action, it may be serialized as ISO string
+        // We need to reconstruct the intended local date
+        let dateToUse: Date;
 
-        const dayString = format(inputDate, 'yyyy-MM-dd');
+        if (typeof inputDate === 'string') {
+            // If it's a string (serialized), parse it
+            dateToUse = new Date(inputDate);
+        } else {
+            dateToUse = inputDate;
+        }
+
+        // Extract the year, month, day from the Date object
+        // Using UTC methods to avoid additional timezone shifts
+        const targetYear = dateToUse.getFullYear();
+        const targetMonth = dateToUse.getMonth();
+        const targetDay = dateToUse.getDate();
+
+        // Build the date string using local components
+        const dayString = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(targetDay).padStart(2, '0')}`;
+
+        console.log(`[getAvailableSlots] Target date string: ${dayString}`);
+
+        // Get day of week from a fresh date object to avoid timezone issues
+        const localDate = new Date(targetYear, targetMonth, targetDay);
+        const dayOfWeek = localDate.getDay();
+
+        console.log(`[getAvailableSlots] Date: ${dayString}, DayOfWeek: ${dayOfWeek} (0=Sun, 1=Mon...)`);
+
         const startOfDayInZone = fromZonedTime(`${dayString} 00:00:00`, timezone);
-
-        const zonedDate = toZonedTime(startOfDayInZone, timezone);
-        const dayOfWeek = zonedDate.getDay();
 
         console.log(`[getAvailableSlots] Date: ${dayString}, DayOfWeek (in ${timezone}): ${dayOfWeek}`);
 
