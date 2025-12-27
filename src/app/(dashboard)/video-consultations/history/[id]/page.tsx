@@ -330,7 +330,15 @@ export default function ConsultationDetailsPage({ params }: { params: Promise<{ 
                                 </Badge>
                             </div>
                             <Separator />
-                            <Button variant="outline" className="w-full gap-2" size="sm">
+                            <Button
+                                variant="outline"
+                                className="w-full gap-2"
+                                size="sm"
+                                onClick={async () => {
+                                    const { generateInvoice } = await import('@/lib/invoice-generator');
+                                    generateInvoice(consultation);
+                                }}
+                            >
                                 <Download className="h-4 w-4" />
                                 Download Invoice
                             </Button>
