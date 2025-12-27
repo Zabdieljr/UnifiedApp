@@ -86,11 +86,11 @@ export function ConsultantForm() {
             </Card>
 
             {isPending && (
-                 <Card>
+                <Card>
                     <CardContent className="p-6 flex flex-col items-center justify-center text-center text-muted-foreground space-y-4 h-64">
-                         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                         <p className="font-medium">Our AI is analyzing your request...</p>
-                         <p className="text-sm">This may take a moment. Please wait.</p>
+                        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                        <p className="font-medium">Our AI is analyzing your request...</p>
+                        <p className="text-sm">This may take a moment. Please wait.</p>
                     </CardContent>
                 </Card>
             )}
@@ -103,15 +103,15 @@ export function ConsultantForm() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <div 
+                        <div
                             className="prose prose-sm dark:prose-invert max-w-none"
-                            dangerouslySetInnerHTML={{ __html: marked(state.advice) }} 
+                            dangerouslySetInnerHTML={{ __html: marked(state.advice) as string }}
                         />
                     </CardContent>
                 </Card>
             )}
-            
-             {state.message.startsWith('Error:') && state.message !== 'Error: Please check the fields.' && (
+
+            {state.message.startsWith('Error:') && state.message !== 'Error: Please check the fields.' && (
                 <Alert variant="destructive">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertTitle>An Error Occurred</AlertTitle>

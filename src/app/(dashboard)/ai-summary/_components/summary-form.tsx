@@ -17,30 +17,30 @@ import { getAllTopicsWithSubtopicsAction } from '@/app/actions';
 import { Topic, SubTopicWithChildren } from '@/app/actions/topic-actions';
 
 const formSchema = z.object({
-  topicId: z.string().default('all'),
+    topicId: z.string().default('all'),
 });
 
 const SummaryResultCard = ({ summary }: { summary: string }) => {
-  const cardRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    cardRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [summary]);
+    const cardRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        cardRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [summary]);
 
-  return (
-    <Card ref={cardRef} className="bg-primary/5">
-        <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-                <Sparkles className="text-primary" /> Here is your summary
-            </CardTitle>
-        </CardHeader>
-        <CardContent>
-            <div 
-                className="prose prose-sm dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{ __html: marked(summary) }} 
-            />
-        </CardContent>
-    </Card>
-  );
+    return (
+        <Card ref={cardRef} className="bg-primary/5">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <Sparkles className="text-primary" /> Here is your summary
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div
+                    className="prose prose-sm dark:prose-invert max-w-none"
+                    dangerouslySetInnerHTML={{ __html: marked(summary) as string }}
+                />
+            </CardContent>
+        </Card>
+    );
 };
 
 
@@ -50,46 +50,46 @@ export function SummaryForm() {
     const [isLoadingTopics, setIsLoadingTopics] = useState(true);
 
     const form = useForm<z.infer<typeof formSchema>>({
-      resolver: zodResolver(formSchema),
-      defaultValues: {
-        topicId: 'all',
-      },
+        resolver: zodResolver(formSchema),
+        defaultValues: {
+            topicId: 'all',
+        },
     });
-    
+
     // When the form action completes, reset the topic selection if it was successful.
     useEffect(() => {
-        if(state.message === 'Success!') {
+        if (state.message === 'Success!') {
             form.reset({ topicId: 'all' });
         }
     }, [state, form]);
 
     useEffect(() => {
-      async function fetchTopics() {
-        setIsLoadingTopics(true);
-        const result = await getAllTopicsWithSubtopicsAction();
-        if (result.topics) {
-          setTopicTree(result.topics);
+        async function fetchTopics() {
+            setIsLoadingTopics(true);
+            const result = await getAllTopicsWithSubtopicsAction();
+            if (result.topics) {
+                setTopicTree(result.topics);
+            }
+            setIsLoadingTopics(false);
         }
-        setIsLoadingTopics(false);
-      }
-      fetchTopics();
+        fetchTopics();
     }, []);
 
     const flattenedTopics = useMemo(() => {
-      const topics: { id: string; title: string }[] = [{ id: 'all', title: 'All Topics' }];
-      
-      const traverse = (node: Topic | SubTopicWithChildren, prefix = '') => {
-        const title = 'title' in node ? node.title : node.name;
-        topics.push({ id: node.id, title: `${prefix}${title}` });
+        const topics: { id: string; title: string }[] = [{ id: 'all', title: 'All Topics' }];
 
-        const children = 'subTopics' in node ? node.subTopics : ('children' in node ? node.children : []);
-        if (children) {
-            children.forEach(child => traverse(child, `${prefix}- `));
-        }
-      };
+        const traverse = (node: Topic | SubTopicWithChildren, prefix = '') => {
+            const title = 'title' in node ? node.title : node.name;
+            topics.push({ id: node.id, title: `${prefix}${title}` });
 
-      topicTree.forEach(topic => traverse(topic));
-      return topics;
+            const children = 'subTopics' in node ? node.subTopics : ('children' in node ? node.children : []);
+            if (children) {
+                children.forEach(child => traverse(child, `${prefix}- `));
+            }
+        };
+
+        topicTree.forEach(topic => traverse(topic));
+        return topics;
     }, [topicTree]);
 
 
@@ -114,7 +114,7 @@ export function SummaryForm() {
                                     </AlertDescription>
                                 </Alert>
                             )}
-                             <FormField
+                            <FormField
                                 control={form.control}
                                 name="topicId"
                                 render={({ field }) => (
@@ -130,11 +130,11 @@ export function SummaryForm() {
                                             </FormControl>
                                             <SelectContent>
                                                 {isLoadingTopics ? (
-                                                  <SelectItem value="loading" disabled>Loading topics...</SelectItem>
+                                                    <SelectItem value="loading" disabled>Loading topics...</SelectItem>
                                                 ) : (
-                                                  flattenedTopics.map(topic => (
-                                                      <SelectItem key={topic.id} value={topic.id}>{topic.title}</SelectItem>
-                                                  ))
+                                                    flattenedTopics.map(topic => (
+                                                        <SelectItem key={topic.id} value={topic.id}>{topic.title}</SelectItem>
+                                                    ))
                                                 )}
                                             </SelectContent>
                                         </Select>
@@ -154,11 +154,11 @@ export function SummaryForm() {
             </Card>
 
             {isPending && (
-                 <Card>
+                <Card>
                     <CardContent className="p-6 flex flex-col items-center justify-center text-center text-muted-foreground space-y-4 h-64">
-                         <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                         <p className="font-medium">Our AI is reading the feed and summarizing...</p>
-                         <p className="text-sm">This may take a moment. Please wait.</p>
+                        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                        <p className="font-medium">Our AI is reading the feed and summarizing...</p>
+                        <p className="text-sm">This may take a moment. Please wait.</p>
                     </CardContent>
                 </Card>
             )}
@@ -166,8 +166,8 @@ export function SummaryForm() {
             {state.message === 'Success!' && state.summary && (
                 <SummaryResultCard summary={state.summary} />
             )}
-            
-             {state.message.startsWith('Error:') && state.message !== 'Error: Please check the fields.' && (
+
+            {state.message.startsWith('Error:') && state.message !== 'Error: Please check the fields.' && (
                 <Alert variant="destructive">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertTitle>An Error Occurred</AlertTitle>
