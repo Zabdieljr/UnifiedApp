@@ -93,6 +93,8 @@ export default function ConsultationDetailsPage({ params }: { params: Promise<{ 
     const counterpartPhoto = isClient ? consultation.consultantPhotoURL : consultation.clientPhotoURL;
     const isCompleted = consultation.status === 'completed';
     const isCancelled = consultation.status === 'cancelled';
+    const isInProgress = consultation.status === 'in-progress' || consultation.status === 'waiting';
+    const isScheduled = consultation.status === 'scheduled';
 
     return (
         <div className="max-w-4xl mx-auto space-y-6 p-6">
@@ -114,18 +116,33 @@ export default function ConsultationDetailsPage({ params }: { params: Promise<{ 
                 className={cn(
                     "rounded-xl p-4 flex items-center justify-between",
                     isCompleted && "bg-green-500/10 border border-green-500/30",
-                    isCancelled && "bg-red-500/10 border border-red-500/30"
+                    isCancelled && "bg-red-500/10 border border-red-500/30",
+                    isScheduled && "bg-violet-500/10 border border-violet-500/30",
+                    isInProgress && "bg-blue-500/10 border border-blue-500/30"
                 )}
             >
                 <div className="flex items-center gap-3">
                     {isCompleted ? (
                         <CheckCircle2 className="h-6 w-6 text-green-500" />
-                    ) : (
+                    ) : isCancelled ? (
                         <XCircle className="h-6 w-6 text-red-500" />
+                    ) : isInProgress ? (
+                        <Video className="h-6 w-6 text-blue-500" />
+                    ) : (
+                        <Calendar className="h-6 w-6 text-violet-500" />
                     )}
                     <div>
-                        <p className={cn("font-semibold", isCompleted ? "text-green-600" : "text-red-600")}>
-                            {isCompleted ? 'Session Completed' : 'Session Cancelled'}
+                        <p className={cn(
+                            "font-semibold",
+                            isCompleted && "text-green-600",
+                            isCancelled && "text-red-600",
+                            isScheduled && "text-violet-600",
+                            isInProgress && "text-blue-600"
+                        )}>
+                            {isCompleted ? 'Session Completed' :
+                                isCancelled ? 'Session Cancelled' :
+                                    isInProgress ? 'Session In Progress' :
+                                        'Session Scheduled'}
                         </p>
                         <p className="text-sm text-muted-foreground">
                             {consultation.scheduledAt ? format(new Date(consultation.scheduledAt), 'EEEE, MMMM d, yyyy') : 'N/A'}
