@@ -6,6 +6,7 @@ import { AcademySidebar } from '@/components/academy/academy-sidebar';
 import { ConfettiCelebration, triggerConfetti } from '@/components/academy/confetti-celebration';
 import { CertificateGenerator } from '@/components/academy/certificate-generator';
 import { LessonNotes } from '@/components/academy/lesson-notes';
+import { CourseReviews } from '@/components/academy/course-reviews';
 import { Course, Lesson, Enrollment } from '@/types/academy';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -65,6 +66,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
     const [completedLessons, setCompletedLessons] = useState<string[]>([]);
     const [showCelebration, setShowCelebration] = useState(false);
     const [showCertificate, setShowCertificate] = useState(false);
+    const [certificateId, setCertificateId] = useState<string | null>(null);
     const [videoTime, setVideoTime] = useState(0);
     const [xpEarned, setXpEarned] = useState<number | null>(null);
     const [streak, setStreak] = useState(0);
@@ -98,6 +100,9 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                     if (enrollmentData) {
                         setEnrollment(enrollmentData);
                         setCompletedLessons(enrollmentData.completedLessons || []);
+                        if (enrollmentData.certificateId) {
+                            setCertificateId(enrollmentData.certificateId);
+                        }
                     }
                 }
             }
@@ -114,12 +119,17 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
 
             // Persist to Firestore
             if (user) {
-                await academyService.markLessonComplete(
+                const result = await academyService.markLessonComplete(
                     user.uid,
                     courseId,
                     currentLessonId,
                     allLessons.length
                 );
+
+                // Store certificate ID if newly generated
+                if (result.certificateId) {
+                    setCertificateId(result.certificateId);
+                }
             }
 
             // Check if course is now complete
@@ -373,6 +383,13 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                             <Download className="w-4 h-4 mr-2" />
                                             Resources
                                         </TabsTrigger>
+                                        <TabsTrigger
+                                            value="reviews"
+                                            className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-6"
+                                        >
+                                            <Star className="w-4 h-4 mr-2" />
+                                            Reviews
+                                        </TabsTrigger>
                                     </TabsList>
 
                                     <TabsContent value="overview" className="p-6 m-0">
@@ -454,6 +471,13 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                             </div>
                                         </div>
                                     </TabsContent>
+
+                                    <TabsContent value="reviews" className="p-6 m-0">
+                                        <CourseReviews
+                                            courseId={courseId}
+                                            courseTitle={course.title}
+                                        />
+                                    </TabsContent>
                                 </Tabs>
                             </div>
                         </CardContent>
@@ -518,8 +542,8 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                             <CertificateGenerator
                                 course={course}
                                 userName={user.displayName || user.email || 'Student'}
-                                completedDate={new Date()}
-                                certificateId={`CERT-${courseId.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`}
+                                completedDate={enrollment?.completedAt?.toDate?.() || new Date()}
+                                certificateId={certificateId || `CERT-${courseId.slice(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`}
                             />
                         </motion.div>
                     </motion.div>

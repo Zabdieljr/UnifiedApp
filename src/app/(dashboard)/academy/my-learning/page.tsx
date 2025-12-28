@@ -139,24 +139,78 @@ export default function MyLearningPage() {
                     </Link>
                 </div>
             ) : (
-                <div className="space-y-4">
-                    <h2 className="text-xl font-semibold">Continue Learning</h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                        {courses.map((course, index) => (
-                            <motion.div
-                                key={course.id}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.1 }}
-                            >
-                                <CourseCard
-                                    course={course}
-                                    priority={index < 4}
-                                    progress={enrollments.find(e => e.courseId === course.id)?.progress}
-                                />
-                            </motion.div>
-                        ))}
-                    </div>
+                <div className="space-y-8">
+                    {/* Completed Courses Section */}
+                    {enrollments.filter(e => e.isCompleted).length > 0 && (
+                        <div className="space-y-4">
+                            <h2 className="text-xl font-semibold flex items-center gap-2">
+                                <GraduationCap className="w-5 h-5 text-green-500" />
+                                Completed Courses
+                            </h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                {courses
+                                    .filter(c => enrollments.find(e => e.courseId === c.id)?.isCompleted)
+                                    .map((course, index) => {
+                                        const enrollment = enrollments.find(e => e.courseId === course.id);
+                                        return (
+                                            <motion.div
+                                                key={course.id}
+                                                initial={{ opacity: 0, y: 20 }}
+                                                animate={{ opacity: 1, y: 0 }}
+                                                transition={{ delay: index * 0.1 }}
+                                                className="relative"
+                                            >
+                                                <div className="absolute -top-2 -right-2 z-10">
+                                                    <span className="inline-flex items-center gap-1 bg-green-500 text-white text-xs font-medium px-2 py-1 rounded-full">
+                                                        <GraduationCap className="w-3 h-3" /> Completed
+                                                    </span>
+                                                </div>
+                                                <CourseCard
+                                                    course={course}
+                                                    priority={index < 4}
+                                                    progress={100}
+                                                />
+                                                <Link href={`/academy/${course.id}`}>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="w-full mt-2 gap-2 border-green-500/50 text-green-600 hover:bg-green-500/10"
+                                                    >
+                                                        <GraduationCap className="w-4 h-4" />
+                                                        View Certificate
+                                                    </Button>
+                                                </Link>
+                                            </motion.div>
+                                        );
+                                    })}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* In Progress Courses Section */}
+                    {enrollments.filter(e => !e.isCompleted).length > 0 && (
+                        <div className="space-y-4">
+                            <h2 className="text-xl font-semibold">Continue Learning</h2>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                                {courses
+                                    .filter(c => !enrollments.find(e => e.courseId === c.id)?.isCompleted)
+                                    .map((course, index) => (
+                                        <motion.div
+                                            key={course.id}
+                                            initial={{ opacity: 0, y: 20 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ delay: index * 0.1 }}
+                                        >
+                                            <CourseCard
+                                                course={course}
+                                                priority={index < 4}
+                                                progress={enrollments.find(e => e.courseId === course.id)?.progress}
+                                            />
+                                        </motion.div>
+                                    ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
             )}
         </div>
