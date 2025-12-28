@@ -175,6 +175,42 @@ export const academyService = {
         } catch (error) {
             console.error('Error updating progress:', error);
         }
+    },
+
+    // Get all enrollments for a user
+    async getUserEnrollments(userId: string): Promise<Enrollment[]> {
+        try {
+            const enrollmentsRef = collection(db, USERS_COLLECTION, userId, 'enrollments');
+            const snapshot = await getDocs(enrollmentsRef);
+            return snapshot.docs.map(doc => ({ courseId: doc.id, ...doc.data() } as Enrollment));
+        } catch (error) {
+            console.error('Error fetching user enrollments:', error);
+            return [];
+        }
+    },
+
+    // Get global stats for studio dashboard
+    async getGlobalStats(): Promise<{ totalStudents: number }> {
+        try {
+            // Count unique users who have at least one enrollment
+            // This queries all users and checks for enrollments subcollection
+            // For large scale, consider maintaining a counter document
+            const usersSnapshot = await getDocs(collection(db, USERS_COLLECTION));
+            let totalStudents = 0;
+
+            for (const userDoc of usersSnapshot.docs) {
+                const enrollmentsRef = collection(db, USERS_COLLECTION, userDoc.id, 'enrollments');
+                const enrollmentsSnap = await getDocs(enrollmentsRef);
+                if (!enrollmentsSnap.empty) {
+                    totalStudents++;
+                }
+            }
+
+            return { totalStudents };
+        } catch (error) {
+            console.error('Error fetching global stats:', error);
+            return { totalStudents: 0 };
+        }
     }
 };
 

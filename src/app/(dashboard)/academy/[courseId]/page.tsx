@@ -92,10 +92,13 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                     setCurrentLessonId(data.modules[0].lessons[0].id);
                 }
 
-                // Check enrollment for paid courses
-                if (user && data.price > 0) {
+                // Check enrollment and load saved progress
+                if (user) {
                     const enrollmentData = await academyService.getEnrollment(user.uid, courseId);
-                    setEnrollment(enrollmentData);
+                    if (enrollmentData) {
+                        setEnrollment(enrollmentData);
+                        setCompletedLessons(enrollmentData.completedLessons || []);
+                    }
                 }
             }
             setLoading(false);
@@ -103,11 +106,21 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
         loadCourse();
     }, [courseId, user]);
 
-    const handleLessonComplete = () => {
+    const handleLessonComplete = async () => {
         if (!completedLessons.includes(currentLessonId)) {
             const newCompleted = [...completedLessons, currentLessonId];
             setCompletedLessons(newCompleted);
             setStreak(prev => prev + 1);
+
+            // Persist to Firestore
+            if (user) {
+                await academyService.markLessonComplete(
+                    user.uid,
+                    courseId,
+                    currentLessonId,
+                    allLessons.length
+                );
+            }
 
             // Check if course is now complete
             if (newCompleted.length === allLessons.length && allLessons.length > 0) {
