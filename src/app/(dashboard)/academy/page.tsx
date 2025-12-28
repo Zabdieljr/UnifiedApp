@@ -8,7 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, Filter, Sparkles, Loader2, Database, Clapperboard, Lock } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Course } from '@/types/academy';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Course, Enrollment } from '@/types/academy';
 import { academyService } from '@/services/academy-service';
 import { seedAcademyData } from '@/lib/seed-academy';
 import { useToast } from '@/hooks/use-toast';
@@ -19,12 +26,16 @@ import { usePermissions } from '@/hooks/use-permissions';
 
 export default function AcademyPage() {
     const [courses, setCourses] = useState<Course[]>([]);
+    const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
     const [loading, setLoading] = useState(true);
     const [seeding, setSeeding] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('all');
+    const [categoryFilter, setCategoryFilter] = useState('all');
+    const [levelFilter, setLevelFilter] = useState('all');
     const { toast } = useToast();
     const { canUseFeature } = useSubscription();
+    const { user } = useFirebase();
 
     // Permission check
     const { hasPermission } = usePermissions();
@@ -38,6 +49,12 @@ export default function AcademyPage() {
         try {
             const data = await academyService.getCourses();
             setCourses(data);
+
+            // Fetch user enrollments if logged in
+            if (user) {
+                const userEnrollments = await academyService.getUserEnrollments(user.uid);
+                setEnrollments(userEnrollments);
+            }
         } catch (error) {
             console.error('[AcademyPage] Error fetching courses:', error);
             toast({
@@ -52,7 +69,7 @@ export default function AcademyPage() {
 
     useEffect(() => {
         fetchCourses();
-    }, []);
+    }, [user]);
 
 
     const handleSeed = async () => {
@@ -73,13 +90,19 @@ export default function AcademyPage() {
         }
     };
 
+    // Extract unique categories from courses
+    const categories = ['all', ...new Set(courses.map(c => c.category).filter(Boolean))] as string[];
+    const levels = ['all', 'Beginner', 'Intermediate', 'Advanced'];
+
     const filteredCourses = courses.filter(course => {
         const matchesSearch = course.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
             course.description.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesTab = activeTab === 'all' ||
             (activeTab === 'free' && course.price === 0) ||
             (activeTab === 'paid' && course.price > 0);
-        return matchesSearch && matchesTab;
+        const matchesCategory = categoryFilter === 'all' || course.category === categoryFilter;
+        const matchesLevel = levelFilter === 'all' || course.level === levelFilter;
+        return matchesSearch && matchesTab && matchesCategory && matchesLevel;
     });
 
     return (
@@ -105,9 +128,11 @@ export default function AcademyPage() {
                         <Button size="lg" className="rounded-full px-8 shadow-lg shadow-primary/20">
                             Get Started
                         </Button>
-                        <Button variant="outline" size="lg" className="rounded-full px-8">
-                            View My Learning
-                        </Button>
+                        <Link href="/academy/my-learning">
+                            <Button variant="outline" size="lg" className="rounded-full px-8">
+                                View My Learning
+                            </Button>
+                        </Link>
 
                         {/* Only show Studio button if user has permission */}
                         {canAccessStudio && (
@@ -134,7 +159,7 @@ export default function AcademyPage() {
                     </TabsList>
                 </Tabs>
 
-                <div className="relative w-full md:w-96">
+                <div className="relative w-full md:w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder="Search courses..."
@@ -143,6 +168,34 @@ export default function AcademyPage() {
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
+
+                {/* Category Filter */}
+                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                    <SelectTrigger className="w-full md:w-[160px] rounded-full bg-secondary/50 border-transparent">
+                        <SelectValue placeholder="Category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {categories.map(cat => (
+                            <SelectItem key={cat} value={cat}>
+                                {cat === 'all' ? 'All Categories' : cat}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+
+                {/* Level Filter */}
+                <Select value={levelFilter} onValueChange={setLevelFilter}>
+                    <SelectTrigger className="w-full md:w-[140px] rounded-full bg-secondary/50 border-transparent">
+                        <SelectValue placeholder="Level" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {levels.map(lvl => (
+                            <SelectItem key={lvl} value={lvl}>
+                                {lvl === 'all' ? 'All Levels' : lvl}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
             </div>
 
             {/* Grid */}
@@ -169,7 +222,11 @@ export default function AcademyPage() {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.1 }}
                         >
-                            <CourseCard course={course} priority={index < 4} />
+                            <CourseCard
+                                course={course}
+                                priority={index < 4}
+                                progress={enrollments.find(e => e.courseId === course.id)?.progress}
+                            />
                         </motion.div>
                     ))}
                 </div>

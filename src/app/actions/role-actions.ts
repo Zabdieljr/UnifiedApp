@@ -218,3 +218,38 @@ export async function checkPermissionAction(
     return { hasPermission: permission[action] ?? false };
 }
 
+// Assign a role to a user
+export async function assignRoleAction(
+    userId: string,
+    roleName: string
+): Promise<{ success?: boolean; error?: string }> {
+    if (!isFirebaseAdminInitialized) {
+        return { error: 'Firebase not initialized.' };
+    }
+
+    try {
+        // Validate that the role exists
+        const roleDoc = await adminDb.collection('roles').doc(roleName).get();
+        if (!roleDoc.exists) {
+            // Check if it's a default role
+            const defaultRole = DEFAULT_ROLES.find(r => r.name === roleName);
+            if (!defaultRole) {
+                return { error: `Role "${roleName}" does not exist.` };
+            }
+        }
+
+        // Update the user's role field
+        const userRef = adminDb.collection('users').doc(userId);
+        await userRef.update({
+            role: roleName,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+
+        revalidatePath('/users');
+        revalidatePath(`/users/${userId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('Error assigning role:', error);
+        return { error: error.message };
+    }
+}
