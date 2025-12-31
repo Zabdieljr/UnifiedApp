@@ -396,7 +396,8 @@ export function calculateCreditCost(durationMinutes: number): number {
     return durationMinutes * CREDIT_RATES.minuteRate;
 }
 
-export function formatCredits(credits: number): string {
+export function formatCredits(credits: number | undefined | null): string {
+    if (credits == null) return '0';
     if (credits >= 1000) {
         return `${(credits / 1000).toFixed(1)}K`;
     }

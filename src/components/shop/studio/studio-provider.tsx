@@ -175,11 +175,11 @@ const defaultConfig: SiteConfig = {
             subtitle: 'We believe better health starts with the best ingredients, so our products are impeccably sourced, crafted with plants at the peak of their potency, and purely processed.',
             items: [
                 { id: '1', type: 'feature', title: 'Organic & Non-GMO', description: 'All ingredients are sourced from certified organic farms.', icon: 'Leaf', style: { variant: 'solid', colorTheme: 'default', hoverEffect: 'lift' } },
-                { id: '2', type: 'image', imageUrl: '/images/plant-illustration.jpg', imageStyle: { aspectRatio: 'square', overlay: 'none', hoverEffect: 'zoom' } },
+                { id: '2', type: 'image', imageUrl: 'https://picsum.photos/seed/plant-illustration/400/400', imageStyle: { aspectRatio: 'square', overlay: 'none', hoverEffect: 'zoom' } },
                 { id: '3', type: 'feature', title: 'Full-Spectrum Nourishment', description: 'Whole-plant extracts for maximum bioavailability.', icon: 'Sun', style: { variant: 'solid', colorTheme: 'default', hoverEffect: 'lift' } },
-                { id: '4', type: 'image', imageUrl: '/images/mother-child.jpg', imageStyle: { aspectRatio: 'portrait', overlay: 'dark', hoverEffect: 'reveal' } },
+                { id: '4', type: 'image', imageUrl: 'https://picsum.photos/seed/mother-child/400/600', imageStyle: { aspectRatio: 'portrait', overlay: 'dark', hoverEffect: 'reveal' } },
                 { id: '5', type: 'feature', title: 'Sustainably Sourced', description: 'Ethically harvested from around the world.', icon: 'Droplets', style: { variant: 'solid', colorTheme: 'default', hoverEffect: 'lift' } },
-                { id: '6', type: 'image', imageUrl: '/images/green-leaves.jpg', imageStyle: { aspectRatio: 'wide', overlay: 'gradient', hoverEffect: 'grayscale' } },
+                { id: '6', type: 'image', imageUrl: 'https://picsum.photos/seed/green-leaves/600/400', imageStyle: { aspectRatio: 'wide', overlay: 'gradient', hoverEffect: 'grayscale' } },
             ],
             layout: 'grid',
             columns: 3,
@@ -259,7 +259,7 @@ export function StudioProvider({ children, initialConfig }: { children: ReactNod
             title: type === 'feature' ? 'New Feature' : undefined,
             description: type === 'feature' ? 'Feature description' : undefined,
             icon: type === 'feature' ? 'Leaf' : undefined,
-            imageUrl: type === 'image' ? '/images/placeholder.jpg' : undefined,
+            imageUrl: type === 'image' ? 'https://picsum.photos/seed/placeholder/400/400' : undefined,
         };
         setConfig((prev) => ({
             ...prev,

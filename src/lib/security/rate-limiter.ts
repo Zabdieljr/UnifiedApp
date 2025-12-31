@@ -1,4 +1,4 @@
-'use server';
+// Server-side only utility (no 'use server' - this is imported by server actions)
 
 /**
  * SECURITY: API Rate Limiter
