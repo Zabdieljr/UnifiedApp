@@ -263,6 +263,18 @@ export async function assignRoleAction(
         const { logRoleChange } = await import('@/lib/security/security-logger');
         await logRoleChange(adminUserId || 'system', userId, oldRole, roleName);
 
+        // SECURITY: Check for suspicious privilege escalation patterns
+        const { checkPrivilegeEscalation, handleThreatResponse } = await import('@/lib/security/threat-response');
+        const analysis = await checkPrivilegeEscalation(adminUserId || 'system', userId, roleName);
+        if (analysis.action === 'BLOCK') {
+            return { error: `Security: ${analysis.reason}` };
+        }
+        await handleThreatResponse(analysis, adminUserId);
+
+        // SECURITY: Revoke user's existing sessions to force re-login with new claims
+        const { revokeUserSessions } = await import('@/lib/security/threat-response');
+        await revokeUserSessions(userId, `Role changed from ${oldRole} to ${roleName}`);
+
         revalidatePath('/users');
         revalidatePath(`/users/${userId}`);
         return { success: true };
