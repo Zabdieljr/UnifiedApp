@@ -281,6 +281,7 @@ export default function LoginPage() {
                 src={loginConfig.backgroundImage!}
                 alt="Login background"
                 fill
+                sizes="50vw"
                 className={cn(
                   animationType === 'kenburns' && "scale-110"
                 )}
@@ -320,6 +321,7 @@ export default function LoginPage() {
                     src={identity.logoUrl}
                     alt={identity.name}
                     fill
+                    sizes="96px"
                     className="object-contain"
                   />
                 </motion.div>
@@ -396,6 +398,7 @@ export default function LoginPage() {
                       src={identity.logoUrl}
                       alt={identity.name}
                       fill
+                      sizes="112px"
                       className="object-contain"
                     />
                   </div>
