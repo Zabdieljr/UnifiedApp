@@ -215,10 +215,13 @@ export async function ensureFreeSubscriptionAction(
 
 /**
  * Create a new subscription
+ * SECURITY: All subscription creations are logged to the audit trail
  */
 export async function createSubscriptionAction(
     payload: CreateSubscriptionPayload
 ): Promise<SubscriptionResult> {
+    const { logSecurityEvent } = await import('@/lib/security/security-logger');
+
     try {
         const db = adminDb;
         const config = await getPaymentConfigAction();
@@ -348,11 +351,30 @@ export async function createSubscriptionAction(
         revalidatePath('/subscription');
         revalidatePath('/settings');
 
+        // SECURITY: Log successful subscription creation
+        await logSecurityEvent({
+            category: 'DATA',
+            severity: 'INFO',
+            action: 'SUBSCRIPTION_CREATED',
+            userId: payload.userId,
+            metadata: { tierId: payload.tierId, gateway, amount, billingCycle: payload.billingCycle },
+            success: true,
+        });
+
         return {
             success: true,
             subscriptionId: result.subscriptionId
         };
     } catch (error: any) {
+        // SECURITY: Log subscription failure
+        await logSecurityEvent({
+            category: 'DATA',
+            severity: 'WARNING',
+            action: 'SUBSCRIPTION_FAILED',
+            userId: payload.userId,
+            metadata: { tierId: payload.tierId, error: error.message },
+            success: false,
+        });
         console.error('Create subscription error:', error);
         return { success: false, error: error.message || 'Failed to create subscription' };
     }

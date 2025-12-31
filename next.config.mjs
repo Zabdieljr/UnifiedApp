@@ -74,6 +74,51 @@ const nextConfig = {
             key: 'Cross-Origin-Opener-Policy',
             value: 'same-origin-allow-popups',
           },
+          // ============================================
+          // SECURITY HEADERS
+          // ============================================
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN', // Prevents clickjacking
+          },
+          {
+            // HSTS: Force HTTPS for 1 year, include subdomains
+            key: 'Strict-Transport-Security',
+            value: 'max-age=31536000; includeSubDomains',
+          },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff', // Prevents MIME type sniffing
+          },
+          {
+            key: 'Referrer-Policy',
+            value: 'strict-origin-when-cross-origin',
+          },
+          {
+            key: 'X-XSS-Protection',
+            value: '1; mode=block', // Legacy XSS protection (still useful for older browsers)
+          },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(self), microphone=(self), geolocation=(self)', // Restrict powerful features
+          },
+          // Content-Security-Policy: Start with Report-Only, tune, then enforce
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://js.stripe.com https://www.youtube.com https://www.google.com https://www.gstatic.com",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "img-src 'self' data: blob: https: http:",
+              "font-src 'self' https://fonts.gstatic.com",
+              "frame-src 'self' https://js.stripe.com https://www.youtube.com https://www.google.com",
+              "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://api.stripe.com https://www.youtube.com",
+              "media-src 'self' blob: https://firebasestorage.googleapis.com",
+              "object-src 'none'",
+              "base-uri 'self'",
+              "form-action 'self'",
+            ].join('; '),
+          },
         ],
       },
     ];

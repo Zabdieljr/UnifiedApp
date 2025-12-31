@@ -2,10 +2,25 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Default rule: All objects are publicly readable.
-    // Write access is restricted by more specific rules below.
-    match /{allPaths=**} {
+    // ============================================
+    // SECURITY: Default deny. Only specific paths are public.
+    // ============================================
+    // Removed: allow read; (was allowing all objects to be publicly readable)
+    
+    // Public assets: Brand logos, product images, testimonials
+    match /brand/{allPaths=**} {
       allow read;
+    }
+    match /products/{allPaths=**} {
+      allow read;
+    }
+    match /studio/{allPaths=**} {
+      allow read; // Hero images, shop assets
+    }
+    
+    // Authenticated-only reads for other paths
+    match /{allPaths=**} {
+      allow read: if request.auth != null;
     }
 
     // Users can only write to their own avatar directory.
