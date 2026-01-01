@@ -218,10 +218,11 @@ export async function checkPermissionAction(
     return { hasPermission: permission[action] ?? false };
 }
 
-// Assign a role to a user
+// Assign a role to a user (updates both Firestore AND Firebase Auth custom claims)
 export async function assignRoleAction(
     userId: string,
-    roleName: string
+    roleName: string,
+    adminUserId?: string // Optional: track who made the change
 ): Promise<{ success?: boolean; error?: string }> {
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
@@ -238,18 +239,92 @@ export async function assignRoleAction(
             }
         }
 
-        // Update the user's role field
+        // Get old role for audit logging
         const userRef = adminDb.collection('users').doc(userId);
+        const userDoc = await userRef.get();
+        const oldRole = userDoc.data()?.role || 'unknown';
+
+        // Update the user's role field in Firestore
         await userRef.update({
             role: roleName,
             updatedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
+
+        // SECURITY: Also set custom claims on Firebase Auth token
+        // This enables tamper-proof role checks in Firestore rules via request.auth.token.role
+        const auth = admin.auth();
+        await auth.setCustomUserClaims(userId, {
+            role: roleName,
+            isAdmin: roleName === 'Admin',
+            isAdvisor: roleName === 'Advisor' || roleName === 'Admin',
+        });
+
+        // SECURITY: Log role change to immutable audit trail
+        const { logRoleChange } = await import('@/lib/security/security-logger');
+        await logRoleChange(adminUserId || 'system', userId, oldRole, roleName);
+
+        // SECURITY: Check for suspicious privilege escalation patterns
+        const { checkPrivilegeEscalation, handleThreatResponse } = await import('@/lib/security/threat-response');
+        const analysis = await checkPrivilegeEscalation(adminUserId || 'system', userId, roleName);
+        if (analysis.action === 'BLOCK') {
+            return { error: `Security: ${analysis.reason}` };
+        }
+        await handleThreatResponse(analysis, adminUserId);
+
+        // SECURITY: Revoke user's existing sessions to force re-login with new claims
+        const { revokeUserSessions } = await import('@/lib/security/threat-response');
+        await revokeUserSessions(userId, `Role changed from ${oldRole} to ${roleName}`);
 
         revalidatePath('/users');
         revalidatePath(`/users/${userId}`);
         return { success: true };
     } catch (error: any) {
         console.error('Error assigning role:', error);
+        return { error: error.message };
+    }
+}
+
+// SECURITY: Migrate all existing users' roles to Firebase Auth custom claims
+// Run this once to sync all existing user roles to their Auth tokens
+export async function migrateRolesToCustomClaimsAction(): Promise<{
+    success?: boolean;
+    migratedCount?: number;
+    errors?: string[];
+    error?: string;
+}> {
+    if (!isFirebaseAdminInitialized) {
+        return { error: 'Firebase not initialized.' };
+    }
+
+    try {
+        const usersSnapshot = await adminDb.collection('users').get();
+        const auth = admin.auth();
+        const errors: string[] = [];
+        let migratedCount = 0;
+
+        for (const userDoc of usersSnapshot.docs) {
+            const userData = userDoc.data();
+            const roleName = userData.role || 'pending';
+
+            try {
+                await auth.setCustomUserClaims(userDoc.id, {
+                    role: roleName,
+                    isAdmin: roleName === 'Admin',
+                    isAdvisor: roleName === 'Advisor' || roleName === 'Admin',
+                });
+                migratedCount++;
+            } catch (err: any) {
+                errors.push(`Failed to migrate ${userDoc.id}: ${err.message}`);
+            }
+        }
+
+        return {
+            success: true,
+            migratedCount,
+            errors: errors.length > 0 ? errors : undefined,
+        };
+    } catch (error: any) {
+        console.error('Error migrating roles to custom claims:', error);
         return { error: error.message };
     }
 }

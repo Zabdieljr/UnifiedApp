@@ -188,16 +188,31 @@ export default function LoginPage() {
     setIsLoggingIn(true);
     setError(null);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+
+      // SECURITY: Log successful login
+      const { logLoginSuccessAction } = await import('@/app/actions/auth-logging-actions');
+      await logLoginSuccessAction(userCredential.user.uid, email);
+
       toast({ title: 'Welcome back!', description: `Signed in as ${email}` });
       router.push('/community');
     } catch (error: any) {
-      const errorMessage = error.code === 'auth/wrong-password'
-        ? 'Incorrect password. Please try again.'
-        : error.code === 'auth/user-not-found'
-          ? 'No account found with this email.'
-          : 'Login failed. Please check your credentials.';
-      setError(errorMessage);
+      // SECURITY: Log failed login and check for brute force
+      const { logLoginFailureAction } = await import('@/app/actions/auth-logging-actions');
+      const { shouldChallenge, isBlocked } = await logLoginFailureAction(email, error.code);
+
+      if (isBlocked) {
+        setError('Too many failed attempts. Account temporarily locked. Try again in 15 minutes.');
+      } else if (shouldChallenge) {
+        setError('Multiple failed attempts detected. Please verify your credentials carefully.');
+      } else {
+        const errorMessage = error.code === 'auth/wrong-password'
+          ? 'Incorrect password. Please try again.'
+          : error.code === 'auth/user-not-found'
+            ? 'No account found with this email.'
+            : 'Login failed. Please check your credentials.';
+        setError(errorMessage);
+      }
     } finally {
       setIsLoggingIn(false);
     }
@@ -266,6 +281,7 @@ export default function LoginPage() {
                 src={loginConfig.backgroundImage!}
                 alt="Login background"
                 fill
+                sizes="50vw"
                 className={cn(
                   animationType === 'kenburns' && "scale-110"
                 )}
@@ -305,6 +321,7 @@ export default function LoginPage() {
                     src={identity.logoUrl}
                     alt={identity.name}
                     fill
+                    sizes="96px"
                     className="object-contain"
                   />
                 </motion.div>
@@ -381,6 +398,7 @@ export default function LoginPage() {
                       src={identity.logoUrl}
                       alt={identity.name}
                       fill
+                      sizes="112px"
                       className="object-contain"
                     />
                   </div>

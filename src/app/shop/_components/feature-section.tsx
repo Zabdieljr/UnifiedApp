@@ -122,6 +122,11 @@ export function FeatureSection({ studioMode = false, config }: FeatureSectionPro
               const effect = imgStyle?.hoverEffect || 'zoom';
               const overlay = imgStyle?.overlay || 'none';
 
+              // Fallback for non-existent local images to prevent 400 errors
+              const imageSrc = item.imageUrl.startsWith('/images/')
+                ? `https://picsum.photos/seed/${item.id}/400/400`
+                : item.imageUrl;
+
               return (
                 <div key={item.id} className={cn(
                   "relative group rounded-2xl overflow-hidden bg-muted",
@@ -129,7 +134,7 @@ export function FeatureSection({ studioMode = false, config }: FeatureSectionPro
                   imgStyle?.aspectRatio === 'square' ? 'aspect-square' : imgStyle?.aspectRatio === 'wide' ? 'aspect-video' : 'aspect-[3/4]'
                 )}>
                   <Image
-                    src={item.imageUrl}
+                    src={imageSrc}
                     alt={item.title || 'Feature image'}
                     fill
                     className={cn(

@@ -175,11 +175,19 @@ export interface PurchaseCreditsResult {
 
 /**
  * Purchase credits using a payment gateway
+ * SECURITY: All payment attempts are logged to the immutable audit trail
+ * SECURITY: Rate limited to prevent abuse
  */
 export async function purchaseCreditsAction(
     payload: PurchaseCreditsPayload
 ): Promise<PurchaseCreditsResult> {
+    const { logSecurityEvent } = await import('@/lib/security/security-logger');
+    const { enforceRateLimit } = await import('@/lib/security/rate-limiter');
+
     try {
+        // SECURITY: Rate limit payment attempts
+        await enforceRateLimit(payload.userId, 'payment');
+
         const { userId, packageId, paymentToken, customerId } = payload;
 
         // Find the credit package
@@ -265,6 +273,16 @@ export async function purchaseCreditsAction(
             createdAt: now,
         });
 
+        // SECURITY: Log successful payment
+        await logSecurityEvent({
+            category: 'DATA',
+            severity: 'INFO',
+            action: 'CREDIT_PURCHASE_SUCCESS',
+            userId,
+            metadata: { packageId, credits: totalCredits, transactionId: paymentResult.transactionId },
+            success: true,
+        });
+
         return {
             success: true,
             newBalance,
@@ -272,6 +290,15 @@ export async function purchaseCreditsAction(
         };
 
     } catch (error: any) {
+        // SECURITY: Log payment failure
+        await logSecurityEvent({
+            category: 'DATA',
+            severity: 'WARNING',
+            action: 'CREDIT_PURCHASE_FAILED',
+            userId: payload.userId,
+            metadata: { packageId: payload.packageId, error: error.message },
+            success: false,
+        });
         console.error('[purchaseCreditsAction] Error:', error);
         return { success: false, error: error.message || 'Purchase failed' };
     }

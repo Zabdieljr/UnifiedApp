@@ -96,34 +96,35 @@ export function LibraryContent({ content }: LibraryContentProps) {
                   alt={item.title}
                   width={600}
                   height={400}
-                  className="rounded-t-lg object-cover aspect-[3/2]"
+                  className="rounded-t-lg object-cover aspect-[3/2] w-full h-auto"
                   data-ai-hint="agriculture content"
+                  priority
                 />
               </CardHeader>
               <CardContent className="flex-grow p-6 space-y-4">
                 <div>
-                    <Badge variant="secondary" className="mb-2">{item.theme}</Badge>
-                    <CardTitle className="text-lg font-bold">{item.title}</CardTitle>
-                    <CardDescription className="mt-2 text-sm">
+                  <Badge variant="secondary" className="mb-2">{item.theme}</Badge>
+                  <CardTitle className="text-lg font-bold">{item.title}</CardTitle>
+                  <CardDescription className="mt-2 text-sm">
                     {item.description}
-                    </CardDescription>
+                  </CardDescription>
                 </div>
                 {item.pests && item.pests.length > 0 && (
-                    <div>
-                        <Separator className="my-4" />
-                        <h4 className="text-sm font-medium mb-2">Associated Pests</h4>
-                        <div className="flex flex-wrap gap-2">
-                            {item.pests.slice(0, 2).map((pest) => (
-                                <Badge key={pest} variant="outline" className="flex items-center gap-1.5">
-                                    <Bug className="h-3.5 w-3.5" />
-                                    {pest}
-                                </Badge>
-                            ))}
-                            {item.pests.length > 2 && (
-                                <Badge variant="secondary">+{item.pests.length - 2} more</Badge>
-                            )}
-                        </div>
+                  <div>
+                    <Separator className="my-4" />
+                    <h4 className="text-sm font-medium mb-2">Associated Pests</h4>
+                    <div className="flex flex-wrap gap-2">
+                      {item.pests.slice(0, 2).map((pest) => (
+                        <Badge key={pest} variant="outline" className="flex items-center gap-1.5">
+                          <Bug className="h-3.5 w-3.5" />
+                          {pest}
+                        </Badge>
+                      ))}
+                      {item.pests.length > 2 && (
+                        <Badge variant="secondary">+{item.pests.length - 2} more</Badge>
+                      )}
                     </div>
+                  </div>
                 )}
               </CardContent>
               <CardFooter className="text-xs text-muted-foreground p-6 pt-0">

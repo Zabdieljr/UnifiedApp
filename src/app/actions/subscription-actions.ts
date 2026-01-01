@@ -215,10 +215,13 @@ export async function ensureFreeSubscriptionAction(
 
 /**
  * Create a new subscription
+ * SECURITY: All subscription creations are logged to the audit trail
  */
 export async function createSubscriptionAction(
     payload: CreateSubscriptionPayload
 ): Promise<SubscriptionResult> {
+    const { logSecurityEvent } = await import('@/lib/security/security-logger');
+
     try {
         const db = adminDb;
         const config = await getPaymentConfigAction();
@@ -348,11 +351,30 @@ export async function createSubscriptionAction(
         revalidatePath('/subscription');
         revalidatePath('/settings');
 
+        // SECURITY: Log successful subscription creation
+        await logSecurityEvent({
+            category: 'DATA',
+            severity: 'INFO',
+            action: 'SUBSCRIPTION_CREATED',
+            userId: payload.userId,
+            metadata: { tierId: payload.tierId, gateway, amount, billingCycle: payload.billingCycle },
+            success: true,
+        });
+
         return {
             success: true,
             subscriptionId: result.subscriptionId
         };
     } catch (error: any) {
+        // SECURITY: Log subscription failure
+        await logSecurityEvent({
+            category: 'DATA',
+            severity: 'WARNING',
+            action: 'SUBSCRIPTION_FAILED',
+            userId: payload.userId,
+            metadata: { tierId: payload.tierId, error: error.message },
+            success: false,
+        });
         console.error('Create subscription error:', error);
         return { success: false, error: error.message || 'Failed to create subscription' };
     }
@@ -1885,5 +1907,375 @@ export async function getUserPurchasesAction(
     } catch (error) {
         console.error('Get user purchases error:', error);
         return [];
+    }
+}
+
+// ============================================
+// Advanced Analytics Actions (Real Data)
+// ============================================
+
+export interface ConversionFunnelData {
+    stage: string;
+    count: number;
+    percent: number;
+}
+
+/**
+ * Get real conversion funnel data
+ * Tracks: Total Users → Free Tier → Trial → Paid Subscribers
+ */
+export async function getConversionFunnelAction(): Promise<ConversionFunnelData[]> {
+    try {
+        const db = adminDb;
+
+        // Get total registered users
+        const usersSnapshot = await db.collection('users').count().get();
+        const totalUsers = usersSnapshot.data().count;
+
+        // Get subscriptions by status and tier
+        const subsSnapshot = await db.collection('subscriptions').get();
+
+        let freeUsers = 0;
+        let trialUsers = 0;
+        let paidUsers = 0;
+
+        subsSnapshot.docs.forEach(doc => {
+            const sub = doc.data();
+            if (sub.tierId === 'seed' || sub.status === 'free') {
+                freeUsers++;
+            } else if (sub.status === 'trialing') {
+                trialUsers++;
+            } else if (sub.status === 'active' && sub.tierId !== 'seed') {
+                paidUsers++;
+            }
+        });
+
+        // Calculate percentages based on total users
+        const funnel: ConversionFunnelData[] = [
+            {
+                stage: 'Total Users',
+                count: totalUsers,
+                percent: 100
+            },
+            {
+                stage: 'Free Sign-ups',
+                count: freeUsers,
+                percent: totalUsers > 0 ? Math.round((freeUsers / totalUsers) * 100) : 0
+            },
+            {
+                stage: 'Trial Started',
+                count: trialUsers,
+                percent: totalUsers > 0 ? Math.round((trialUsers / totalUsers) * 100) : 0
+            },
+            {
+                stage: 'Converted to Paid',
+                count: paidUsers,
+                percent: totalUsers > 0 ? Math.round((paidUsers / totalUsers) * 100) : 0
+            },
+        ];
+
+        return funnel;
+    } catch (error) {
+        console.error('Get conversion funnel error:', error);
+        return [
+            { stage: 'Total Users', count: 0, percent: 100 },
+            { stage: 'Free Sign-ups', count: 0, percent: 0 },
+            { stage: 'Trial Started', count: 0, percent: 0 },
+            { stage: 'Converted to Paid', count: 0, percent: 0 },
+        ];
+    }
+}
+
+export interface RevenueTrendData {
+    period: string;
+    revenue: number;
+    subscriptions: number;
+}
+
+/**
+ * Get revenue trends over time
+ */
+export async function getRevenueTrendAction(
+    days: number = 30
+): Promise<RevenueTrendData[]> {
+    try {
+        const db = adminDb;
+        const now = new Date();
+        const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+        // Get billing history for the period
+        const billingSnapshot = await db
+            .collectionGroup('billing_history')
+            .where('date', '>=', startDate)
+            .orderBy('date', 'asc')
+            .get();
+
+        // Group by week
+        const weeklyData: Map<string, { revenue: number; count: number }> = new Map();
+
+        billingSnapshot.docs.forEach(doc => {
+            const data = doc.data();
+            const date = data.date?.toDate() || new Date();
+            const weekStart = new Date(date);
+            weekStart.setDate(date.getDate() - date.getDay());
+            const weekKey = weekStart.toISOString().split('T')[0];
+
+            const existing = weeklyData.get(weekKey) || { revenue: 0, count: 0 };
+            existing.revenue += (data.amount || 0);
+            existing.count += 1;
+            weeklyData.set(weekKey, existing);
+        });
+
+        // Convert to array
+        const trends: RevenueTrendData[] = [];
+        weeklyData.forEach((value, key) => {
+            trends.push({
+                period: key,
+                revenue: value.revenue,
+                subscriptions: value.count,
+            });
+        });
+
+        return trends.sort((a, b) => a.period.localeCompare(b.period));
+    } catch (error) {
+        console.error('Get revenue trend error:', error);
+        return [];
+    }
+}
+
+export interface SubscriberGrowthData {
+    date: string;
+    newSubscribers: number;
+    churned: number;
+    net: number;
+}
+
+/**
+ * Get subscriber growth data over time
+ */
+export async function getSubscriberGrowthAction(
+    days: number = 30
+): Promise<SubscriberGrowthData[]> {
+    try {
+        const db = adminDb;
+        const now = new Date();
+        const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+        // Get subscriptions created in period
+        const newSubsSnapshot = await db
+            .collection('subscriptions')
+            .where('createdAt', '>=', startDate)
+            .orderBy('createdAt', 'asc')
+            .get();
+
+        // Get cancellations in period
+        const canceledSnapshot = await db
+            .collection('subscriptions')
+            .where('canceledAt', '>=', startDate)
+            .orderBy('canceledAt', 'asc')
+            .get();
+
+        // Group by day
+        const dailyData: Map<string, { new: number; churned: number }> = new Map();
+
+        // Initialize all days
+        for (let i = 0; i < days; i++) {
+            const date = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+            const dateKey = date.toISOString().split('T')[0];
+            dailyData.set(dateKey, { new: 0, churned: 0 });
+        }
+
+        // Count new subscribers
+        newSubsSnapshot.docs.forEach(doc => {
+            const data = doc.data();
+            const date = data.createdAt?.toDate();
+            if (date) {
+                const dateKey = date.toISOString().split('T')[0];
+                const existing = dailyData.get(dateKey) || { new: 0, churned: 0 };
+                existing.new += 1;
+                dailyData.set(dateKey, existing);
+            }
+        });
+
+        // Count churned subscribers
+        canceledSnapshot.docs.forEach(doc => {
+            const data = doc.data();
+            const date = data.canceledAt?.toDate();
+            if (date) {
+                const dateKey = date.toISOString().split('T')[0];
+                const existing = dailyData.get(dateKey) || { new: 0, churned: 0 };
+                existing.churned += 1;
+                dailyData.set(dateKey, existing);
+            }
+        });
+
+        // Convert to array
+        const growth: SubscriberGrowthData[] = [];
+        dailyData.forEach((value, date) => {
+            growth.push({
+                date,
+                newSubscribers: value.new,
+                churned: value.churned,
+                net: value.new - value.churned,
+            });
+        });
+
+        return growth.sort((a, b) => a.date.localeCompare(b.date));
+    } catch (error) {
+        console.error('Get subscriber growth error:', error);
+        return [];
+    }
+}
+
+export interface TrendComparison {
+    current: number;
+    previous: number;
+    change: number;
+    changePercent: string;
+    trend: 'up' | 'down' | 'flat';
+}
+
+/**
+ * Get subscription stats with trend comparison (current vs previous period)
+ */
+export async function getSubscriptionStatsWithTrendsAction(): Promise<{
+    activeSubscribers: TrendComparison;
+    monthlyRevenue: TrendComparison;
+    avgRevenuePerUser: TrendComparison;
+    churnRate: TrendComparison;
+}> {
+    try {
+        const db = adminDb;
+        const now = new Date();
+        const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+
+        // Get ALL subscriptions and filter in code for flexibility
+        const allSubsSnapshot = await db.collection('subscriptions').get();
+
+        // Get plan prices to calculate revenue
+        const plansSnapshot = await db.collection('subscription_plans').get();
+        const planPrices: Record<string, { monthly: number; yearly: number }> = {};
+        plansSnapshot.docs.forEach(doc => {
+            const plan = doc.data();
+            planPrices[doc.id] = {
+                monthly: plan.monthlyPrice || 0,
+                yearly: plan.yearlyPrice || 0,
+            };
+        });
+
+        let currentActive = 0;
+        let currentRevenue = 0;
+
+        console.log('[STATS DEBUG] Total subscriptions found:', allSubsSnapshot.docs.length);
+        console.log('[STATS DEBUG] Plan prices:', JSON.stringify(planPrices));
+
+        allSubsSnapshot.docs.forEach((doc, idx) => {
+            const sub = doc.data();
+            const tierId = sub.tierId || sub.planId || '';
+            const status = sub.status || '';
+
+            console.log(`[STATS DEBUG] Sub ${idx}: docId=${doc.id}, tierId=${tierId}, status=${status}, amount=${sub.amount}`);
+
+            // Match EXACT logic from conversion funnel for consistency:
+            // Paid = status is 'active' AND tierId is NOT 'seed'
+            const isPaid = status === 'active' && tierId !== 'seed' && tierId !== '' && tierId !== 'free';
+            console.log(`[STATS DEBUG] Sub ${idx}: isPaid=${isPaid}`);
+
+            if (isPaid) {
+                currentActive++;
+
+                // Calculate revenue - use stored amount or lookup from plan
+                const billingCycle = sub.billingCycle || 'monthly';
+                let monthlyAmount = sub.amount || 0;
+
+                // If no amount, try to get from plan prices
+                if (!monthlyAmount && planPrices[tierId]) {
+                    monthlyAmount = billingCycle === 'yearly'
+                        ? planPrices[tierId].yearly / 12
+                        : planPrices[tierId].monthly;
+                }
+
+                // Convert to cents if it's in dollars (< 100 means dollars)
+                if (monthlyAmount > 0 && monthlyAmount < 100) {
+                    monthlyAmount = monthlyAmount * 100;
+                }
+
+                currentRevenue += monthlyAmount;
+            }
+        });
+
+        // Get subscriptions created in last 30 days for growth comparison
+        const recentSubsCount = allSubsSnapshot.docs.filter(doc => {
+            const createdAt = doc.data().createdAt?.toDate?.();
+            return createdAt && createdAt >= thirtyDaysAgo;
+        }).length;
+
+        // Estimate previous period based on recent growth
+        const previousActive = Math.max(0, currentActive - recentSubsCount);
+        const previousRevenue = previousActive > 0 ? (currentRevenue / currentActive) * previousActive : 0;
+
+        const createTrendComparison = (current: number, previous: number): TrendComparison => {
+            const change = current - previous;
+            const changePercent = previous > 0 ? ((change / previous) * 100).toFixed(1) : '0';
+            return {
+                current,
+                previous,
+                change,
+                changePercent: `${change >= 0 ? '+' : ''}${changePercent}%`,
+                trend: change > 0 ? 'up' : change < 0 ? 'down' : 'flat',
+            };
+        };
+
+        const currentArpu = currentActive > 0 ? currentRevenue / currentActive : 0;
+        const previousArpu = previousActive > 0 ? previousRevenue / previousActive : 0;
+
+        // Get churn data
+        const currentChurned = await db
+            .collection('subscriptions')
+            .where('status', '==', 'canceled')
+            .where('canceledAt', '>=', thirtyDaysAgo)
+            .count()
+            .get();
+
+        const previousChurned = await db
+            .collection('subscriptions')
+            .where('status', '==', 'canceled')
+            .where('canceledAt', '>=', sixtyDaysAgo)
+            .where('canceledAt', '<', thirtyDaysAgo)
+            .count()
+            .get();
+
+        const currentChurnRate = (currentActive + currentChurned.data().count) > 0
+            ? (currentChurned.data().count / (currentActive + currentChurned.data().count)) * 100
+            : 0;
+        const previousChurnRate = (previousActive + previousChurned.data().count) > 0
+            ? (previousChurned.data().count / (previousActive + previousChurned.data().count)) * 100
+            : 0;
+
+        return {
+            activeSubscribers: createTrendComparison(currentActive, previousActive),
+            monthlyRevenue: createTrendComparison(Math.round(currentRevenue), Math.round(previousRevenue)),
+            avgRevenuePerUser: createTrendComparison(Math.round(currentArpu), Math.round(previousArpu)),
+            churnRate: createTrendComparison(
+                Number(currentChurnRate.toFixed(1)),
+                Number(previousChurnRate.toFixed(1))
+            ),
+        };
+    } catch (error) {
+        console.error('Get subscription stats with trends error:', error);
+        const emptyTrend: TrendComparison = {
+            current: 0,
+            previous: 0,
+            change: 0,
+            changePercent: '+0%',
+            trend: 'flat',
+        };
+        return {
+            activeSubscribers: emptyTrend,
+            monthlyRevenue: emptyTrend,
+            avgRevenuePerUser: emptyTrend,
+            churnRate: emptyTrend,
+        };
     }
 }

@@ -3,21 +3,47 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper function to get the user's role from the /users collection
+    // ============================================
+    // SECURITY: Role checking via Firebase Auth Custom Claims
+    // Primary: Check request.auth.token.role (set via admin SDK, tamper-proof)
+    // Fallback: Check Firestore document (for backward compatibility during migration)
+    // ============================================
+
+    // Helper function to get the user's role from the /users collection (DEPRECATED - use claims)
     function getUserRole(userId) {
       return get(/databases/$(database)/documents/users/$(userId)).data.role;
     }
 
     // Helper function to check for Admin role
+    // Priority: Custom claims (fast, secure) > Firestore document (fallback)
     function isAdmin() {
-      // Emergency bypass for the owner to prevent lockouts/circular dependencies
-      return request.auth.token.email == 'zabdieljr2@gmail.com' || 
+      // Primary: Check custom claims (tamper-proof, no read cost)
+      return request.auth.token.isAdmin == true ||
+             request.auth.token.role == 'Admin' ||
+             // Fallback: Check Firestore document (for users not yet migrated)
              getUserRole(request.auth.uid) == 'Admin';
     }
     
     // Helper function to check for Advisor role
     function isAdvisor() {
-        return getUserRole(request.auth.uid) == 'Advisor';
+        return request.auth.token.isAdvisor == true ||
+               request.auth.token.role == 'Advisor' ||
+               getUserRole(request.auth.uid) == 'Advisor';
+    }
+
+    // ============================================
+    // SECURITY: Allowlist of fields users can modify on their own profile
+    // ============================================
+    function isAllowedUserField() {
+      // These are the ONLY fields a user can update on their own document.
+      // CRITICAL: 'role', 'isAdmin', 'credits', 'subscriptionStatus' are NOT allowed.
+      let allowedFields = [
+        'displayName', 'photoURL', 'bio', 'location', 'website', 'phone',
+        'onboardingComplete', 'notificationSettings', 'privacySettings',
+        'following', 'followers', 'followingCount', 'followersCount',
+        'lastSeen', 'timezone', 'language'
+      ];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedFields);
     }
 
     // Rules for the 'posts' collection
@@ -58,8 +84,9 @@ service cloud.firestore {
       allow list: if request.auth != null;
       // Any authenticated user can get user profiles (for member profiles)
       allow get: if request.auth != null;
-      // Users can update their own profile, Admins can update any profile
-      allow update: if request.auth.uid == userId || isAdmin();
+      // SECURITY: Users can ONLY update allowlisted fields. Admins can update any field.
+      // This prevents privilege escalation by blocking updates to 'role', 'credits', etc.
+      allow update: if isAdmin() || (request.auth.uid == userId && isAllowedUserField());
       // Only Admins can create or delete user documents
       allow create, delete: if isAdmin();
       
@@ -433,6 +460,34 @@ service cloud.firestore {
       match /answerCandidates/{candidateId} {
         allow read, write: if request.auth != null;
       }
+    }
+
+    // ============================================
+    // SECURITY: Immutable Audit Log (append-only)
+    // ============================================
+    match /security_audit_log/{logId} {
+      // Only server actions (Admin SDK) can create logs
+      // Even admins cannot modify or delete logs - immutable trail
+      allow read: if isAdmin();
+      allow create, update, delete: if false; // Admin SDK bypasses rules
+    }
+
+    // ============================================
+    // SECURITY: Security Alerts (admin read-only)
+    // ============================================
+    match /security_alerts/{alertId} {
+      // Admins can read alerts for the dashboard
+      allow read: if isAdmin();
+      // Only server (Admin SDK) can write alerts
+      allow create, update, delete: if false;
+    }
+
+    // ============================================
+    // SECURITY: Rate Limits (server-only)
+    // ============================================
+    match /rate_limits/{limitId} {
+      // Server-only - used for distributed rate limiting
+      allow read, write: if false;
     }
 
     // Consultation reminders (for email scheduling)
