@@ -18,7 +18,7 @@ interface Tier {
     id: string;
     name: string;
     icon: string;
-    tagline: string;
+    tagline?: string;
     monthlyPrice: number;
     yearlyPrice: number;
     features: TierFeature[];
@@ -109,7 +109,7 @@ export function TierComparisonSlider({ tiers, onSelectTier }: TierComparisonSlid
                         >
                             <span className="text-4xl mb-2 block">{tier.icon}</span>
                             <h3 className="text-xl font-bold">{tier.name}</h3>
-                            <p className="text-sm text-muted-foreground">{tier.tagline}</p>
+                            {tier.tagline && <p className="text-sm text-muted-foreground">{tier.tagline}</p>}
                         </motion.div>
 
                         <Button
