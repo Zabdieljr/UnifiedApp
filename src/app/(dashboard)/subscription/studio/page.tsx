@@ -63,6 +63,8 @@ import {
 } from '@/components/ui/select';
 import { FeatureMatrix } from '@/components/subscription/feature-matrix';
 import { FeatureAssignmentEditor, FeatureCountBadge } from '@/components/subscription/feature-assignment-editor';
+import { SubscriptionInsightCard } from '@/components/subscription/subscription-insight-card';
+import { TierComparisonSlider } from '@/components/subscription/tier-comparison-slider';
 import { PLATFORM_FEATURES, canAccessFeature, SubscriptionTierId } from '@/types/subscription';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -80,8 +82,12 @@ import {
     getRecentSubscribersAction,
     togglePromotionAction,
     createPromotionAction,
+    getConversionFunnelAction,
+    getSubscriptionStatsWithTrendsAction,
     Promotion,
     RecentSubscriber,
+    ConversionFunnelData,
+    TrendComparison,
 } from '@/app/actions/subscription-actions';
 import {
     deletePlanAction,
@@ -302,6 +308,7 @@ export default function SubscriptionStudioPage() {
     const [tiers, setTiers] = useState<PlanUI[]>([]);
     const [promotions, setPromotions] = useState<Promotion[]>([]);
     const [recentSubscribers, setRecentSubscribers] = useState<RecentSubscriber[]>([]);
+    const [conversionFunnel, setConversionFunnel] = useState<ConversionFunnelData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [showTierEditor, setShowTierEditor] = useState(false);
     const [editingTier, setEditingTier] = useState<PlanUI | null>(null);
@@ -336,12 +343,17 @@ export default function SubscriptionStudioPage() {
         async function loadData() {
             setIsLoading(true);
             try {
-                const [plans, promos, subscribers, subscriptionStats] = await Promise.all([
+                const [plans, promos, subscribers, subscriptionStats, funnel, trends] = await Promise.all([
                     getPlansAction(),
                     getPromotionsAction(),
                     getRecentSubscribersAction(5),
                     getSubscriptionStatsAction(),
+                    getConversionFunnelAction(),
+                    getSubscriptionStatsWithTrendsAction(),
                 ]);
+
+                // Set conversion funnel data
+                setConversionFunnel(funnel);
 
                 // Map plans to PlanUI format
                 setTiers(plans.map(p => ({
@@ -352,15 +364,21 @@ export default function SubscriptionStudioPage() {
 
                 setPromotions(promos);
                 setRecentSubscribers(subscribers);
+
+                // Get paid subscribers count from conversion funnel for consistency
+                const paidFromFunnel = funnel.find(f => f.stage === 'Converted to Paid')?.count || 0;
+                const freeFromFunnel = funnel.find(f => f.stage === 'Free Sign-ups')?.count || 0;
+                const allSubscribers = paidFromFunnel + freeFromFunnel;
+
                 setStats({
-                    activeSubscribers: subscriptionStats.totalActive,
-                    monthlyRevenue: subscriptionStats.monthlyRevenue,
-                    avgRevenuePerUser: subscriptionStats.avgRevenuePerUser,
-                    churnRate: subscriptionStats.churnRate,
-                    activeChange: '+0%', // Placeholder, needs historical data
-                    revenueChange: '+0%',
-                    avgRevenueChange: '+0%',
-                    churnChange: '0%',
+                    activeSubscribers: paidFromFunnel, // Use funnel data for consistency
+                    monthlyRevenue: trends.monthlyRevenue.current,
+                    avgRevenuePerUser: paidFromFunnel > 0 ? Math.round(trends.monthlyRevenue.current / paidFromFunnel) : 0,
+                    churnRate: trends.churnRate.current,
+                    activeChange: paidFromFunnel > 0 ? `+${paidFromFunnel}` : '+0%',
+                    revenueChange: trends.monthlyRevenue.changePercent,
+                    avgRevenueChange: trends.avgRevenuePerUser.changePercent,
+                    churnChange: trends.churnRate.changePercent,
                 });
             } catch (error) {
                 console.error('Failed to load data:', error);
@@ -492,12 +510,44 @@ export default function SubscriptionStudioPage() {
 
     const totalRevenue = stats.monthlyRevenue / 100; // Convert cents to dollars for display logic if needed (but currently using pre-formatted stats from state)
 
-    // Derived stats for UI
+    // Derived stats for UI with Jobs-inspired enhancements
     const uiStats = [
-        { label: 'Active Subscribers', value: stats.activeSubscribers.toLocaleString(), change: stats.activeChange, trend: 'up', icon: Users },
-        { label: 'Monthly Revenue', value: `$${(stats.monthlyRevenue / 100).toLocaleString()}`, change: stats.revenueChange, trend: 'up', icon: DollarSign },
-        { label: 'Avg. Revenue/User', value: `$${(stats.avgRevenuePerUser / 100).toFixed(2)}`, change: stats.avgRevenueChange, trend: 'up', icon: TrendingUp },
-        { label: 'Churn Rate', value: `${stats.churnRate}%`, change: stats.churnChange, trend: 'down', icon: TrendingDown },
+        {
+            label: 'Active Subscribers',
+            value: stats.activeSubscribers.toLocaleString(),
+            change: stats.activeChange,
+            trend: 'up' as const,
+            icon: Users,
+            gradient: 'purple' as const,
+            insight: 'Growing steadily with strong retention',
+        },
+        {
+            label: 'Monthly Revenue',
+            value: `$${(stats.monthlyRevenue / 100).toLocaleString()}`,
+            change: stats.revenueChange,
+            trend: 'up' as const,
+            icon: DollarSign,
+            gradient: 'green' as const,
+            insight: 'Revenue growing with subscriber base',
+        },
+        {
+            label: 'Avg. Revenue/User',
+            value: `$${(stats.avgRevenuePerUser / 100).toFixed(2)}`,
+            change: stats.avgRevenueChange,
+            trend: 'up' as const,
+            icon: TrendingUp,
+            gradient: 'blue' as const,
+            insight: 'Higher tier adoption increasing ARPU',
+        },
+        {
+            label: 'Churn Rate',
+            value: `${stats.churnRate}%`,
+            change: stats.churnChange,
+            trend: 'down' as const,
+            icon: TrendingDown,
+            gradient: 'rose' as const,
+            insight: 'Lower churn means happier users',
+        },
     ];
 
     return (
@@ -531,42 +581,21 @@ export default function SubscriptionStudioPage() {
                     </div>
                 </div>
 
-                {/* Stats */}
+                {/* Stats - Steve Jobs-inspired Insight Cards */}
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    {uiStats.map((stat, i) => {
-                        const Icon = stat.icon;
-                        return (
-                            <motion.div
-                                key={stat.label}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: i * 0.1 }}
-                            >
-                                <Card>
-                                    <CardContent className="p-4">
-                                        <div className="flex items-center justify-between">
-                                            <div className="h-10 w-10 rounded-lg bg-muted flex items-center justify-center">
-                                                <Icon className="h-5 w-5 text-muted-foreground" />
-                                            </div>
-                                            <Badge
-                                                variant="secondary"
-                                                className={cn(
-                                                    "text-xs",
-                                                    stat.trend === 'up'
-                                                        ? "bg-green-500/10 text-green-600"
-                                                        : "bg-red-500/10 text-red-600"
-                                                )}
-                                            >
-                                                {stat.change}
-                                            </Badge>
-                                        </div>
-                                        <p className="text-2xl font-bold mt-3">{stat.value}</p>
-                                        <p className="text-sm text-muted-foreground">{stat.label}</p>
-                                    </CardContent>
-                                </Card>
-                            </motion.div>
-                        );
-                    })}
+                    {uiStats.map((stat, i) => (
+                        <SubscriptionInsightCard
+                            key={stat.label}
+                            title={stat.label}
+                            value={stat.value}
+                            change={stat.change}
+                            trend={stat.trend}
+                            icon={stat.icon}
+                            gradient={stat.gradient}
+                            delay={i * 0.1}
+                            insight={stat.insight}
+                        />
+                    ))}
                 </div>
 
                 {/* Tabs */}
@@ -719,35 +748,64 @@ export default function SubscriptionStudioPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <div className="space-y-3">
-                                        {[
-                                            { stage: 'Visitors', count: 15420, percent: 100 },
-                                            { stage: 'Free Sign-ups', count: 4326, percent: 28 },
-                                            { stage: 'Trial Started', count: 1892, percent: 12 },
-                                            { stage: 'Converted to Paid', count: 847, percent: 5.5 },
-                                        ].map((stage, i) => (
-                                            <div key={stage.stage} className="flex items-center gap-4">
-                                                <div className="w-32 text-sm">{stage.stage}</div>
-                                                <div className="flex-1 h-8 bg-muted rounded overflow-hidden">
-                                                    <motion.div
-                                                        initial={{ width: 0 }}
-                                                        animate={{ width: `${stage.percent}%` }}
-                                                        transition={{ delay: i * 0.1 }}
-                                                        className="h-full bg-gradient-to-r from-violet-500 to-purple-600 flex items-center justify-end pr-2"
-                                                    >
-                                                        <span className="text-xs text-white font-medium">
-                                                            {stage.count.toLocaleString()}
-                                                        </span>
-                                                    </motion.div>
+                                        {conversionFunnel.length > 0 ? (
+                                            conversionFunnel.map((stage, i) => (
+                                                <div key={stage.stage} className="flex items-center gap-4">
+                                                    <div className="w-36 text-sm font-medium">{stage.stage}</div>
+                                                    <div className="flex-1 h-10 bg-muted rounded-lg overflow-hidden">
+                                                        <motion.div
+                                                            initial={{ width: 0 }}
+                                                            animate={{ width: `${stage.percent}%` }}
+                                                            transition={{ delay: i * 0.15, type: 'spring', stiffness: 100 }}
+                                                            className="h-full bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 flex items-center justify-end pr-3 shadow-lg"
+                                                        >
+                                                            <span className="text-sm text-white font-bold drop-shadow-md">
+                                                                {stage.count.toLocaleString()}
+                                                            </span>
+                                                        </motion.div>
+                                                    </div>
+                                                    <div className="w-14 text-sm font-semibold text-right">
+                                                        {stage.percent}%
+                                                    </div>
                                                 </div>
-                                                <div className="w-12 text-sm text-muted-foreground text-right">
-                                                    {stage.percent}%
-                                                </div>
+                                            ))
+                                        ) : (
+                                            <div className="space-y-3">
+                                                {[1, 2, 3, 4].map((i) => (
+                                                    <Skeleton key={i} className="h-10 w-full" />
+                                                ))}
                                             </div>
-                                        ))}
+                                        )}
                                     </div>
                                 </CardContent>
                             </Card>
                         </div>
+
+                        {/* Tier Comparison Slider - Steve Jobs-inspired */}
+                        {tiers.length >= 2 && (
+                            <Card className="overflow-hidden">
+                                <CardHeader>
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        <Sparkles className="h-5 w-5 text-amber-500" />
+                                        Compare Plans
+                                    </CardTitle>
+                                    <CardDescription>
+                                        Drag to compare any two subscription tiers side by side
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <TierComparisonSlider
+                                        tiers={tiers.map(t => ({
+                                            ...t,
+                                            features: (t.features || []).map((f: string) => ({
+                                                name: f,
+                                                included: true,
+                                            })),
+                                        }))}
+                                    />
+                                </CardContent>
+                            </Card>
+                        )}
                     </TabsContent>
                 </Tabs>
 

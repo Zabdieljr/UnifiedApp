@@ -1,5 +1,6 @@
 
-'use server';
+// Server-side AI flow for detecting security threats
+// Note: Cannot use 'use server' because this file exports Zod schemas
 
 /**
  * @fileOverview AI flow for detecting potential security threats based on user login activity.
@@ -71,7 +72,7 @@ export const detectSecurityThreatsFlow = ai.defineFlow(
         recommendedAction: 'None',
       } as DetectThreatsOutput;
     }
-    
+
     // Pass only login activities to the prompt
     const { output } = await analysisPrompt({ ...input, activityLog: loginActivities });
     return output as DetectThreatsOutput;
@@ -79,26 +80,26 @@ export const detectSecurityThreatsFlow = ai.defineFlow(
 );
 
 export async function writeSecurityLog(userId: string, analysis: DetectThreatsOutput) {
-    if (!userId) {
-        throw new Error("User ID is required to write a security log.");
-    }
-    if (!analysis.isThreat) {
-        return { success: true, message: "No threat detected, no log written." };
-    }
+  if (!userId) {
+    throw new Error("User ID is required to write a security log.");
+  }
+  if (!analysis.isThreat) {
+    return { success: true, message: "No threat detected, no log written." };
+  }
 
-    const logEntry = {
-        analysis,
-        createdAt: admin.firestore.FieldValue.serverTimestamp(),
-        status: 'new', // 'new', 'reviewed', 'resolved'
-    };
-    await adminDb.collection('users').doc(userId).collection('securityLog').add(logEntry);
+  const logEntry = {
+    analysis,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    status: 'new', // 'new', 'reviewed', 'resolved'
+  };
+  await adminDb.collection('users').doc(userId).collection('securityLog').add(logEntry);
 
-    // Optionally update a flag on the main user document
-    await adminDb.collection('users').doc(userId).update({
-        securityFlag: true
-    });
-    
-    revalidatePath(`/users/security`);
-    return { success: true, logEntry };
+  // Optionally update a flag on the main user document
+  await adminDb.collection('users').doc(userId).update({
+    securityFlag: true
+  });
+
+  revalidatePath(`/users/security`);
+  return { success: true, logEntry };
 }
 
