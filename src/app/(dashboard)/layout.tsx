@@ -1,5 +1,9 @@
 
 'use client';
+
+// Force dynamic rendering on the dashboard to prevent Firebase auth errors during CI/CD builds
+export const dynamic = 'force-dynamic';
+
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signOut, User } from 'firebase/auth';
