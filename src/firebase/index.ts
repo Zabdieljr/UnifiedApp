@@ -5,6 +5,7 @@ import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 import { getDatabase, get } from 'firebase/database';
+import { getStorage } from 'firebase/storage';
 
 // Firebase configuration loaded from environment variables
 // These NEXT_PUBLIC_ prefixed variables are available in the browser
@@ -30,6 +31,7 @@ let firebaseApp: FirebaseApp;
 let auth: ReturnType<typeof getAuth>;
 let db: ReturnType<typeof getFirestore>;
 let rtdb: ReturnType<typeof getDatabase>;
+let storage: ReturnType<typeof getStorage>;
 
 /**
  * Initializes and returns the Firebase App instance, ensuring it's a singleton.
@@ -44,8 +46,9 @@ export function initializeFirebase() {
   auth = getAuth(firebaseApp);
   db = getFirestore(firebaseApp);
   rtdb = getDatabase(firebaseApp);
+  storage = getStorage(firebaseApp);
 
-  return { firebaseApp, auth, db, rtdb };
+  return { firebaseApp, auth, db, rtdb, storage };
 }
 
 // Export all other necessary Firebase utilities
@@ -59,5 +62,5 @@ export * from './errors';
 export * from './error-emitter';
 
 // Correctly export the db instance for use in components that need it.
-export { db, rtdb };
+export { db, rtdb, storage };
 

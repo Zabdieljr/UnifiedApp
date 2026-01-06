@@ -45,6 +45,7 @@ export interface RolePermissions {
 
     // Learning & Commerce
     Academy: Permission;
+    Library: Permission;    // Document Library access
     Shop: Permission;
     Credits: Permission;
 
@@ -118,6 +119,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: fullAccess,
             Rooms: fullAccess,
             Academy: fullAccess,
+            Library: fullAccess,
             Shop: fullAccess,
             Credits: fullAccess,
             'Moon Phase': fullAccess,
@@ -157,6 +159,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: viewEdit,
             Rooms: viewEdit,
             Academy: viewEdit,
+            Library: viewEdit,
             Shop: viewOnly,
             Credits: noAccess,
             'Moon Phase': viewOnly,
@@ -196,6 +199,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: viewEdit,
             Rooms: fullAccess,
             Academy: fullAccess,
+            Library: fullAccess,
             Shop: fullAccess,
             Credits: noAccess,
             'Moon Phase': viewOnly,
@@ -235,6 +239,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: viewEdit,
             Rooms: viewEdit,
             Academy: viewOnly,
+            Library: viewOnly,
             Shop: viewOnly,
             Credits: viewOnly,
             'Moon Phase': viewOnly,
@@ -274,6 +279,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: viewEdit,
             Rooms: viewEdit,
             Academy: viewOnly,
+            Library: viewOnly,
             Shop: viewOnly,
             Credits: viewOnly,
             'Moon Phase': viewOnly,
@@ -313,6 +319,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: noAccess,
             Rooms: viewOnly,
             Academy: viewOnly,
+            Library: viewOnly,
             Shop: viewOnly,
             Credits: noAccess,
             'Moon Phase': noAccess,
@@ -355,6 +362,7 @@ export const DEFAULT_ROLES: Role[] = [
             VideoCalls: noAccess,
             Rooms: noAccess,
             Academy: noAccess,
+            Library: noAccess,
             Shop: noAccess,
             Credits: noAccess,
             'Moon Phase': noAccess,
