@@ -21,6 +21,17 @@ export const GRADIENT_PRESETS = {
 
 export type GradientPreset = keyof typeof GRADIENT_PRESETS;
 
+/** Type for gradient preset values */
+export type GradientPresetValue = { from: string; via: string; to: string; label: string };
+
+/** Safe helper to get a gradient preset with proper typing */
+export function getGradientPreset(key: string | undefined): GradientPresetValue {
+    if (key && key in GRADIENT_PRESETS) {
+        return GRADIENT_PRESETS[key as GradientPreset];
+    }
+    return GRADIENT_PRESETS.ocean;
+}
+
 /** Hero visual style options */
 export type HeroStyle = 'gradient' | 'image' | 'video';
 
@@ -136,18 +147,18 @@ export type LibraryCategory = typeof LIBRARY_CATEGORIES[number];
 // ============================================
 
 export const HERO_EFFECTS = [
-    { value: 'none', label: 'None', description: 'Clean, no animation' },
-    { value: 'particles', label: 'Particles', description: 'Floating particles' },
-    { value: 'waves', label: 'Waves', description: 'Animated wave pattern' },
-    { value: 'aurora', label: 'Aurora', description: 'Northern lights effect' },
-    { value: 'spotlight', label: 'Spotlight', description: 'Mouse-following light' },
+    { value: 'none', label: 'None', description: 'Clean, no animation', icon: '✨' },
+    { value: 'particles', label: 'Particles', description: 'Floating particles', icon: '🌟' },
+    { value: 'waves', label: 'Waves', description: 'Animated wave pattern', icon: '🌊' },
+    { value: 'aurora', label: 'Aurora', description: 'Northern lights effect', icon: '🌌' },
+    { value: 'spotlight', label: 'Spotlight', description: 'Mouse-following light', icon: '💡' },
 ] as const;
 
 export const CARD_EFFECTS = [
-    { value: 'none', label: 'None', description: 'Standard hover' },
-    { value: 'glow', label: 'Glow', description: 'Soft color glow' },
-    { value: 'shimmer', label: 'Shimmer', description: 'Shine animation' },
-    { value: 'float', label: 'Float', description: 'Gentle floating' },
+    { value: 'none', label: 'None', description: 'Standard hover', icon: '📄' },
+    { value: 'glow', label: 'Glow', description: 'Soft color glow', icon: '✨' },
+    { value: 'shimmer', label: 'Shimmer', description: 'Shine animation', icon: '💎' },
+    { value: 'float', label: 'Float', description: 'Gentle floating', icon: '🎈' },
 ] as const;
 
 export const ACCESS_TYPES = [
