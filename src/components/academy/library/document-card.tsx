@@ -1,6 +1,6 @@
 'use client';
 
-import { LibraryDocument, GRADIENT_PRESETS, GradientPreset, CardEffect } from '@/types/library';
+import { LibraryDocument, getGradientPreset, CardEffect } from '@/types/library';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { BookOpen, FileText, Clock, Eye, Bookmark, Lock, DollarSign } from 'lucide-react';
@@ -33,8 +33,8 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
 
     // Get gradient from preset
     const getGradientStyle = () => {
-        const preset = GRADIENT_PRESETS[document.gradientPreset as GradientPreset] || GRADIENT_PRESETS.ocean;
-        return `linear-gradient(135deg, ${preset.from}33, ${preset.via || preset.to}22, ${preset.to}11)`;
+        const preset = getGradientPreset(document.gradientPreset);
+        return `linear-gradient(135deg, ${preset.from}33, ${preset.via}22, ${preset.to}11)`;
     };
 
     const getCategoryIcon = (category?: string) => {

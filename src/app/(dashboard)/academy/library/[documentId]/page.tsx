@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SecurePdfViewer } from '@/components/academy/library/secure-pdf-viewer';
 import { getLibraryDocument, checkDocumentAccess } from '@/app/actions/library-actions';
-import { LibraryDocument, GRADIENT_PRESETS, GradientPreset } from '@/types/library';
+import { LibraryDocument, getGradientPreset } from '@/types/library';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -94,10 +94,10 @@ export default function DocumentLandingPage() {
             return { backgroundImage: `url(${document.heroImageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' };
         }
 
-        // Use gradient preset
-        const preset = GRADIENT_PRESETS[document.gradientPreset as GradientPreset] || GRADIENT_PRESETS.ocean;
+        // Use gradient preset - use helper function for proper typing
+        const preset = getGradientPreset(document.gradientPreset);
         return {
-            background: `linear-gradient(135deg, ${preset.from}, ${preset.via || preset.to}, ${preset.to})`
+            background: `linear-gradient(135deg, ${preset.from}, ${preset.via}, ${preset.to})`
         };
     };
 

@@ -574,28 +574,31 @@ export default function LibraryStudioPage() {
                                                 )}
                                             </div>
                                             <div className="grid grid-cols-4 gap-3">
-                                                {Object.entries(GRADIENT_PRESETS).map(([key, preset]) => (
-                                                    <button
-                                                        key={key}
-                                                        onClick={() => setGradientPreset(key as GradientPreset)}
-                                                        className={cn(
-                                                            "relative h-20 rounded-xl overflow-hidden transition-all",
-                                                            gradientPreset === key ? "ring-2 ring-primary ring-offset-2" : "hover:scale-105"
-                                                        )}
-                                                        style={{
-                                                            background: `linear-gradient(135deg, ${preset.from}, ${preset.via || preset.to}, ${preset.to})`
-                                                        }}
-                                                    >
-                                                        <span className="absolute bottom-2 left-2 text-xs font-medium text-white drop-shadow-lg">
-                                                            {preset.label}
-                                                        </span>
-                                                        {gradientPreset === key && (
-                                                            <div className="absolute top-2 right-2">
-                                                                <CheckCircle2 className="w-5 h-5 text-white drop-shadow-lg" />
-                                                            </div>
-                                                        )}
-                                                    </button>
-                                                ))}
+                                                {Object.entries(GRADIENT_PRESETS).map(([key, preset]) => {
+                                                    const p = preset as { from: string; via: string; to: string; label: string };
+                                                    return (
+                                                        <button
+                                                            key={key}
+                                                            onClick={() => setGradientPreset(key as GradientPreset)}
+                                                            className={cn(
+                                                                "relative h-20 rounded-xl overflow-hidden transition-all",
+                                                                gradientPreset === key ? "ring-2 ring-primary ring-offset-2" : "hover:scale-105"
+                                                            )}
+                                                            style={{
+                                                                background: `linear-gradient(135deg, ${p.from}, ${p.via}, ${p.to})`
+                                                            }}
+                                                        >
+                                                            <span className="absolute bottom-2 left-2 text-xs font-medium text-white drop-shadow-lg">
+                                                                {p.label}
+                                                            </span>
+                                                            {gradientPreset === key && (
+                                                                <div className="absolute top-2 right-2">
+                                                                    <CheckCircle2 className="w-5 h-5 text-white drop-shadow-lg" />
+                                                                </div>
+                                                            )}
+                                                        </button>
+                                                    );
+                                                })}
                                             </div>
                                         </div>
 
