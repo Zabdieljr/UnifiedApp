@@ -151,12 +151,12 @@ export const academyService = {
     },
 
     // Update progress (mark lesson as complete)
-    async markLessonComplete(userId: string, courseId: string, lessonId: string, totalLessons: number): Promise<void> {
+    async markLessonComplete(userId: string, courseId: string, lessonId: string, totalLessons: number): Promise<{ certificateId?: string }> {
         try {
             const enrollmentRef = doc(db, USERS_COLLECTION, userId, 'enrollments', courseId);
             const enrollmentSnap = await getDoc(enrollmentRef);
 
-            if (!enrollmentSnap.exists()) return;
+            if (!enrollmentSnap.exists()) return {};
 
             const currentData = enrollmentSnap.data() as Enrollment;
             const completedLessons = currentData.completedLessons || [];
@@ -164,16 +164,73 @@ export const academyService = {
             if (!completedLessons.includes(lessonId)) {
                 const newCompletedLessons = [...completedLessons, lessonId];
                 const progress = (newCompletedLessons.length / totalLessons) * 100;
+                const isNowCompleted = progress === 100;
 
-                await updateDoc(enrollmentRef, {
+                const updateData: any = {
                     completedLessons: arrayUnion(lessonId),
                     progress: progress,
-                    isCompleted: progress === 100,
+                    isCompleted: isNowCompleted,
                     lastAccessedAt: serverTimestamp()
-                });
+                };
+
+                // Generate and persist certificate data if course just completed
+                if (isNowCompleted && !currentData.certificateId) {
+                    const certificateId = `CERT-${courseId.slice(0, 8).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+                    updateData.certificateId = certificateId;
+                    updateData.completedAt = serverTimestamp();
+
+                    await updateDoc(enrollmentRef, updateData);
+                    return { certificateId };
+                }
+
+                await updateDoc(enrollmentRef, updateData);
             }
+
+            // Return existing certificate if course was already completed
+            if (currentData.certificateId) {
+                return { certificateId: currentData.certificateId };
+            }
+
+            return {};
         } catch (error) {
             console.error('Error updating progress:', error);
+            return {};
+        }
+    },
+
+    // Get all enrollments for a user
+    async getUserEnrollments(userId: string): Promise<Enrollment[]> {
+        try {
+            const enrollmentsRef = collection(db, USERS_COLLECTION, userId, 'enrollments');
+            const snapshot = await getDocs(enrollmentsRef);
+            return snapshot.docs.map(doc => ({ courseId: doc.id, ...doc.data() } as Enrollment));
+        } catch (error) {
+            console.error('Error fetching user enrollments:', error);
+            return [];
+        }
+    },
+
+    // Get global stats for studio dashboard
+    async getGlobalStats(): Promise<{ totalStudents: number }> {
+        try {
+            // Count unique users who have at least one enrollment
+            // This queries all users and checks for enrollments subcollection
+            // For large scale, consider maintaining a counter document
+            const usersSnapshot = await getDocs(collection(db, USERS_COLLECTION));
+            let totalStudents = 0;
+
+            for (const userDoc of usersSnapshot.docs) {
+                const enrollmentsRef = collection(db, USERS_COLLECTION, userDoc.id, 'enrollments');
+                const enrollmentsSnap = await getDocs(enrollmentsRef);
+                if (!enrollmentsSnap.empty) {
+                    totalStudents++;
+                }
+            }
+
+            return { totalStudents };
+        } catch (error) {
+            console.error('Error fetching global stats:', error);
+            return { totalStudents: 0 };
         }
     }
 };

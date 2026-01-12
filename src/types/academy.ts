@@ -46,5 +46,7 @@ export interface Enrollment {
     enrolledAt: any;
     lastAccessedAt: any;
     isCompleted: boolean;
+    certificateId?: string; // Unique certificate identifier
     certificateUrl?: string;
+    completedAt?: any; // When the course was completed
 }

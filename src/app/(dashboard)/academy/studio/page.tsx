@@ -34,9 +34,11 @@ export default function CourseStudioPage() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [deletingId, setDeletingId] = useState<string | null>(null);
+    const [totalStudents, setTotalStudents] = useState(0);
 
     useEffect(() => {
         loadCourses();
+        loadStats();
     }, []);
 
     const loadCourses = async () => {
@@ -44,6 +46,11 @@ export default function CourseStudioPage() {
         const data = await academyService.getAllCourses();
         setCourses(data);
         setLoading(false);
+    };
+
+    const loadStats = async () => {
+        const stats = await academyService.getGlobalStats();
+        setTotalStudents(stats.totalStudents);
     };
 
     const handleDelete = async (courseId: string) => {
@@ -70,7 +77,7 @@ export default function CourseStudioPage() {
         totalCourses: courses.length,
         published: courses.filter(c => c.isPublished).length,
         totalLessons: courses.reduce((acc, c) => acc + c.modules.reduce((a, m) => a + m.lessons.length, 0), 0),
-        totalStudents: 1247 // Mock for now
+        totalStudents
     };
 
     return (
