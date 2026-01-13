@@ -1,7 +1,7 @@
 // src/firebase/admin.ts
 // Uses lazy initialization with Proxy to avoid build-time errors
 
-import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, App, applicationDefault } from 'firebase-admin/app';
 import { getAuth, Auth } from 'firebase-admin/auth';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -23,22 +23,14 @@ function initializeAdmin(): App {
     return app;
   }
 
-  const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!serviceAccountString) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON environment variable is not set.');
-  }
-
-  const serviceAccount = JSON.parse(serviceAccountString);
-
-  // The private_key in environment variables often has its newlines escaped.
-  if (serviceAccount.private_key) {
-    serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
-  }
-
+  // Use Application Default Credentials (ADC)
+  // This automatically uses the identity of the App Hosting environment (Mykywa).
+  // We ignore FIREBASE_SERVICE_ACCOUNT_JSON to prevent Staging leaks.
   app = initializeApp({
-    credential: cert(serviceAccount),
-    storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
-    databaseURL: `https://${process.env.FIREBASE_PROJECT_ID || 'beza-nexus'}-default-rtdb.firebaseio.com`,
+    credential: applicationDefault(),
+    projectId: 'studio-6890520057-7f8f3',
+    storageBucket: 'studio-6890520057-7f8f3.firebasestorage.app',
+    databaseURL: 'https://studio-6890520057-7f8f3-default-rtdb.firebaseio.com',
   });
 
   return app;

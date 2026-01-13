@@ -8,18 +8,8 @@ import { getDatabase, get } from 'firebase/database';
 
 // IMPORTANT: This configuration is used for CLIENT-SIDE initialization.
 // Server-side initialization uses environment variables.
-export const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-  // databaseURL might not be returned in SDK config if RTDB isn't fully ready or used,
-  // but usually it follows the pattern: https://<project-id>-default-rtdb.firebaseio.com/
-  // I will check if list_resources returned it, otherwise I'll infer it.
-  databaseURL: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_URL
-};
+import { firebaseConfig } from '@/lib/firebase/config';
+export { firebaseConfig };
 
 let firebaseApp: FirebaseApp;
 let auth: ReturnType<typeof getAuth>;
