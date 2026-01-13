@@ -24,13 +24,19 @@ function initializeAdmin(): App {
   }
 
   // Use Application Default Credentials (ADC)
-  // This automatically uses the identity of the App Hosting environment (Mykywa).
-  // We ignore FIREBASE_SERVICE_ACCOUNT_JSON to prevent Staging leaks.
+  // This automatically uses the identity of the App Hosting environment.
+  // We MUST have FIREBASE_PROJECT_ID set in the environment (apphosting.yaml).
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT;
+
+  if (!projectId) {
+    throw new Error('FATAL: FIREBASE_PROJECT_ID and GCLOUD_PROJECT are not set. Cannot initialize Admin SDK.');
+  }
+
   app = initializeApp({
     credential: applicationDefault(),
-    projectId: 'studio-6890520057-7f8f3',
-    storageBucket: 'studio-6890520057-7f8f3.firebasestorage.app',
-    databaseURL: 'https://studio-6890520057-7f8f3-default-rtdb.firebaseio.com',
+    projectId: projectId,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || `${projectId}.firebasestorage.app`,
+    databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
   });
 
   return app;
