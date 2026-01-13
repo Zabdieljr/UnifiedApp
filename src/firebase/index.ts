@@ -11,15 +11,16 @@ import { getDatabase, get } from 'firebase/database';
 import { firebaseConfig } from '@/lib/firebase/config';
 export { firebaseConfig };
 
+import { getStorage } from 'firebase/storage';
+
+// ... (existing imports)
+
 let firebaseApp: FirebaseApp;
 let auth: ReturnType<typeof getAuth>;
 let db: ReturnType<typeof getFirestore>;
 let rtdb: ReturnType<typeof getDatabase>;
+let storage: ReturnType<typeof getStorage>; // Add storage type
 
-/**
- * Initializes and returns the Firebase App instance, ensuring it's a singleton.
- * This function handles both client-side and server-side contexts gracefully.
- */
 export function initializeFirebase() {
   if (getApps().length === 0) {
     firebaseApp = initializeApp(firebaseConfig);
@@ -29,8 +30,9 @@ export function initializeFirebase() {
   auth = getAuth(firebaseApp);
   db = getFirestore(firebaseApp);
   rtdb = getDatabase(firebaseApp);
+  storage = getStorage(firebaseApp); // Initialize storage
 
-  return { firebaseApp, auth, db, rtdb };
+  return { firebaseApp, auth, db, rtdb, storage };
 }
 
 // Export all other necessary Firebase utilities
@@ -44,5 +46,5 @@ export * from './errors';
 export * from './error-emitter';
 
 // Correctly export the db instance for use in components that need it.
-export { db, rtdb };
+export { db, rtdb, storage }; // Export storage
 
