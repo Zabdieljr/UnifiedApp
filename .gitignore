@@ -45,9 +45,7 @@ firebase-debug.log
 firestore-debug.log
 
 # local env
-.env
-.env.local
-.env.*.local
-.env.production
-.env.staging
+# .env
+.env.*
 !.env.example
+.firebase/logs/vsce-debug.log

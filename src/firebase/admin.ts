@@ -1,7 +1,7 @@
 // src/firebase/admin.ts
 // Uses lazy initialization with Proxy to avoid build-time errors
 
-import { initializeApp, getApps, cert, App } from 'firebase-admin/app';
+import { initializeApp, getApps, cert, App, applicationDefault } from 'firebase-admin/app';
 import { getAuth, Auth } from 'firebase-admin/auth';
 import { getFirestore, Firestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
@@ -23,22 +23,20 @@ function initializeAdmin(): App {
     return app;
   }
 
-  const serviceAccountString = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  if (!serviceAccountString) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON environment variable is not set.');
-  }
+  // Use Application Default Credentials (ADC)
+  // This automatically uses the identity of the App Hosting environment.
+  // We MUST have FIREBASE_PROJECT_ID set in the environment (apphosting.yaml).
+  const projectId = process.env.FIREBASE_PROJECT_ID || process.env.GCLOUD_PROJECT;
 
-  const serviceAccount = JSON.parse(serviceAccountString);
-
-  // The private_key in environment variables often has its newlines escaped.
-  if (serviceAccount.private_key) {
-    serviceAccount.private_key = serviceAccount.private_key.replace(/\\n/g, '\n');
+  if (!projectId) {
+    throw new Error('FATAL: FIREBASE_PROJECT_ID and GCLOUD_PROJECT are not set. Cannot initialize Admin SDK.');
   }
 
   app = initializeApp({
-    credential: cert(serviceAccount),
-    storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
-    databaseURL: `https://${process.env.FIREBASE_PROJECT_ID || 'beza-nexus'}-default-rtdb.firebaseio.com`,
+    credential: applicationDefault(),
+    projectId: projectId,
+    storageBucket: process.env.FIREBASE_STORAGE_BUCKET || `${projectId}.firebasestorage.app`,
+    databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
   });
 
   return app;

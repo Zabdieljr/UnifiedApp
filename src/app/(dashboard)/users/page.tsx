@@ -32,32 +32,50 @@ async function getAllAuthUsers(nextPageToken?: string): Promise<UserRecord[]> {
 }
 
 async function getUsers(): Promise<UserData[]> {
-
-
   try {
-    const authUsers = await getAllAuthUsers();
-
+    // 1. Fetch Firestore Users (Primary Source)
+    // We know this works because other parts of the app use it.
     const usersSnapshot = await adminDb.collection('users').get();
-    const firestoreUsers = new Map(usersSnapshot.docs.map(doc => [doc.id, doc.data()]));
 
-    const users: UserData[] = authUsers.map((user: UserRecord) => {
-      const firestoreUser = firestoreUsers.get(user.uid);
+    if (usersSnapshot.empty) {
+      console.log("Firestore users collection is empty.");
+      // If DB is empty, we can't show much.
+    }
+
+    // 2. Try Fetching Auth Users (Enrichment)
+    // This might fail if ADC permissions are missing, but we shouldn't block the UI.
+    let authUsersMap = new Map<string, UserRecord>();
+    try {
+      const authUsers = await getAllAuthUsers();
+      authUsers.forEach(u => authUsersMap.set(u.uid, u));
+    } catch (authError) {
+      console.error("Warning: Failed to fetch Auth users. Displaying Firestore data only.", authError);
+    }
+
+    // 3. Map Firestore Users to UserData
+    const users: UserData[] = usersSnapshot.docs.map(doc => {
+      const data = doc.data();
+      const authUser = authUsersMap.get(doc.id);
+
       return {
-        id: user.uid,
-        uid: user.uid,
-        displayName: user.displayName || 'N/A',
-        email: user.email || 'N/A',
-        role: firestoreUser?.role || 'pending',
-        lastSignInTime: user.metadata.lastSignInTime
-          ? format(new Date(user.metadata.lastSignInTime), 'PPP')
-          : 'Never',
-        disabled: user.disabled,
+        id: doc.id,
+        uid: doc.id,
+        displayName: data.displayName || data.name || authUser?.displayName || 'N/A',
+        email: data.email || authUser?.email || 'N/A',
+        role: data.role || 'pending',
+        // Use Auth metadata if available, otherwise "Unknown"
+        lastSignInTime: authUser?.metadata?.lastSignInTime
+          ? format(new Date(authUser.metadata.lastSignInTime), 'PPP')
+          : 'Unknown',
+        disabled: authUser?.disabled || false, // Default to false if Auth fails
+        // Include avatar if available in Firestore
+        avatarUrl: data.photoURL || authUser?.photoURL,
       };
     });
 
     return users;
   } catch (error) {
-    console.error("Error fetching users:", error);
+    console.error("Critical Error fetching users from Firestore:", error);
     return [];
   }
 }

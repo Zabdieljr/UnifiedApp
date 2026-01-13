@@ -9,4 +9,28 @@ runConfig:
   # more instances in response to increased traffic.
   maxInstances: 1
 
+env:
+  # Client-side configuration (NEXT_PUBLIC_) - STAGING (beza-nexus)
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: "AIzaSyDqoBMcmFusBooWWPushikYVtQV9FxRfvw"
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: "beza-nexus.firebaseapp.com"
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: "beza-nexus"
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: "beza-nexus.firebasestorage.app"
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "300510548806"
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: "1:300510548806:web:67a7c76ac724843d210b47"
+  - variable: NEXT_PUBLIC_FIREBASE_DATABASE_URL
+    value: "https://beza-nexus-default-rtdb.firebaseio.com/"
 
+  # Server-side configuration (Admin SDK) - Used for ID Check
+  # Used by admin.ts: const projectId = process.env.FIREBASE_PROJECT_ID
+  - variable: FIREBASE_PROJECT_ID
+    value: "beza-nexus"
+  - variable: FIREBASE_STORAGE_BUCKET
+    value: "beza-nexus.firebasestorage.app"
+  - variable: FIREBASE_DATABASE_URL
+    value: "https://beza-nexus-default-rtdb.firebaseio.com/"
