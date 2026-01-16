@@ -104,7 +104,7 @@ export interface CreateDocumentData {
     longDescription?: string;
     tagline?: string;
     language?: string;
-    category?: LibraryCategory;
+    category?: LibraryCategory | string;
     highlights?: string[];
     author?: string;
     pageCount?: number;
