@@ -3,7 +3,7 @@
 import { LibraryDocument, getGradientPreset, CardEffect } from '@/types/library';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { BookOpen, FileText, Clock, Eye, Bookmark, Lock, DollarSign } from 'lucide-react';
+import { BookOpen, FileText, Clock, Eye, Bookmark, Lock, DollarSign, Globe } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -123,13 +123,22 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
                         </div>
 
                         {/* Category badge */}
-                        <div className="absolute top-3 left-3">
+                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
                             <Badge
                                 variant="secondary"
                                 className="bg-black/50 text-white backdrop-blur-md border-0 text-xs"
                             >
                                 {document.category || 'Document'}
                             </Badge>
+                            {document.language && (
+                                <Badge
+                                    variant="secondary"
+                                    className="bg-black/50 text-white backdrop-blur-md border-0 text-xs flex items-center gap-1"
+                                >
+                                    <Globe className="w-3 h-3" />
+                                    {document.language}
+                                </Badge>
+                            )}
                         </div>
 
                         {/* Access badge */}

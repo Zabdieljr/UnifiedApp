@@ -79,6 +79,8 @@ export interface LibraryDocument {
     cardEffect?: CardEffect;
 
     // ========== Content Metadata ==========
+    /** Document language */
+    language?: string;
     /** Category for filtering */
     category?: string;
     /** Key highlights shown as bullet points */
@@ -124,6 +126,17 @@ export interface LibraryPurchase {
     paymentId: string;
     purchasedAt: string;
 }
+
+// ============================================
+// Languages
+// ============================================
+
+export const SUPPORTED_LANGUAGES = [
+    'English',
+    'Spanish',
+] as const;
+
+export type SupportedLanguage = typeof SUPPORTED_LANGUAGES[number];
 
 // ============================================
 // Categories

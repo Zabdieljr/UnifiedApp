@@ -103,6 +103,7 @@ export interface CreateDocumentData {
     description?: string;
     longDescription?: string;
     tagline?: string;
+    language?: string;
     category?: LibraryCategory;
     highlights?: string[];
     author?: string;
@@ -150,6 +151,7 @@ export async function createLibraryDocument(
             description: metadata.description || '',
             longDescription: metadata.longDescription || '',
             tagline: metadata.tagline || '',
+            language: metadata.language || 'English',
             category: metadata.category || 'Other',
             highlights: metadata.highlights || [],
             author: metadata.author || '',
