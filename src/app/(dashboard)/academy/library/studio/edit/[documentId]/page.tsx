@@ -35,7 +35,9 @@ import {
     Lock,
     DollarSign,
     CheckCircle2,
-    Save
+    Save,
+    Globe,
+    Plus
 } from 'lucide-react';
 import {
     LIBRARY_CATEGORIES,
@@ -48,7 +50,8 @@ import {
     AccessType,
     HERO_EFFECTS,
     CARD_EFFECTS,
-    ACCESS_TYPES
+    ACCESS_TYPES,
+    SUPPORTED_LANGUAGES
 } from '@/types/library';
 import { getLibraryDocument, updateLibraryDocument, UpdateDocumentData } from '@/app/actions/library-actions';
 import { getRolesAction } from '@/app/actions/role-actions';
@@ -76,6 +79,10 @@ export default function EditDocumentPage() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState<LibraryCategory>('Guides');
+    const [language, setLanguage] = useState('English');
+    const [customLanguages, setCustomLanguages] = useState<string[]>([]);
+    const [isAddingLanguage, setIsAddingLanguage] = useState(false);
+    const [newLanguageInput, setNewLanguageInput] = useState('');
     const [tagline, setTagline] = useState('');
     const [longDescription, setLongDescription] = useState('');
     const [author, setAuthor] = useState('');
@@ -122,6 +129,7 @@ export default function EditDocumentPage() {
             setTitle(doc.title || '');
             setDescription(doc.description || '');
             setCategory(doc.category || 'Guides');
+            setLanguage(doc.language || 'English');
             setTagline(doc.tagline || '');
             setLongDescription(doc.longDescription || '');
             setAuthor(doc.author || '');
@@ -184,6 +192,7 @@ export default function EditDocumentPage() {
                 description: description.trim(),
                 longDescription: longDescription.trim(),
                 tagline: tagline.trim(),
+                language,
                 category,
                 author: author.trim(),
                 pageCount: pageCount ? parseInt(pageCount) : undefined,
@@ -319,7 +328,7 @@ export default function EditDocumentPage() {
                             className="space-y-6"
                         >
                             <Card className="p-6 space-y-4">
-                                <div className="grid md:grid-cols-2 gap-4">
+                                <div className="grid md:grid-cols-3 gap-4">
                                     <div className="space-y-2">
                                         <Label>Title *</Label>
                                         <Input
@@ -340,6 +349,72 @@ export default function EditDocumentPage() {
                                                 ))}
                                             </SelectContent>
                                         </Select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label className="flex items-center gap-1.5">
+                                            <Globe className="w-3.5 h-3.5" />
+                                            Language
+                                        </Label>
+                                        {isAddingLanguage ? (
+                                            <div className="flex gap-2">
+                                                <Input
+                                                    placeholder="e.g., French"
+                                                    value={newLanguageInput}
+                                                    onChange={(e) => setNewLanguageInput(e.target.value)}
+                                                    className="flex-1"
+                                                    autoFocus
+                                                />
+                                                <Button
+                                                    type="button"
+                                                    size="icon"
+                                                    variant="outline"
+                                                    onClick={() => {
+                                                        if (newLanguageInput.trim()) {
+                                                            const newLang = newLanguageInput.trim();
+                                                            if (!customLanguages.includes(newLang) && !SUPPORTED_LANGUAGES.includes(newLang as any)) {
+                                                                setCustomLanguages([...customLanguages, newLang]);
+                                                            }
+                                                            setLanguage(newLang);
+                                                            setNewLanguageInput('');
+                                                            setIsAddingLanguage(false);
+                                                        }
+                                                    }}
+                                                >
+                                                    <CheckCircle2 className="w-4 h-4" />
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="icon"
+                                                    variant="ghost"
+                                                    onClick={() => {
+                                                        setIsAddingLanguage(false);
+                                                        setNewLanguageInput('');
+                                                    }}
+                                                >
+                                                    <X className="w-4 h-4" />
+                                                </Button>
+                                            </div>
+                                        ) : (
+                                            <div className="flex gap-2">
+                                                <Select value={language} onValueChange={setLanguage}>
+                                                    <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
+                                                    <SelectContent>
+                                                        {[...SUPPORTED_LANGUAGES, ...customLanguages].map(lang => (
+                                                            <SelectItem key={lang} value={lang}>{lang}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                                <Button
+                                                    type="button"
+                                                    size="icon"
+                                                    variant="outline"
+                                                    onClick={() => setIsAddingLanguage(true)}
+                                                    title="Add new language"
+                                                >
+                                                    <Plus className="w-4 h-4" />
+                                                </Button>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 
