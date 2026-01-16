@@ -93,7 +93,10 @@ export default function LibraryStudioPage() {
     const [file, setFile] = useState<File | null>(null);
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
-    const [category, setCategory] = useState<LibraryCategory>('Guides');
+    const [category, setCategory] = useState<LibraryCategory | string>('Guides');
+    const [customCategories, setCustomCategories] = useState<string[]>([]);
+    const [isAddingCategory, setIsAddingCategory] = useState(false);
+    const [newCategoryInput, setNewCategoryInput] = useState('');
     const [language, setLanguage] = useState('English');
     const [customLanguages, setCustomLanguages] = useState<string[]>([]);
     const [isAddingLanguage, setIsAddingLanguage] = useState(false);
@@ -479,15 +482,70 @@ export default function LibraryStudioPage() {
 
                                         <div className="grid md:grid-cols-4 gap-4">
                                             <div className="space-y-2">
-                                                <Label>Category</Label>
-                                                <Select value={category} onValueChange={(v) => setCategory(v as LibraryCategory)}>
-                                                    <SelectTrigger><SelectValue /></SelectTrigger>
-                                                    <SelectContent>
-                                                        {LIBRARY_CATEGORIES.map(cat => (
-                                                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                <Label className="flex items-center gap-1.5">
+                                                    <BookOpen className="w-3.5 h-3.5" />
+                                                    Category
+                                                </Label>
+                                                {isAddingCategory ? (
+                                                    <div className="flex gap-2">
+                                                        <Input
+                                                            placeholder="e.g., Tutorials"
+                                                            value={newCategoryInput}
+                                                            onChange={(e) => setNewCategoryInput(e.target.value)}
+                                                            className="flex-1"
+                                                            autoFocus
+                                                        />
+                                                        <Button
+                                                            type="button"
+                                                            size="icon"
+                                                            variant="outline"
+                                                            onClick={() => {
+                                                                if (newCategoryInput.trim()) {
+                                                                    const newCat = newCategoryInput.trim();
+                                                                    if (!customCategories.includes(newCat) && !LIBRARY_CATEGORIES.includes(newCat as any)) {
+                                                                        setCustomCategories([...customCategories, newCat]);
+                                                                    }
+                                                                    setCategory(newCat);
+                                                                    setNewCategoryInput('');
+                                                                    setIsAddingCategory(false);
+                                                                }
+                                                            }}
+                                                        >
+                                                            <CheckCircle2 className="w-4 h-4" />
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            size="icon"
+                                                            variant="ghost"
+                                                            onClick={() => {
+                                                                setIsAddingCategory(false);
+                                                                setNewCategoryInput('');
+                                                            }}
+                                                        >
+                                                            <X className="w-4 h-4" />
+                                                        </Button>
+                                                    </div>
+                                                ) : (
+                                                    <div className="flex gap-2">
+                                                        <Select value={category} onValueChange={setCategory}>
+                                                            <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
+                                                            <SelectContent>
+                                                                {[...LIBRARY_CATEGORIES, ...customCategories].map(cat => (
+                                                                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                                                ))}
+                                                            </SelectContent>
+                                                        </Select>
+                                                        <Button
+                                                            type="button"
+                                                            size="icon"
+                                                            variant="outline"
+                                                            onClick={() => setIsAddingCategory(true)}
+                                                            title="Add new category"
+                                                        >
+                                                            <Plus className="w-4 h-4" />
+                                                        </Button>
+                                                    </div>
+                                                )}
                                             </div>
                                             <div className="space-y-2">
                                                 <Label className="flex items-center gap-1.5">
