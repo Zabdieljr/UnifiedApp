@@ -13,7 +13,8 @@ import {
     FolderOpen,
     Plus,
     Library,
-    Clapperboard
+    Clapperboard,
+    Globe
 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -34,6 +35,7 @@ export default function LibraryPage() {
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('all');
+    const [languageFilter, setLanguageFilter] = useState('all');
     const [activeTab, setActiveTab] = useState('all');
     const { toast } = useToast();
     const { hasPermission } = usePermissions();
@@ -61,20 +63,22 @@ export default function LibraryPage() {
         }
     };
 
-    // Filter documents based on search, category, and tab
+    // Filter documents based on search, category, language, and tab
     const filteredDocuments = documents.filter(doc => {
         const matchesSearch = doc.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
             doc.description?.toLowerCase().includes(searchQuery.toLowerCase());
         const matchesCategory = categoryFilter === 'all' || doc.category === categoryFilter;
+        const matchesLanguage = languageFilter === 'all' || doc.language === languageFilter;
         // Tab filtering - for now all are "free", but can extend later
         const matchesTab = activeTab === 'all' ||
             (activeTab === 'guides' && doc.category === 'Guides') ||
             (activeTab === 'research' && doc.category === 'Research');
-        return matchesSearch && matchesCategory && matchesTab;
+        return matchesSearch && matchesCategory && matchesLanguage && matchesTab;
     });
 
-    // Extract unique categories from documents
+    // Extract unique categories and languages from documents
     const availableCategories = ['all', ...new Set(documents.map(d => d.category).filter(Boolean))] as string[];
+    const availableLanguages = ['all', ...new Set(documents.map(d => d.language).filter(Boolean))] as string[];
 
     return (
         <div className="min-h-screen bg-transparent p-6 space-y-8">
@@ -151,6 +155,22 @@ export default function LibraryPage() {
                         <SelectItem value="all">All Categories</SelectItem>
                         {LIBRARY_CATEGORIES.map(cat => (
                             <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+
+                {/* Language Filter */}
+                <Select value={languageFilter} onValueChange={setLanguageFilter}>
+                    <SelectTrigger className="w-full md:w-[160px] rounded-full bg-secondary/50 border-transparent">
+                        <div className="flex items-center gap-1.5">
+                            <Globe className="w-3.5 h-3.5" />
+                            <SelectValue placeholder="Language" />
+                        </div>
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">All Languages</SelectItem>
+                        {availableLanguages.filter(l => l !== 'all').map(lang => (
+                            <SelectItem key={lang} value={lang}>{lang}</SelectItem>
                         ))}
                     </SelectContent>
                 </Select>
