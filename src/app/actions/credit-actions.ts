@@ -176,13 +176,18 @@ export interface PurchaseCreditsResult {
 /**
  * Purchase credits using a payment gateway
  * SECURITY: All payment attempts are logged to the immutable audit trail
+ * SECURITY: Rate limited to prevent abuse
  */
 export async function purchaseCreditsAction(
     payload: PurchaseCreditsPayload
 ): Promise<PurchaseCreditsResult> {
     const { logSecurityEvent } = await import('@/lib/security/security-logger');
+    const { enforceRateLimit } = await import('@/lib/security/rate-limiter');
 
     try {
+        // SECURITY: Rate limit payment attempts
+        await enforceRateLimit(payload.userId, 'payment');
+
         const { userId, packageId, paymentToken, customerId } = payload;
 
         // Find the credit package

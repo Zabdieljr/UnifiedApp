@@ -357,6 +357,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                       src={URL.createObjectURL(upload.file)}
                       alt={`preview ${index}`}
                       fill
+                      sizes="48px"
                       className="object-cover rounded-md"
                     />
                     {upload.status === 'uploading' && (

@@ -19,6 +19,7 @@ export function MykywaLogo(props: React.HTMLAttributes<HTMLDivElement> & { showT
             src={logoUrl}
             alt={`${name} logo`}
             fill
+            sizes="40px"
             className="object-cover"
           />
         </div>

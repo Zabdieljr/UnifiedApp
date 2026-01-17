@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/sheet"
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-import { SearchBar } from '@/app/shop/_components/search-bar';
+import { SearchBar } from '@/app/(dashboard)/shop/_components/search-bar';
 
 type HeaderConfig = {
   siteName: string;
@@ -59,7 +59,7 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
 
   // Use studio config if provided, otherwise use defaults
   const siteName = config?.siteName || 'Premium Select Naturals';
-  const navLinks = config?.navLinks || [{ id: '1', label: 'Shop', href: '/shop' }];
+  const navLinks = config?.navLinks || [{ id: '1', label: 'Shop', href: '/shop/shop' }];
 
   return (
 
@@ -72,7 +72,7 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
             </SheetTrigger>
             <SheetContent side="left">
               <div className='flex flex-col gap-4 py-8'>
-                <Link href="/" className="mr-6 flex items-center space-x-2" onClick={() => setMenuOpen(false)}>
+                <Link href="/shop" className="mr-6 flex items-center space-x-2" onClick={() => setMenuOpen(false)}>
                   <Package className="h-6 w-6 text-primary" />
                   <span className="font-bold sm:inline-block text-lg font-headline">{siteName}</span>
                 </Link>
@@ -89,7 +89,7 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
           </Sheet>
         </div>
 
-        <Link href="/" className="mr-6 flex items-center space-x-2">
+        <Link href="/shop" className="mr-6 flex items-center space-x-2">
           <Package className="h-6 w-6 text-primary" />
           <span className="font-bold hidden sm:inline-block text-lg font-headline">
             {siteName}

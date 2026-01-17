@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { CourseCard } from '@/components/academy/course-card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Search, Filter, Sparkles, Loader2, Database, Clapperboard, Lock } from 'lucide-react';
+import { Search, Filter, Sparkles, Loader2, Database, Clapperboard, Lock, BookOpen } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
     Select,
@@ -143,6 +143,14 @@ export default function AcademyPage() {
                                 </Button>
                             </Link>
                         )}
+
+                        {/* Document Library - A distinct knowledge repository */}
+                        <Link href="/academy/library">
+                            <Button variant="outline" size="lg" className="rounded-full px-8 gap-2 border-indigo-500/50 text-indigo-500 hover:bg-indigo-500/10 hover:border-indigo-400">
+                                <BookOpen className="w-4 h-4" />
+                                Document Library
+                            </Button>
+                        </Link>
                     </div>
                 </div>
                 {/* Decorative pulsing gradient */}

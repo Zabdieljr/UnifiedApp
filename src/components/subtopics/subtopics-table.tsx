@@ -30,65 +30,65 @@ interface SubtopicsTableProps {
 }
 
 const StatusToggleButton = ({ subTopic, topicId, onActionComplete }: { subTopic: SubTopic, topicId: string, onActionComplete: () => void }) => {
-    const { toast } = useToast();
-    const [isToggling, setIsToggling] = useState(false);
+  const { toast } = useToast();
+  const [isToggling, setIsToggling] = useState(false);
 
-    const handleToggle = async () => {
-        setIsToggling(true);
-        const newStatus = subTopic.status === 'Published' ? 'Draft' : 'Published';
-        const result = await updateSubTopicStatusAction(topicId, subTopic.id, newStatus);
-        
-        if (result.error) {
-            toast({
-                variant: 'destructive',
-                title: 'Error updating status',
-                description: result.error,
-            });
-        } else {
-            toast({
-                title: 'Status Updated',
-                description: `"${subTopic.name}" is now ${newStatus.toLowerCase()}.`,
-            });
-            onActionComplete();
-        }
-        setIsToggling(false);
-    };
+  const handleToggle = async () => {
+    setIsToggling(true);
+    const newStatus = subTopic.status === 'Published' ? 'Draft' : 'Published';
+    const result = await updateSubTopicStatusAction(topicId, subTopic.id, newStatus);
 
-    const isPublished = subTopic.status === 'Published';
-    
-    return (
-        <Switch
-            checked={isPublished}
-            onCheckedChange={handleToggle}
-            disabled={isToggling}
-            aria-label="Toggle topic status"
-        />
-    );
+    if (result.error) {
+      toast({
+        variant: 'destructive',
+        title: 'Error updating status',
+        description: result.error,
+      });
+    } else {
+      toast({
+        title: 'Status Updated',
+        description: `"${subTopic.name}" is now ${newStatus.toLowerCase()}.`,
+      });
+      onActionComplete();
+    }
+    setIsToggling(false);
+  };
+
+  const isPublished = subTopic.status === 'Published';
+
+  return (
+    <Switch
+      checked={isPublished}
+      onCheckedChange={handleToggle}
+      disabled={isToggling}
+      aria-label="Toggle topic status"
+    />
+  );
 };
 
 const buildTree = (items: SubTopic[]): (SubTopic & { children: (SubTopic & { children: any[] })[] })[] => {
-    const tree: (SubTopic & { children: any[] })[] = [];
-    const map: { [key: string]: SubTopic & { children: any[] } } = {};
+  const tree: (SubTopic & { children: any[] })[] = [];
+  const map: { [key: string]: SubTopic & { children: any[] } } = {};
 
-    items.forEach(item => {
-        map[item.id] = { ...item, children: [] };
-    });
+  items.forEach(item => {
+    map[item.id] = { ...item, children: [] };
+  });
 
-    items.forEach(item => {
-        if (item.parentId && map[item.parentId]) {
-            map[item.parentId].children.push(map[item.id]);
-        } else {
-            tree.push(map[item.id]);
-        }
-    });
-    
-    Object.values(map).forEach(node => {
-        node.children.sort((a, b) => a.order - b.order);
-    });
-    
-    tree.sort((a,b) => a.order - b.order);
+  items.forEach(item => {
+    if (item.parentId && map[item.parentId]) {
+      map[item.parentId].children.push(map[item.id]);
+    } else {
+      tree.push(map[item.id]);
+    }
+  });
 
-    return tree;
+  Object.values(map).forEach(node => {
+    node.children.sort((a, b) => a.order - b.order);
+  });
+
+  tree.sort((a, b) => a.order - b.order);
+
+  return tree;
 };
 
 
@@ -97,58 +97,58 @@ const TreeRow = ({ node, topicId, onActionComplete, level = 0 }: { node: SubTopi
     <>
       <TableRow>
         <TableCell>
-            <Image
-                src={node.coverImageUrl || 'https://picsum.photos/seed/subtopic-placeholder/200/100'}
-                alt={node.name}
-                width={100}
-                height={50}
-                className="w-[100px] rounded-md object-cover"
-                data-ai-hint="topic placeholder"
-            />
+          <Image
+            src={node.coverImageUrl || 'https://picsum.photos/seed/subtopic-placeholder/200/100'}
+            alt={node.name}
+            width={100}
+            height={50}
+            className="w-[100px] h-auto rounded-md object-cover"
+            data-ai-hint="topic placeholder"
+          />
         </TableCell>
         <TableCell className="font-medium">
           <div className="flex items-center gap-2" style={{ paddingLeft: `${level * 1.5}rem` }}>
             {level > 0 && (
-                node.isContent ? (
-                    <CornerDownRight className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                    <Circle className="h-2 w-2 text-muted-foreground fill-current" />
-                )
+              node.isContent ? (
+                <CornerDownRight className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <Circle className="h-2 w-2 text-muted-foreground fill-current" />
+              )
             )}
             {node.name}
           </div>
         </TableCell>
         <TableCell className="text-right">
           <div className="flex justify-end items-center gap-1">
-            {level < 3 && ( 
-              <AddSubtopicDialog 
-                  topicId={topicId} 
-                  parentId={node.id} 
-                  onSubtopicAdded={onActionComplete}
-                  triggerButton={
-                      <Button variant="ghost" size="icon" title="Add child">
-                          <GitFork className="h-4 w-4" />
-                      </Button>
-                  }
+            {level < 3 && (
+              <AddSubtopicDialog
+                topicId={topicId}
+                parentId={node.id}
+                onSubtopicAdded={onActionComplete}
+                triggerButton={
+                  <Button variant="ghost" size="icon" title="Add child">
+                    <GitFork className="h-4 w-4" />
+                  </Button>
+                }
               />
             )}
-            <EditSubtopicDialog 
-              topicId={topicId} 
+            <EditSubtopicDialog
+              topicId={topicId}
               subTopic={node}
-              onSubtopicUpdated={onActionComplete} 
+              onSubtopicUpdated={onActionComplete}
             />
-            <SubtopicGalleryDialog 
-              topicId={topicId} 
-              subTopic={node} 
-              onActionComplete={onActionComplete} 
+            <SubtopicGalleryDialog
+              topicId={topicId}
+              subTopic={node}
+              onActionComplete={onActionComplete}
             />
-            <DeleteSubtopicDialog 
+            <DeleteSubtopicDialog
               topicId={topicId}
               subTopicId={node.id}
               subTopicName={node.name}
               onSubtopicDeleted={onActionComplete}
             />
-             <StatusToggleButton subTopic={node} topicId={topicId} onActionComplete={onActionComplete} />
+            <StatusToggleButton subTopic={node} topicId={topicId} onActionComplete={onActionComplete} />
           </div>
         </TableCell>
       </TableRow>
@@ -190,5 +190,5 @@ export function SubtopicsTable({ subTopics, topicId, onActionComplete }: Subtopi
   );
 }
 
-    
+
 

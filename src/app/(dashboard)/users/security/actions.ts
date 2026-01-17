@@ -2,7 +2,8 @@
 'use server';
 
 import { adminDb } from "@/lib/firebase/admin-app";
-import { detectSecurityThreatsFlow, writeSecurityLog, type DetectThreatsInput } from "@/ai/flows/detect-security-threats";
+import { detectSecurityThreatsFlow, writeSecurityLog } from "@/ai/flows/detect-security-threats";
+import type { DetectThreatsInput } from "@/ai/flows/detect-security-threats";
 import { revalidatePath } from "next/cache";
 
 export async function analyzeSecurityAction(userId: string) {
@@ -20,10 +21,10 @@ export async function analyzeSecurityAction(userId: string) {
 
     // Fetch the last 30 days of activity
     const activitySnapshot = await userDocRef
-        .collection('activityLog')
-        .orderBy('timestamp', 'desc')
-        .limit(100)
-        .get();
+      .collection('activityLog')
+      .orderBy('timestamp', 'desc')
+      .limit(100)
+      .get();
 
     // Correctly cast the data to the expected type.
     const activityLog = activitySnapshot.docs.map(doc => doc.data()) as DetectThreatsInput['activityLog'];

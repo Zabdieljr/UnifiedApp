@@ -472,6 +472,34 @@ service cloud.firestore {
       allow create, update, delete: if false; // Admin SDK bypasses rules
     }
 
+    // ============================================
+    // SECURITY: Security Alerts (admin read-only)
+    // ============================================
+    match /security_alerts/{alertId} {
+      // Admins can read alerts for the dashboard
+      allow read: if isAdmin();
+      // Only server (Admin SDK) can write alerts
+      allow create, update, delete: if false;
+    }
+
+    // ============================================
+    // SECURITY: Rate Limits (server-only)
+    // ============================================
+    match /rate_limits/{limitId} {
+      // Server-only - used for distributed rate limiting
+      allow read, write: if false;
+    }
+
+    // ============================================
+    // Document Library
+    // ============================================
+    match /library_documents/{documentId} {
+      // Any authenticated user can read documents
+      allow get, list: if request.auth != null;
+      // Only admins can create, update, or delete documents
+      allow write: if isAdmin();
+    }
+
     // Consultation reminders (for email scheduling)
     match /consultation_reminders/{reminderId} {
       allow read: if isAdmin();

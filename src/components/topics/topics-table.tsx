@@ -32,18 +32,18 @@ export function TopicsTable({ topics }: TopicsTableProps) {
   const handleStatusChange = async (topicId: string, currentStatus: 'Published' | 'Draft') => {
     const newStatus = currentStatus === 'Published' ? 'Draft' : 'Published';
     const result = await updateTopicStatusAction(topicId, newStatus);
-    
+
     if (result.error) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: result.error,
-        });
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: result.error,
+      });
     } else {
-        toast({
-            title: 'Status Updated',
-            description: `Topic status changed to ${newStatus}.`,
-        });
+      toast({
+        title: 'Status Updated',
+        description: `Topic status changed to ${newStatus}.`,
+      });
     }
   };
 
@@ -63,33 +63,33 @@ export function TopicsTable({ topics }: TopicsTableProps) {
           topics.map((topic) => (
             <TableRow key={topic.id}>
               <TableCell>
-                <Image 
-                    src={topic.coverImageUrl || 'https://picsum.photos/seed/placeholder/200/100'} 
-                    alt={topic.title}
-                    width={100}
-                    height={50}
-                    className="w-[100px] rounded-md object-cover"
-                    data-ai-hint="agriculture topic"
+                <Image
+                  src={topic.coverImageUrl || 'https://picsum.photos/seed/placeholder/200/100'}
+                  alt={topic.title}
+                  width={100}
+                  height={50}
+                  className="w-[100px] h-auto rounded-md object-cover"
+                  data-ai-hint="agriculture topic"
                 />
               </TableCell>
               <TableCell className="font-medium">{topic.title}</TableCell>
               <TableCell>{topic.category}</TableCell>
               <TableCell className="text-right">
                 <div className="flex justify-end items-center gap-2">
-                    <EditTopicDialog topic={topic} />
-                    <Button variant="ghost" size="icon" asChild>
-                      <Link href={`/topics/${topic.id}`}>
-                        <List className="h-4 w-4" />
-                      </Link>
-                    </Button>
-                    <DeleteTopicDialog topicId={topic.id} topicTitle={topic.title} />
-                    <div className="flex items-center space-x-2">
-                      <Switch 
-                        id={`status-switch-${topic.id}`} 
-                        checked={topic.status === 'Published'}
-                        onCheckedChange={() => handleStatusChange(topic.id, topic.status)}
-                       />
-                    </div>
+                  <EditTopicDialog topic={topic} />
+                  <Button variant="ghost" size="icon" asChild>
+                    <Link href={`/topics/${topic.id}`}>
+                      <List className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <DeleteTopicDialog topicId={topic.id} topicTitle={topic.title} />
+                  <div className="flex items-center space-x-2">
+                    <Switch
+                      id={`status-switch-${topic.id}`}
+                      checked={topic.status === 'Published'}
+                      onCheckedChange={() => handleStatusChange(topic.id, topic.status)}
+                    />
+                  </div>
                 </div>
               </TableCell>
             </TableRow>
