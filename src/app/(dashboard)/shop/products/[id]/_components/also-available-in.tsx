@@ -72,7 +72,7 @@ export function AlsoAvailableIn({ product }: AlsoAvailableInProps) {
             key={related.id}
             className="flex items-center gap-4 rounded-lg border p-3"
           >
-            <Link href={`/products/${related.id}`} className="flex-shrink-0">
+            <Link href={`/shop/products/${related.id}`} className="flex-shrink-0">
               <div className="relative h-14 w-14 rounded-md overflow-hidden border">
                 <Image
                   src={related.image}
@@ -84,7 +84,7 @@ export function AlsoAvailableIn({ product }: AlsoAvailableInProps) {
             </Link>
             <div className="flex-grow">
               <Link
-                href={`/products/${related.id}`}
+                href={`/shop/products/${related.id}`}
                 className="font-medium hover:text-primary"
               >
                 {related.name}

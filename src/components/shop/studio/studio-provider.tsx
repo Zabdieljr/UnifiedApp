@@ -1,8 +1,8 @@
 'use client';
 
 import { createContext, useContext, useState, ReactNode, useCallback } from 'react';
-import type { HeroConfig } from '@/app/shop/_components/hero-section';
-import type { TestimonialsConfig } from '@/app/shop/_components/testimonials-section';
+import type { HeroConfig } from '@/app/(dashboard)/shop/_components/hero-section';
+import type { TestimonialsConfig } from '@/app/(dashboard)/shop/_components/testimonials-section';
 
 export type NavLink = {
     id: string;

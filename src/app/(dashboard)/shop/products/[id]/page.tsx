@@ -24,6 +24,7 @@ import { PrimaryIngredients } from './_components/primary-ingredients';
 import { ProductSynergySection } from './_components/product-synergy';
 import { InfoBox } from './_components/info-box';
 import { ReviewsSection } from './_components/reviews-section';
+import { FrequentlyBoughtTogether } from './_components/frequently-bought-together';
 import { cn } from '@/lib/utils';
 import { ReviewForm } from './_components/review-form';
 
@@ -146,6 +147,7 @@ export default function ProductDetailPage() {
 
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <ProductSynergySection />
+        <FrequentlyBoughtTogether currentProduct={product} />
       </div>
 
       <Separator className="my-12" />

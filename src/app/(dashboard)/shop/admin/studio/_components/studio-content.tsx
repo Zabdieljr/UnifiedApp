@@ -28,11 +28,11 @@ import { cn } from '@/lib/utils';
 
 import Header from '@/components/layout/header';
 import Footer from '@/components/layout/footer';
-import { HeroSection } from '@/app/shop/_components/hero-section';
-import { FeatureSection } from '@/app/shop/_components/feature-section';
-import { TestimonialsSection } from '@/app/shop/_components/testimonials-section';
-import { CTABanner } from '@/app/shop/_components/cta-banner';
-import { NewsletterSection } from '@/app/shop/_components/newsletter-section';
+import { HeroSection } from '@/app/(dashboard)/shop/_components/hero-section';
+import { FeatureSection } from '@/app/(dashboard)/shop/_components/feature-section';
+import { TestimonialsSection } from '@/app/(dashboard)/shop/_components/testimonials-section';
+import { CTABanner } from '@/app/(dashboard)/shop/_components/cta-banner';
+import { NewsletterSection } from '@/app/(dashboard)/shop/_components/newsletter-section';
 
 type DeviceType = 'desktop' | 'tablet' | 'mobile';
 

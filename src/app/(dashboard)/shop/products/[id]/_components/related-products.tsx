@@ -87,7 +87,7 @@ export function RelatedProducts({ currentProductId }: { currentProductId: string
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Card className="text-center p-4 h-full flex flex-col items-center">
-                        <Link href={`/products/${product.id}`} className="block mb-4 flex-shrink-0">
+                        <Link href={`/shop/products/${product.id}`} className="block mb-4 flex-shrink-0">
                           <div className="relative aspect-square w-32 h-32 mx-auto">
                             <Image
                               src={product.image}
@@ -101,7 +101,7 @@ export function RelatedProducts({ currentProductId }: { currentProductId: string
                         <div className="flex flex-col flex-grow justify-between w-full">
                           <div>
                             <h3 className="font-semibold text-sm hover:text-primary">
-                              <Link href={`/products/${product.id}`}>{product.name}</Link>
+                              <Link href={`/shop/products/${product.id}`}>{product.name}</Link>
                             </h3>
                             <div className="flex justify-center items-center gap-1 my-2">
                               {[...Array(5)].map((_, i) => (

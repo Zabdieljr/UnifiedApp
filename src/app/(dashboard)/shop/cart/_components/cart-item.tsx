@@ -32,13 +32,13 @@ export function CartItem({ item }: CartItemProps) {
     setDisplayQuantity(quantity);
     debouncedUpdateQuantity(item.id, quantity);
   };
-  
+
   const handleIncrement = () => {
     const newQuantity = displayQuantity + 1;
     setDisplayQuantity(newQuantity);
     debouncedUpdateQuantity(item.id, newQuantity);
   }
-  
+
   const handleDecrement = () => {
     const newQuantity = displayQuantity - 1;
     if (newQuantity <= 0) {
@@ -60,9 +60,9 @@ export function CartItem({ item }: CartItemProps) {
 
   if (!isClient) {
     return (
-       <div className="flex items-center gap-4 p-4 border rounded-lg h-32">
-          <Loader2 className="h-5 w-5 animate-spin" />
-       </div>
+      <div className="flex items-center gap-4 p-4 border rounded-lg h-32">
+        <Loader2 className="h-5 w-5 animate-spin" />
+      </div>
     );
   }
 
@@ -72,17 +72,17 @@ export function CartItem({ item }: CartItemProps) {
         <Image src={item.image} alt={item.name} fill className="object-cover" />
       </div>
       <div className="flex-grow">
-        <Link href={`/products/${item.id}`} className="font-semibold hover:text-primary">{item.name}</Link>
+        <Link href={`/shop/products/${item.id}`} className="font-semibold hover:text-primary">{item.name}</Link>
         <p className="text-muted-foreground">${item.price.toFixed(2)}</p>
       </div>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="icon" className="h-8 w-8" onClick={handleDecrement}>
           <Minus className="h-4 w-4" />
         </Button>
-        <Input 
-          type="number" 
-          className="w-14 h-8 text-center" 
-          value={displayQuantity} 
+        <Input
+          type="number"
+          className="w-14 h-8 text-center"
+          value={displayQuantity}
           onChange={(e) => handleQuantityChange(parseInt(e.target.value, 10))}
           min={1}
         />

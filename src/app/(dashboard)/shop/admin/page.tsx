@@ -8,7 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { processKnowledgeBase } from '@/ai/flows/admin-uploads-knowledge-base';
-import { Loader2, FileText, ShoppingBag, Tag, LayoutDashboard, ArrowLeft, ShieldCheck, DollarSign } from 'lucide-react';
+import { Loader2, FileText, ShoppingBag, Tag, LayoutDashboard, ArrowLeft, ShieldCheck, DollarSign, Package, TrendingUp, AlertTriangle, Users } from 'lucide-react';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Order, Product } from '@/lib/shop/products';
 
 import { useUser } from '@/firebase/auth/use-user';
 import { RouteGuard } from '@/components/auth/route-guard';
@@ -74,6 +77,20 @@ export default function AdminPage() {
 
   const { user } = useUser();
   const [isRepairing, setIsRepairing] = useState(false);
+  const firestore = useFirestore();
+
+  // Dashboard Metrics
+  const ordersQuery = useMemoFirebase(() => firestore ? collection(firestore, 'orders') : null, [firestore]);
+  const productsQuery = useMemoFirebase(() => firestore ? collection(firestore, 'products') : null, [firestore]);
+  const { data: orders } = useCollection<Order>(ordersQuery);
+  const { data: products } = useCollection<Product>(productsQuery);
+
+  const metrics = {
+    totalOrders: orders?.length || 0,
+    totalRevenue: orders?.reduce((sum, o) => sum + o.totalAmount, 0) || 0,
+    lowStockProducts: products?.filter(p => p.stockQuantity <= 5).length || 0,
+    activeProducts: products?.filter(p => p.status === 'active').length || 0,
+  };
 
   const handleRepairPermissions = async () => {
     if (!user) return;
@@ -139,6 +156,52 @@ export default function AdminPage() {
             </CardContent>
           </Card>
         )}
+
+        {/* Sales Overview Dashboard */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Orders</CardTitle>
+              <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{metrics.totalOrders}</div>
+              <p className="text-xs text-muted-foreground">All time orders</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">${metrics.totalRevenue.toFixed(2)}</div>
+              <p className="text-xs text-muted-foreground">Lifetime revenue</p>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Products</CardTitle>
+              <Package className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{metrics.activeProducts}</div>
+              <p className="text-xs text-muted-foreground">In your catalog</p>
+            </CardContent>
+          </Card>
+          <Card className={metrics.lowStockProducts > 0 ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/20' : ''}>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Low Stock Alert</CardTitle>
+              <AlertTriangle className={`h-4 w-4 ${metrics.lowStockProducts > 0 ? 'text-orange-500' : 'text-muted-foreground'}`} />
+            </CardHeader>
+            <CardContent>
+              <div className={`text-2xl font-bold ${metrics.lowStockProducts > 0 ? 'text-orange-600' : ''}`}>
+                {metrics.lowStockProducts}
+              </div>
+              <p className="text-xs text-muted-foreground">Products with ≤5 units</p>
+            </CardContent>
+          </Card>
+        </div>
 
         <Card>
           <CardHeader>

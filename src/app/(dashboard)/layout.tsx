@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { Button } from '@/components/ui/button';
-import { Search, Loader2, Bell } from 'lucide-react';
+import { Search, Loader2, Bell, ShoppingCart } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -39,6 +39,9 @@ import { useUser, useFirebase, useRTDB, useRole } from '@/firebase';
 import { FloatingChat } from '@/components/chat/floating-chat';
 import { SubscriptionProvider } from '@/context/subscription-context';
 import { ref, onValue, off, serverTimestamp, onDisconnect, set } from 'firebase/database';
+import { useCart } from '@/lib/shop/cart-context';
+import { CartProvider } from '@/lib/shop/cart-context';
+import { FavoritesProvider } from '@/lib/shop/favorites-context';
 
 
 function DashboardMain({ children }: { children: React.ReactNode }) {
@@ -48,6 +51,8 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
     const rtdb = useRTDB();
     const { user, isUserLoading } = useUser();
     const { userRole, isRoleLoading } = useRole();
+    const { cartItems } = useCart();
+    const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
     const [isSignInTimeUpdated, setIsSignInTimeUpdated] = useState(false);
     const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
 
@@ -186,6 +191,22 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                             </form>
                         )}
                     </div>
+                    {/* Shopping Cart */}
+                    {!isPending && (
+                        <Link href="/shop/cart">
+                            <Button variant="ghost" size="icon" className="relative">
+                                <ShoppingCart className="h-5 w-5" />
+                                {cartItemCount > 0 && (
+                                    <Badge
+                                        variant="destructive"
+                                        className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full p-0 text-xs"
+                                    >
+                                        {cartItemCount > 9 ? '9+' : cartItemCount}
+                                    </Badge>
+                                )}
+                            </Button>
+                        </Link>
+                    )}
                     {/* Notification Bell */}
                     {!isPending && (
                         <Link href="/notifications" data-tour="notifications">
@@ -250,9 +271,13 @@ export default function DashboardLayout({
     children: React.ReactNode;
 }) {
     return (
-        <SubscriptionProvider>
-            <DashboardMain>{children}</DashboardMain>
-        </SubscriptionProvider>
+        <CartProvider>
+            <FavoritesProvider>
+                <SubscriptionProvider>
+                    <DashboardMain>{children}</DashboardMain>
+                </SubscriptionProvider>
+            </FavoritesProvider>
+        </CartProvider>
     );
 }
 

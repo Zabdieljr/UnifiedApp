@@ -298,7 +298,7 @@ export function ProductTable({
                       <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuItem asChild>
-                          <Link href={`/products/${product.id}`}>
+                          <Link href={`/shop/products/${product.id}`}>
                             <ExternalLink className="mr-2 h-4 w-4" />
                             Preview
                           </Link>
