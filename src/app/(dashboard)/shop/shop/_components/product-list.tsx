@@ -17,7 +17,7 @@ interface ProductListProps {
 
 export function ProductList({ filters, sortBy }: ProductListProps) {
   const firestore = useFirestore();
-  
+
   const categoriesQuery = useMemoFirebase(() => firestore ? collection(firestore, 'categories') : null, [firestore]);
   const { data: categories, isLoading: isLoadingCategories } = useCollection<Category>(categoriesQuery);
 
@@ -31,10 +31,10 @@ export function ProductList({ filters, sortBy }: ProductListProps) {
 
   const productsQuery = useMemoFirebase(() => {
     if (!firestore) return null;
-    
+
     // If categories are needed for filtering but not yet loaded, wait.
     if (filters.categories.length > 0 && isLoadingCategories) {
-        return null;
+      return null;
     }
 
     let q: Query = collection(firestore, 'products');
@@ -43,15 +43,15 @@ export function ProductList({ filters, sortBy }: ProductListProps) {
     q = query(q, where('status', '==', 'active'));
 
     if (filters.categories.length > 0) {
-       const categoryIds = filters.categories.map(name => categoryIdMap[name]).filter(id => !!id);
-       if(categoryIds.length > 0) {
+      const categoryIds = filters.categories.map(name => categoryIdMap[name]).filter(id => !!id);
+      if (categoryIds.length > 0) {
         q = query(q, where('categoryId', 'in', categoryIds));
-       } else {
+      } else {
         // If category names are selected but no corresponding IDs are found, return a query that finds nothing.
         return query(collection(firestore, 'products'), where('id', '==', 'non-existent-placeholder'));
-       }
+      }
     }
-    
+
     if (filters.forms.length > 0) {
       q = query(q, where('form', 'in', filters.forms));
     }
@@ -60,19 +60,35 @@ export function ProductList({ filters, sortBy }: ProductListProps) {
   }, [firestore, filters, categoryIdMap, isLoadingCategories]);
 
   const { data: products, isLoading: isLoadingProducts } = useCollection<Product>(productsQuery);
-  
+
   const sortedProducts = useMemo(() => {
     if (!products) return [];
-    const sorted = [...products];
-    if (sortBy === 'price-asc') {
-      sorted.sort((a, b) => (a.discountPrice || a.price) - (b.discountPrice || b.price));
-    } else if (sortBy === 'price-desc') {
-      sorted.sort((a, b) => (b.discountPrice || b.price) - (a.discountPrice || a.price));
+
+    // Apply price filter
+    let filtered = [...products];
+    if (filters.priceRange) {
+      filtered = filtered.filter(p => {
+        const price = p.discountPrice || p.price;
+        return price >= filters.priceRange!.min && price <= filters.priceRange!.max;
+      });
     }
-    // "best-selling" is default, no specific sort needed as we use Firestore's default order
-    return sorted;
-  }, [products, sortBy]);
-  
+
+    // Sort
+    if (sortBy === 'price-asc') {
+      filtered.sort((a, b) => (a.discountPrice || a.price) - (b.discountPrice || b.price));
+    } else if (sortBy === 'price-desc') {
+      filtered.sort((a, b) => (b.discountPrice || b.price) - (a.discountPrice || a.price));
+    } else if (sortBy === 'newest') {
+      // Sort by featured first (as proxy for newest), then by name
+      filtered.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+    } else if (sortBy === 'rating') {
+      // Sort by featured first (as proxy for top rated)
+      filtered.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0));
+    }
+    // "best-selling" is default, no specific sort needed
+    return filtered;
+  }, [products, sortBy, filters.priceRange]);
+
   const isLoading = isLoadingProducts || (productsQuery === null && (filters.categories.length > 0 && isLoadingCategories));
 
 

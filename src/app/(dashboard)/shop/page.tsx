@@ -42,7 +42,10 @@ export default function HomePage() {
   const { data: siteConfig, isLoading: isLoadingConfig } = useDoc<SiteConfig>(siteConfigRef);
 
   // Use config from Studio or fallback defaults
-  const heroConfig = siteConfig?.homepage?.hero;
+  // Override ctaLink to ensure it points to the product listing page
+  const heroConfig = siteConfig?.homepage?.hero
+    ? { ...siteConfig.homepage.hero, ctaLink: '/shop/shop' }
+    : undefined;
   const featuredProductsConfig = siteConfig?.homepage?.featuredProducts || {
     enabled: true,
     sectionTitle: 'Featured Collection',
