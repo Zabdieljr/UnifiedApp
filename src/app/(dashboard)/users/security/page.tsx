@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AuditLogViewer } from '@/components/security/audit-log-viewer';
+import { SecurityAlertsFeed } from '@/components/security/security-alerts-feed';
 
 const formSchema = z.object({
   userId: z.string().min(1, 'Please enter a User ID.'),
@@ -84,7 +85,15 @@ export default function SecurityAnalysisPage() {
             <ScrollText className="h-4 w-4" />
             Audit Log
           </TabsTrigger>
+          <TabsTrigger value="alerts" className="gap-2">
+            <AlertTriangle className="h-4 w-4" />
+            Alerts
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="alerts">
+          <SecurityAlertsFeed />
+        </TabsContent>
 
         <TabsContent value="audit-log">
           <AuditLogViewer />

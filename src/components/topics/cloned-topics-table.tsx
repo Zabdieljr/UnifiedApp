@@ -102,7 +102,7 @@ export function ClonedTopicsTable({ topics, allTopics, contents }: ClonedTopicsT
                                         alt={topic.title}
                                         width={100}
                                         height={50}
-                                        className="w-[100px] rounded-md object-cover"
+                                        className="w-[100px] h-auto rounded-md object-cover"
                                         data-ai-hint="cloned topic"
                                     />
                                 </TableCell>
