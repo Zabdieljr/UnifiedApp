@@ -35,7 +35,7 @@ const defaultConfig: HeroConfig = {
     imageUrl: '',
     overlayOpacity: 50,
     ctaText: 'Shop Now',
-    ctaLink: '/shop',
+    ctaLink: '/shop/shop',
     titlePosition: 'center',
     textEffect: 'shadow',
     imageEffect: 'none',
