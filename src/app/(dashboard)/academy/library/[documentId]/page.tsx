@@ -91,7 +91,8 @@ export default function DocumentLandingPage() {
         if (!document) return {};
 
         if (document.heroStyle === 'image' && document.heroImageUrl) {
-            return { backgroundImage: `url(${document.heroImageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center' };
+            // Updated to 'center top' to prioritize faces/heads in the image
+            return { backgroundImage: `url(${document.heroImageUrl})`, backgroundSize: 'cover', backgroundPosition: 'center top' };
         }
 
         // Use gradient preset - use helper function for proper typing
@@ -210,7 +211,7 @@ export default function DocumentLandingPage() {
                     )}
 
                     {/* Content */}
-                    <div className="relative z-10 px-6 py-12 md:py-24 max-w-4xl mx-auto text-white">
+                    <div className="relative z-10 px-6 py-12 md:py-24 max-w-4xl mx-auto text-white min-h-[60vh] md:min-h-0 flex flex-col justify-center">
                         {/* Back Button */}
                         <motion.div
                             initial={{ opacity: 0, x: -20 }}

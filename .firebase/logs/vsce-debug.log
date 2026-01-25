@@ -3462,3 +3462,42 @@ E0116 19:49:23.103434   13292 watch.go:40] Failed to load config from "c:\\Users
  {"metadata":{"emulator":{"name":"dataconnect"},"message":"E0116 19:57:43.103887   13292 watch.go:40] Failed to load config from \"c:\\\\Users\\\\zabga\\\\.gemini\\\\antigravity\\\\scratch\\\\UnifiedApp\\\\dataconnect\": could not find dataconnect.yaml in `c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect`\n"}}
 [debug] [2026-01-17T00:57:53.103Z] E0116 19:57:53.103547   13292 watch.go:40] Failed to load config from "c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect": could not find dataconnect.yaml in `c:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\dataconnect`
  {"metadata":{"emulator":{"name":"dataconnect"},"message":"E0116 19:57:53.103547   13292 watch.go:40] Failed to load config from \"c:\\\\Users\\\\zabga\\\\.gemini\\\\antigravity\\\\scratch\\\\UnifiedApp\\\\dataconnect\": could not find dataconnect.yaml in `c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect`\n"}}
+[debug] [2026-01-18T01:17:58.315Z] [Firebase Plugin] Activating Firebase extension.
+[debug] [2026-01-18T01:18:09.377Z] [Firebase Plugin] requireAuthWrapper
+[debug] [2026-01-18T01:18:09.394Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-01-18T01:18:09.397Z] > authorizing via signed-in user (zabdieljr2@gmail.com)
+[debug] [2026-01-18T01:18:09.421Z] Checked if tokens are valid: false, expires at: 1768604902178
+[debug] [2026-01-18T01:18:09.425Z] Checked if tokens are valid: false, expires at: 1768604902178
+[debug] [2026-01-18T01:18:09.427Z] > refreshing access token with scopes: []
+[debug] [2026-01-18T01:18:09.438Z] >>> [apiv2][query] POST https://www.googleapis.com/oauth2/v3/token [none]
+[debug] [2026-01-18T01:18:09.441Z] >>> [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-01-18T01:18:09.510Z] [Firebase Plugin] VSCode notification server listening on port 40001
+[info] [Firebase Plugin] Starting Data Connect toolkit (version 3.0.2) on port 50001
+[info] i  dataconnect: downloading dataconnect-emulator-3.0.2.exe... {"metadata":{"emulator":{"name":"dataconnect"},"message":"downloading dataconnect-emulator-3.0.2.exe..."}}
+[debug] [2026-01-18T01:18:10.907Z] >>> [apiv2][query] GET https://storage.googleapis.com/firemat-preview-drop/emulator/dataconnect-emulator-windows-amd64-v3.0.2 
+[debug] [2026-01-18T01:18:11.122Z] <<< [apiv2][status] POST https://www.googleapis.com/oauth2/v3/token 200
+[debug] [2026-01-18T01:18:11.123Z] <<< [apiv2][body] POST https://www.googleapis.com/oauth2/v3/token [omitted]
+[debug] [2026-01-18T01:18:11.142Z] [Firebase Plugin] User found:  zabdieljr2@gmail.com
+[info] [Firebase Plugin] (Core:Project) New user detected, fetching projects
+[debug] [2026-01-18T01:18:11.144Z] Checked if tokens are valid: true, expires at: 1768702690123
+[debug] [2026-01-18T01:18:11.146Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects pageSize=1000
+[debug] [2026-01-18T01:18:11.938Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects 200
+[debug] [2026-01-18T01:18:11.940Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects [omitted]
+[debug] [2026-01-18T01:18:12.022Z] <<< [apiv2][status] GET https://storage.googleapis.com/firemat-preview-drop/emulator/dataconnect-emulator-windows-amd64-v3.0.2 200
+[debug] [2026-01-18T01:18:12.024Z] <<< [apiv2][body] GET https://storage.googleapis.com/firemat-preview-drop/emulator/dataconnect-emulator-windows-amd64-v3.0.2 [stream]
+[info] i  dataconnect: Removing outdated emulator files: dataconnect-emulator-3.0.0.exe {"metadata":{"emulator":{"name":"dataconnect"},"message":"Removing outdated emulator files: dataconnect-emulator-3.0.0.exe"}}
+[debug] [2026-01-18T01:19:12.713Z] 'fdc build' failed with error: Unable to build your Data Connect schema and connectors (exit code 1): E0117 20:19:12.707717   17944 cmd.go:43] Error loading data connect config: could not find dataconnect.yaml in `c:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\dataconnect`
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"'fdc build' failed with error: Unable to build your Data Connect schema and connectors (exit code 1): E0117 20:19:12.707717   17944 cmd.go:43] Error loading data connect config: could not find dataconnect.yaml in `c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect`\n"}}
+[debug] [2026-01-18T01:19:12.713Z] Ignoring unsupported arg: auto_download {"metadata":{"emulator":{"name":"dataconnect"},"message":"Ignoring unsupported arg: auto_download"}}
+[debug] [2026-01-18T01:19:12.713Z] Ignoring unsupported arg: port {"metadata":{"emulator":{"name":"dataconnect"},"message":"Ignoring unsupported arg: port"}}
+[debug] [2026-01-18T01:19:12.714Z] Starting Data Connect Emulator with command {"binary":"C:\\Users\\zabga\\.cache\\firebase\\emulators\\dataconnect-emulator-3.0.2.exe","args":["--logtostderr","-v=2","dev","--listen=localhost:50001","--config_dir=c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect","--enable_output_schema_extensions=true","--enable_output_generated_sdk=true"],"optionalArgs":["listen","config_dir","enable_output_schema_extensions","enable_output_generated_sdk"],"joinArgs":true,"shell":false,"port":9399} {"metadata":{"emulator":{"name":"dataconnect"},"message":"Starting Data Connect Emulator with command {\"binary\":\"C:\\\\Users\\\\zabga\\\\.cache\\\\firebase\\\\emulators\\\\dataconnect-emulator-3.0.2.exe\",\"args\":[\"--logtostderr\",\"-v=2\",\"dev\",\"--listen=localhost:50001\",\"--config_dir=c:\\\\Users\\\\zabga\\\\.gemini\\\\antigravity\\\\scratch\\\\UnifiedApp\\\\dataconnect\",\"--enable_output_schema_extensions=true\",\"--enable_output_generated_sdk=true\"],\"optionalArgs\":[\"listen\",\"config_dir\",\"enable_output_schema_extensions\",\"enable_output_generated_sdk\"],\"joinArgs\":true,\"shell\":false,\"port\":9399}"}}
+[info] i  dataconnect: Data Connect Emulator logging to dataconnect-debug.log {"metadata":{"emulator":{"name":"dataconnect"},"message":"Data Connect Emulator logging to \u001b[1mdataconnect-debug.log\u001b[22m"}}
+[debug] [2026-01-18T01:19:12.738Z] E0117 20:19:12.738494   16668 dev.go:83] Failed to load initial config from "c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect": could not find dataconnect.yaml in `c:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\dataconnect`
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"E0117 20:19:12.738494   16668 dev.go:83] Failed to load initial config from \"c:\\\\Users\\\\zabga\\\\.gemini\\\\antigravity\\\\scratch\\\\UnifiedApp\\\\dataconnect\": could not find dataconnect.yaml in `c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect`\n"}}
+[debug] [2026-01-18T01:19:12.739Z] E0117 20:19:12.739027   16668 watch.go:116] watchAllDir unable to walk dir `c:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\dataconnect`: CreateFile c:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\dataconnect: The system cannot find the file specified.
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"E0117 20:19:12.739027   16668 watch.go:116] watchAllDir unable to walk dir `c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect`: CreateFile c:\\Users\\zabga\\.gemini\\antigravity\\scratch\\UnifiedApp\\dataconnect: The system cannot find the file specified.\n"}}
+[debug] [2026-01-18T01:19:12.744Z] I0117 20:19:12.744914   16668 dev.go:104] Listening on address (HTTP + gRPC): 127.0.0.1:50001
+ {"metadata":{"emulator":{"name":"dataconnect"},"message":"I0117 20:19:12.744914   16668 dev.go:104] Listening on address (HTTP + gRPC): 127.0.0.1:50001\n"}}
+[error] [Firebase Plugin] error:  {}
+[info] [Firebase Plugin] Stopping Data Connect toolkit
+[warn] !  Data Connect Emulator has exited upon receiving signal: SIGINT 
