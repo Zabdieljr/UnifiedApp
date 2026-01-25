@@ -56,6 +56,7 @@ function initializeAdmin(): App {
     databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
   });
 
+  // Ensure App Hosting uses the Secret Manager key
   return app;
 }
 
