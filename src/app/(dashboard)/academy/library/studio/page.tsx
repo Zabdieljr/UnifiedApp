@@ -712,151 +712,152 @@ export default function LibraryStudioPage() {
                                         <h3 className="text-lg font-semibold flex items-center gap-2">
                                             <Palette className="w-5 h-5 text-primary" />
                                             Visual Design
-                                            <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-lg space-y-2 text-sm">
-                                                <h4 className="font-medium text-blue-500 flex items-center gap-2">
-                                                    <Sparkles className="w-4 h-4" />
-                                                    Design Guidelines
-                                                </h4>
-                                                <div className="grid md:grid-cols-2 gap-4 text-muted-foreground">
-                                                    <div>
-                                                        <span className="font-medium text-foreground block mb-1">Card Thumbnail</span>
-                                                        <p>Aspect Ratio: <span className="text-foreground">4:3</span></p>
-                                                        <p>Recommended: <span className="text-foreground">800x600px</span></p>
-                                                        <p className="text-xs mt-1 opacity-80">Used in the library grid view.</p>
+                                        </h3>
+                                        <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-lg space-y-2 text-sm">
+                                            <h4 className="font-medium text-blue-500 flex items-center gap-2">
+                                                <Sparkles className="w-4 h-4" />
+                                                Design Guidelines
+                                            </h4>
+                                            <div className="grid md:grid-cols-2 gap-4 text-muted-foreground">
+                                                <div>
+                                                    <span className="font-medium text-foreground block mb-1">Card Thumbnail</span>
+                                                    <p>Aspect Ratio: <span className="text-foreground">4:3</span></p>
+                                                    <p>Recommended: <span className="text-foreground">800x600px</span></p>
+                                                    <p className="text-xs mt-1 opacity-80">Used in the library grid view.</p>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-foreground block mb-1">Hero Background</span>
+                                                    <p>Aspect Ratio: <span className="text-foreground">16:9</span></p>
+                                                    <p>Recommended: <span className="text-foreground">1920x1080px</span></p>
+                                                    <p className="text-xs mt-1 opacity-80">Keep faces and text near the center-top safe zone.</p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Image Uploads */}
+                                        <div className="grid md:grid-cols-2 gap-6">
+                                            <div className="space-y-2">
+                                                <Label>Card Thumbnail</Label>
+                                                <p className="text-xs text-muted-foreground mb-2">
+                                                    Shown on library cards. Uses gradient if empty.
+                                                </p>
+                                                <ImageUpload
+                                                    value={thumbnailUrl}
+                                                    onChange={setThumbnailUrl}
+                                                    storagePath="thumbnails"
+                                                    aspectRatio="4/3"
+                                                    placeholder="Upload thumbnail"
+                                                />
+                                            </div>
+                                            <div className="space-y-2">
+                                                <Label>Hero Background</Label>
+                                                <p className="text-xs text-muted-foreground mb-2">
+                                                    Landing page hero. Uses gradient if empty.
+                                                </p>
+                                                <ImageUpload
+                                                    value={heroImageUrl}
+                                                    onChange={(url) => {
+                                                        setHeroImageUrl(url);
+                                                        if (url) setHeroStyle('image');
+                                                        else setHeroStyle('gradient');
+                                                    }}
+                                                    storagePath="heroes"
+                                                    aspectRatio="16/9"
+                                                    placeholder="Upload hero image"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <Separator />
+
+                                        {/* Gradient Presets */}
+                                        <div className="space-y-3">
+                                            <div className="flex items-center justify-between">
+                                                <Label>Hero Gradient</Label>
+                                                {heroImageUrl && (
+                                                    <Badge variant="secondary" className="text-xs">
+                                                        Using image instead
+                                                    </Badge>
+                                                )}
+                                            </div>
+                                            <div className="grid grid-cols-4 gap-3">
+                                                {Object.entries(GRADIENT_PRESETS).map(([key, preset]) => {
+                                                    const p = preset as { from: string; via: string; to: string; label: string };
+                                                    return (
+                                                        <button
+                                                            key={key}
+                                                            onClick={() => setGradientPreset(key as GradientPreset)}
+                                                            className={cn(
+                                                                "relative h-20 rounded-xl overflow-hidden transition-all",
+                                                                gradientPreset === key ? "ring-2 ring-primary ring-offset-2" : "hover:scale-105"
+                                                            )}
+                                                            style={{
+                                                                background: `linear-gradient(135deg, ${p.from}, ${p.via}, ${p.to})`
+                                                            }}
+                                                        >
+                                                            <span className="absolute bottom-2 left-2 text-xs font-medium text-white drop-shadow-lg">
+                                                                {p.label}
+                                                            </span>
+                                                            {gradientPreset === key && (
+                                                                <div className="absolute top-2 right-2">
+                                                                    <CheckCircle2 className="w-5 h-5 text-white drop-shadow-lg" />
+                                                                </div>
+                                                            )}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        <Separator />
+
+                                        {/* Hero Effects */}
+                                        <div className="space-y-3">
+                                            <Label>Hero Animation</Label>
+                                            <RadioGroup value={heroEffect} onValueChange={(v) => setHeroEffect(v as HeroEffect)} className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                                                {HERO_EFFECTS.map(effect => (
+                                                    <div key={effect.value}>
+                                                        <RadioGroupItem value={effect.value} id={`hero-${effect.value}`} className="peer sr-only" />
+                                                        <Label
+                                                            htmlFor={`hero-${effect.value}`}
+                                                            className={cn(
+                                                                "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
+                                                                "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
+                                                                "hover:border-primary/50"
+                                                            )}
+                                                        >
+                                                            <span className="font-medium">{effect.label}</span>
+                                                            <span className="text-xs text-muted-foreground text-center">{effect.description}</span>
+                                                        </Label>
                                                     </div>
-                                                    <div>
-                                                        <span className="font-medium text-foreground block mb-1">Hero Background</span>
-                                                        <p>Aspect Ratio: <span className="text-foreground">16:9</span></p>
-                                                        <p>Recommended: <span className="text-foreground">1920x1080px</span></p>
-                                                        <p className="text-xs mt-1 opacity-80">Keep faces and text near the center-top safe zone.</p>
+                                                ))}
+                                            </RadioGroup>
+                                        </div>
+
+                                        <Separator />
+
+                                        {/* Card Effects */}
+                                        <div className="space-y-3">
+                                            <Label>Card Hover Effect</Label>
+                                            <RadioGroup value={cardEffect} onValueChange={(v) => setCardEffect(v as CardEffect)} className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                {CARD_EFFECTS.map(effect => (
+                                                    <div key={effect.value}>
+                                                        <RadioGroupItem value={effect.value} id={`card-${effect.value}`} className="peer sr-only" />
+                                                        <Label
+                                                            htmlFor={`card-${effect.value}`}
+                                                            className={cn(
+                                                                "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
+                                                                "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
+                                                                "hover:border-primary/50"
+                                                            )}
+                                                        >
+                                                            <span className="font-medium">{effect.label}</span>
+                                                            <span className="text-xs text-muted-foreground">{effect.description}</span>
+                                                        </Label>
                                                     </div>
-                                                </div>
-                                            </div>
-
-                                            {/* Image Uploads */}
-                                            <div className="grid md:grid-cols-2 gap-6">
-                                                <div className="space-y-2">
-                                                    <Label>Card Thumbnail</Label>
-                                                    <p className="text-xs text-muted-foreground mb-2">
-                                                        Shown on library cards. Uses gradient if empty.
-                                                    </p>
-                                                    <ImageUpload
-                                                        value={thumbnailUrl}
-                                                        onChange={setThumbnailUrl}
-                                                        storagePath="thumbnails"
-                                                        aspectRatio="4/3"
-                                                        placeholder="Upload thumbnail"
-                                                    />
-                                                </div>
-                                                <div className="space-y-2">
-                                                    <Label>Hero Background</Label>
-                                                    <p className="text-xs text-muted-foreground mb-2">
-                                                        Landing page hero. Uses gradient if empty.
-                                                    </p>
-                                                    <ImageUpload
-                                                        value={heroImageUrl}
-                                                        onChange={(url) => {
-                                                            setHeroImageUrl(url);
-                                                            if (url) setHeroStyle('image');
-                                                            else setHeroStyle('gradient');
-                                                        }}
-                                                        storagePath="heroes"
-                                                        aspectRatio="16/9"
-                                                        placeholder="Upload hero image"
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <Separator />
-
-                                            {/* Gradient Presets */}
-                                            <div className="space-y-3">
-                                                <div className="flex items-center justify-between">
-                                                    <Label>Hero Gradient</Label>
-                                                    {heroImageUrl && (
-                                                        <Badge variant="secondary" className="text-xs">
-                                                            Using image instead
-                                                        </Badge>
-                                                    )}
-                                                </div>
-                                                <div className="grid grid-cols-4 gap-3">
-                                                    {Object.entries(GRADIENT_PRESETS).map(([key, preset]) => {
-                                                        const p = preset as { from: string; via: string; to: string; label: string };
-                                                        return (
-                                                            <button
-                                                                key={key}
-                                                                onClick={() => setGradientPreset(key as GradientPreset)}
-                                                                className={cn(
-                                                                    "relative h-20 rounded-xl overflow-hidden transition-all",
-                                                                    gradientPreset === key ? "ring-2 ring-primary ring-offset-2" : "hover:scale-105"
-                                                                )}
-                                                                style={{
-                                                                    background: `linear-gradient(135deg, ${p.from}, ${p.via}, ${p.to})`
-                                                                }}
-                                                            >
-                                                                <span className="absolute bottom-2 left-2 text-xs font-medium text-white drop-shadow-lg">
-                                                                    {p.label}
-                                                                </span>
-                                                                {gradientPreset === key && (
-                                                                    <div className="absolute top-2 right-2">
-                                                                        <CheckCircle2 className="w-5 h-5 text-white drop-shadow-lg" />
-                                                                    </div>
-                                                                )}
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </div>
-
-                                            <Separator />
-
-                                            {/* Hero Effects */}
-                                            <div className="space-y-3">
-                                                <Label>Hero Animation</Label>
-                                                <RadioGroup value={heroEffect} onValueChange={(v) => setHeroEffect(v as HeroEffect)} className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                                                    {HERO_EFFECTS.map(effect => (
-                                                        <div key={effect.value}>
-                                                            <RadioGroupItem value={effect.value} id={`hero-${effect.value}`} className="peer sr-only" />
-                                                            <Label
-                                                                htmlFor={`hero-${effect.value}`}
-                                                                className={cn(
-                                                                    "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
-                                                                    "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
-                                                                    "hover:border-primary/50"
-                                                                )}
-                                                            >
-                                                                <span className="font-medium">{effect.label}</span>
-                                                                <span className="text-xs text-muted-foreground text-center">{effect.description}</span>
-                                                            </Label>
-                                                        </div>
-                                                    ))}
-                                                </RadioGroup>
-                                            </div>
-
-                                            <Separator />
-
-                                            {/* Card Effects */}
-                                            <div className="space-y-3">
-                                                <Label>Card Hover Effect</Label>
-                                                <RadioGroup value={cardEffect} onValueChange={(v) => setCardEffect(v as CardEffect)} className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                                    {CARD_EFFECTS.map(effect => (
-                                                        <div key={effect.value}>
-                                                            <RadioGroupItem value={effect.value} id={`card-${effect.value}`} className="peer sr-only" />
-                                                            <Label
-                                                                htmlFor={`card-${effect.value}`}
-                                                                className={cn(
-                                                                    "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
-                                                                    "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
-                                                                    "hover:border-primary/50"
-                                                                )}
-                                                            >
-                                                                <span className="font-medium">{effect.label}</span>
-                                                                <span className="text-xs text-muted-foreground">{effect.description}</span>
-                                                            </Label>
-                                                        </div>
-                                                    ))}
-                                                </RadioGroup>
-                                            </div>
+                                                ))}
+                                            </RadioGroup>
+                                        </div>
                                     </Card>
 
                                     <div className="flex justify-between">
