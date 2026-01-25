@@ -9,6 +9,10 @@ runConfig:
   # more instances in response to increased traffic.
   maxInstances: 1
 
+secrets:
+  - variable: FIREBASE_SERVICE_ACCOUNT_JSON
+    secret: firebase-service-account-json
+
 env:
   # Client-side configuration (NEXT_PUBLIC_) - STAGING (beza-nexus)
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
