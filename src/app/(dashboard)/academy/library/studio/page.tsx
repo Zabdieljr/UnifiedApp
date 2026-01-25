@@ -42,7 +42,12 @@ import {
     Wand2,
     CheckCircle2,
     Globe,
-    Plus
+    Plus,
+    Search,
+    Filter,
+    SortDesc,
+    CalendarRange,
+    Type
 } from 'lucide-react';
 import {
     DropdownMenu,
@@ -129,10 +134,16 @@ export default function LibraryStudioPage() {
 
     // === Library Management ===
     const [documents, setDocuments] = useState<LibraryDocument[]>([]);
+    const [filteredDocs, setFilteredDocs] = useState<LibraryDocument[]>([]);
     const [loadingDocs, setLoadingDocs] = useState(true);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [documentToDelete, setDocumentToDelete] = useState<LibraryDocument | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    // Filters
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'alpha'>('newest');
+    const [filterMyDocs, setFilterMyDocs] = useState(false);
 
     // === Role Selection ===
     const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
@@ -159,12 +170,48 @@ export default function LibraryStudioPage() {
         try {
             const data = await getLibraryDocuments();
             setDocuments(data);
+            setFilteredDocs(data);
         } catch (error) {
             console.error('[LibraryStudio] Error:', error);
         } finally {
             setLoadingDocs(false);
         }
     };
+
+    // Handle Filtering & Sorting
+    useEffect(() => {
+        let result = [...documents];
+
+        // 1. Filter by Search
+        if (searchQuery) {
+            const lowerQuery = searchQuery.toLowerCase();
+            result = result.filter(doc =>
+                doc.title.toLowerCase().includes(lowerQuery) ||
+                doc.category?.toLowerCase().includes(lowerQuery)
+            );
+        }
+
+        // 2. Filter by "My Documents"
+        if (filterMyDocs && user) {
+            result = result.filter(doc => doc.createdBy === user.uid);
+        }
+
+        // 3. Sort
+        result.sort((a, b) => {
+            switch (sortBy) {
+                case 'newest':
+                    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+                case 'oldest':
+                    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+                case 'alpha':
+                    return a.title.localeCompare(b.title);
+                default:
+                    return 0;
+            }
+        });
+
+        setFilteredDocs(result);
+    }, [documents, searchQuery, sortBy, filterMyDocs, user]);
 
     const onDrop = useCallback((acceptedFiles: File[]) => {
         const pdfFile = acceptedFiles.find(f => f.type === 'application/pdf');
@@ -422,6 +469,11 @@ export default function LibraryStudioPage() {
                                             Upload Document
                                         </h3>
 
+                                        <div className="bg-muted/50 p-4 rounded-lg border border-border text-sm text-muted-foreground space-y-1">
+                                            <p><span className="font-medium text-foreground">File Format:</span> PDF only.</p>
+                                            <p><span className="font-medium text-foreground">Recommendation:</span> Optimize your PDF for web viewing (compress images). Files under 10MB load faster.</p>
+                                        </div>
+
                                         {/* Dropzone */}
                                         <div
                                             {...getRootProps()}
@@ -660,132 +712,151 @@ export default function LibraryStudioPage() {
                                         <h3 className="text-lg font-semibold flex items-center gap-2">
                                             <Palette className="w-5 h-5 text-primary" />
                                             Visual Design
-                                        </h3>
-
-                                        {/* Image Uploads */}
-                                        <div className="grid md:grid-cols-2 gap-6">
-                                            <div className="space-y-2">
-                                                <Label>Card Thumbnail</Label>
-                                                <p className="text-xs text-muted-foreground mb-2">
-                                                    Shown on library cards. Uses gradient if empty.
-                                                </p>
-                                                <ImageUpload
-                                                    value={thumbnailUrl}
-                                                    onChange={setThumbnailUrl}
-                                                    storagePath="thumbnails"
-                                                    aspectRatio="4/3"
-                                                    placeholder="Upload thumbnail"
-                                                />
-                                            </div>
-                                            <div className="space-y-2">
-                                                <Label>Hero Background</Label>
-                                                <p className="text-xs text-muted-foreground mb-2">
-                                                    Landing page hero. Uses gradient if empty.
-                                                </p>
-                                                <ImageUpload
-                                                    value={heroImageUrl}
-                                                    onChange={(url) => {
-                                                        setHeroImageUrl(url);
-                                                        if (url) setHeroStyle('image');
-                                                        else setHeroStyle('gradient');
-                                                    }}
-                                                    storagePath="heroes"
-                                                    aspectRatio="16/9"
-                                                    placeholder="Upload hero image"
-                                                />
-                                            </div>
-                                        </div>
-
-                                        <Separator />
-
-                                        {/* Gradient Presets */}
-                                        <div className="space-y-3">
-                                            <div className="flex items-center justify-between">
-                                                <Label>Hero Gradient</Label>
-                                                {heroImageUrl && (
-                                                    <Badge variant="secondary" className="text-xs">
-                                                        Using image instead
-                                                    </Badge>
-                                                )}
-                                            </div>
-                                            <div className="grid grid-cols-4 gap-3">
-                                                {Object.entries(GRADIENT_PRESETS).map(([key, preset]) => {
-                                                    const p = preset as { from: string; via: string; to: string; label: string };
-                                                    return (
-                                                        <button
-                                                            key={key}
-                                                            onClick={() => setGradientPreset(key as GradientPreset)}
-                                                            className={cn(
-                                                                "relative h-20 rounded-xl overflow-hidden transition-all",
-                                                                gradientPreset === key ? "ring-2 ring-primary ring-offset-2" : "hover:scale-105"
-                                                            )}
-                                                            style={{
-                                                                background: `linear-gradient(135deg, ${p.from}, ${p.via}, ${p.to})`
-                                                            }}
-                                                        >
-                                                            <span className="absolute bottom-2 left-2 text-xs font-medium text-white drop-shadow-lg">
-                                                                {p.label}
-                                                            </span>
-                                                            {gradientPreset === key && (
-                                                                <div className="absolute top-2 right-2">
-                                                                    <CheckCircle2 className="w-5 h-5 text-white drop-shadow-lg" />
-                                                                </div>
-                                                            )}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-
-                                        <Separator />
-
-                                        {/* Hero Effects */}
-                                        <div className="space-y-3">
-                                            <Label>Hero Animation</Label>
-                                            <RadioGroup value={heroEffect} onValueChange={(v) => setHeroEffect(v as HeroEffect)} className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                                                {HERO_EFFECTS.map(effect => (
-                                                    <div key={effect.value}>
-                                                        <RadioGroupItem value={effect.value} id={`hero-${effect.value}`} className="peer sr-only" />
-                                                        <Label
-                                                            htmlFor={`hero-${effect.value}`}
-                                                            className={cn(
-                                                                "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
-                                                                "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
-                                                                "hover:border-primary/50"
-                                                            )}
-                                                        >
-                                                            <span className="font-medium">{effect.label}</span>
-                                                            <span className="text-xs text-muted-foreground text-center">{effect.description}</span>
-                                                        </Label>
+                                            <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-lg space-y-2 text-sm">
+                                                <h4 className="font-medium text-blue-500 flex items-center gap-2">
+                                                    <Sparkles className="w-4 h-4" />
+                                                    Design Guidelines
+                                                </h4>
+                                                <div className="grid md:grid-cols-2 gap-4 text-muted-foreground">
+                                                    <div>
+                                                        <span className="font-medium text-foreground block mb-1">Card Thumbnail</span>
+                                                        <p>Aspect Ratio: <span className="text-foreground">4:3</span></p>
+                                                        <p>Recommended: <span className="text-foreground">800x600px</span></p>
+                                                        <p className="text-xs mt-1 opacity-80">Used in the library grid view.</p>
                                                     </div>
-                                                ))}
-                                            </RadioGroup>
-                                        </div>
-
-                                        <Separator />
-
-                                        {/* Card Effects */}
-                                        <div className="space-y-3">
-                                            <Label>Card Hover Effect</Label>
-                                            <RadioGroup value={cardEffect} onValueChange={(v) => setCardEffect(v as CardEffect)} className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                                {CARD_EFFECTS.map(effect => (
-                                                    <div key={effect.value}>
-                                                        <RadioGroupItem value={effect.value} id={`card-${effect.value}`} className="peer sr-only" />
-                                                        <Label
-                                                            htmlFor={`card-${effect.value}`}
-                                                            className={cn(
-                                                                "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
-                                                                "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
-                                                                "hover:border-primary/50"
-                                                            )}
-                                                        >
-                                                            <span className="font-medium">{effect.label}</span>
-                                                            <span className="text-xs text-muted-foreground">{effect.description}</span>
-                                                        </Label>
+                                                    <div>
+                                                        <span className="font-medium text-foreground block mb-1">Hero Background</span>
+                                                        <p>Aspect Ratio: <span className="text-foreground">16:9</span></p>
+                                                        <p>Recommended: <span className="text-foreground">1920x1080px</span></p>
+                                                        <p className="text-xs mt-1 opacity-80">Keep faces and text near the center-top safe zone.</p>
                                                     </div>
-                                                ))}
-                                            </RadioGroup>
-                                        </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Image Uploads */}
+                                            <div className="grid md:grid-cols-2 gap-6">
+                                                <div className="space-y-2">
+                                                    <Label>Card Thumbnail</Label>
+                                                    <p className="text-xs text-muted-foreground mb-2">
+                                                        Shown on library cards. Uses gradient if empty.
+                                                    </p>
+                                                    <ImageUpload
+                                                        value={thumbnailUrl}
+                                                        onChange={setThumbnailUrl}
+                                                        storagePath="thumbnails"
+                                                        aspectRatio="4/3"
+                                                        placeholder="Upload thumbnail"
+                                                    />
+                                                </div>
+                                                <div className="space-y-2">
+                                                    <Label>Hero Background</Label>
+                                                    <p className="text-xs text-muted-foreground mb-2">
+                                                        Landing page hero. Uses gradient if empty.
+                                                    </p>
+                                                    <ImageUpload
+                                                        value={heroImageUrl}
+                                                        onChange={(url) => {
+                                                            setHeroImageUrl(url);
+                                                            if (url) setHeroStyle('image');
+                                                            else setHeroStyle('gradient');
+                                                        }}
+                                                        storagePath="heroes"
+                                                        aspectRatio="16/9"
+                                                        placeholder="Upload hero image"
+                                                    />
+                                                </div>
+                                            </div>
+
+                                            <Separator />
+
+                                            {/* Gradient Presets */}
+                                            <div className="space-y-3">
+                                                <div className="flex items-center justify-between">
+                                                    <Label>Hero Gradient</Label>
+                                                    {heroImageUrl && (
+                                                        <Badge variant="secondary" className="text-xs">
+                                                            Using image instead
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                                <div className="grid grid-cols-4 gap-3">
+                                                    {Object.entries(GRADIENT_PRESETS).map(([key, preset]) => {
+                                                        const p = preset as { from: string; via: string; to: string; label: string };
+                                                        return (
+                                                            <button
+                                                                key={key}
+                                                                onClick={() => setGradientPreset(key as GradientPreset)}
+                                                                className={cn(
+                                                                    "relative h-20 rounded-xl overflow-hidden transition-all",
+                                                                    gradientPreset === key ? "ring-2 ring-primary ring-offset-2" : "hover:scale-105"
+                                                                )}
+                                                                style={{
+                                                                    background: `linear-gradient(135deg, ${p.from}, ${p.via}, ${p.to})`
+                                                                }}
+                                                            >
+                                                                <span className="absolute bottom-2 left-2 text-xs font-medium text-white drop-shadow-lg">
+                                                                    {p.label}
+                                                                </span>
+                                                                {gradientPreset === key && (
+                                                                    <div className="absolute top-2 right-2">
+                                                                        <CheckCircle2 className="w-5 h-5 text-white drop-shadow-lg" />
+                                                                    </div>
+                                                                )}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+
+                                            <Separator />
+
+                                            {/* Hero Effects */}
+                                            <div className="space-y-3">
+                                                <Label>Hero Animation</Label>
+                                                <RadioGroup value={heroEffect} onValueChange={(v) => setHeroEffect(v as HeroEffect)} className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                                                    {HERO_EFFECTS.map(effect => (
+                                                        <div key={effect.value}>
+                                                            <RadioGroupItem value={effect.value} id={`hero-${effect.value}`} className="peer sr-only" />
+                                                            <Label
+                                                                htmlFor={`hero-${effect.value}`}
+                                                                className={cn(
+                                                                    "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
+                                                                    "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
+                                                                    "hover:border-primary/50"
+                                                                )}
+                                                            >
+                                                                <span className="font-medium">{effect.label}</span>
+                                                                <span className="text-xs text-muted-foreground text-center">{effect.description}</span>
+                                                            </Label>
+                                                        </div>
+                                                    ))}
+                                                </RadioGroup>
+                                            </div>
+
+                                            <Separator />
+
+                                            {/* Card Effects */}
+                                            <div className="space-y-3">
+                                                <Label>Card Hover Effect</Label>
+                                                <RadioGroup value={cardEffect} onValueChange={(v) => setCardEffect(v as CardEffect)} className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                                    {CARD_EFFECTS.map(effect => (
+                                                        <div key={effect.value}>
+                                                            <RadioGroupItem value={effect.value} id={`card-${effect.value}`} className="peer sr-only" />
+                                                            <Label
+                                                                htmlFor={`card-${effect.value}`}
+                                                                className={cn(
+                                                                    "flex flex-col items-center gap-1 rounded-xl border-2 p-4 cursor-pointer transition-all",
+                                                                    "peer-data-[state=checked]:border-primary peer-data-[state=checked]:bg-primary/5",
+                                                                    "hover:border-primary/50"
+                                                                )}
+                                                            >
+                                                                <span className="font-medium">{effect.label}</span>
+                                                                <span className="text-xs text-muted-foreground">{effect.description}</span>
+                                                            </Label>
+                                                        </div>
+                                                    ))}
+                                                </RadioGroup>
+                                            </div>
                                     </Card>
 
                                     <div className="flex justify-between">
@@ -999,19 +1070,60 @@ export default function LibraryStudioPage() {
 
                 {/* === LIBRARY TAB === */}
                 <TabsContent value="library" className="mt-6">
+                    <div className="flex flex-col md:flex-row gap-4 mb-6">
+                        <div className="relative flex-1">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search documents..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="pl-9"
+                            />
+                        </div>
+                        <div className="flex gap-2">
+                            <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                                <SelectTrigger className="w-[180px]">
+                                    <SortDesc className="w-4 h-4 mr-2" />
+                                    <SelectValue placeholder="Sort by" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="newest">Newest First</SelectItem>
+                                    <SelectItem value="oldest">Oldest First</SelectItem>
+                                    <SelectItem value="alpha">Alphabetical</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            <Button
+                                variant={filterMyDocs ? "secondary" : "outline"}
+                                onClick={() => setFilterMyDocs(!filterMyDocs)}
+                                className="gap-2"
+                            >
+                                <User className="w-4 h-4" />
+                                My Docs
+                            </Button>
+                        </div>
+                    </div>
+
                     {loadingDocs ? (
                         <div className="flex justify-center py-20">
                             <Loader2 className="w-10 h-10 animate-spin text-primary" />
                         </div>
-                    ) : documents.length === 0 ? (
+                    ) : filteredDocs.length === 0 ? (
                         <div className="text-center py-20 border rounded-xl border-dashed">
                             <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                            <h3 className="text-lg font-semibold">No Documents Yet</h3>
-                            <p className="text-muted-foreground">Create your first document to get started.</p>
+                            <h3 className="text-lg font-semibold">No Documents Found</h3>
+                            <p className="text-muted-foreground">Try adjusting your search or filters.</p>
+                            {searchQuery || filterMyDocs ? (
+                                <Button variant="link" onClick={() => { setSearchQuery(''); setFilterMyDocs(false); }}>
+                                    Clear Filters
+                                </Button>
+                            ) : (
+                                <p className="text-muted-foreground">Create your first document to get started.</p>
+                            )}
                         </div>
                     ) : (
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {documents.map((doc, index) => (
+                            {filteredDocs.map((doc, index) => (
                                 <motion.div
                                     key={doc.id}
                                     initial={{ opacity: 0, y: 10 }}
