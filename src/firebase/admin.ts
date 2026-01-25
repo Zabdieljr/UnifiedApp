@@ -32,8 +32,25 @@ function initializeAdmin(): App {
     throw new Error('FATAL: FIREBASE_PROJECT_ID and GCLOUD_PROJECT are not set. Cannot initialize Admin SDK.');
   }
 
+  // Check for Service Account JSON in env (deployed or local fallback)
+  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  let credential;
+
+  if (serviceAccountJson) {
+    try {
+      const serviceAccount = JSON.parse(serviceAccountJson);
+      credential = cert(serviceAccount);
+    } catch (e) {
+      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON', e);
+      credential = applicationDefault();
+    }
+  } else {
+    // Use Application Default Credentials (ADC)
+    credential = applicationDefault();
+  }
+
   app = initializeApp({
-    credential: applicationDefault(),
+    credential,
     projectId: projectId,
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET || `${projectId}.firebasestorage.app`,
     databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
