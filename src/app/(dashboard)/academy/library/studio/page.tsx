@@ -42,7 +42,12 @@ import {
     Wand2,
     CheckCircle2,
     Globe,
-    Plus
+    Plus,
+    Search,
+    Filter,
+    SortDesc,
+    CalendarRange,
+    Type
 } from 'lucide-react';
 import {
     DropdownMenu,
@@ -129,10 +134,16 @@ export default function LibraryStudioPage() {
 
     // === Library Management ===
     const [documents, setDocuments] = useState<LibraryDocument[]>([]);
+    const [filteredDocs, setFilteredDocs] = useState<LibraryDocument[]>([]);
     const [loadingDocs, setLoadingDocs] = useState(true);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [documentToDelete, setDocumentToDelete] = useState<LibraryDocument | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    // Filters
+    const [searchQuery, setSearchQuery] = useState('');
+    const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'alpha'>('newest');
+    const [filterMyDocs, setFilterMyDocs] = useState(false);
 
     // === Role Selection ===
     const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
@@ -159,12 +170,48 @@ export default function LibraryStudioPage() {
         try {
             const data = await getLibraryDocuments();
             setDocuments(data);
+            setFilteredDocs(data);
         } catch (error) {
             console.error('[LibraryStudio] Error:', error);
         } finally {
             setLoadingDocs(false);
         }
     };
+
+    // Handle Filtering & Sorting
+    useEffect(() => {
+        let result = [...documents];
+
+        // 1. Filter by Search
+        if (searchQuery) {
+            const lowerQuery = searchQuery.toLowerCase();
+            result = result.filter(doc =>
+                doc.title.toLowerCase().includes(lowerQuery) ||
+                doc.category?.toLowerCase().includes(lowerQuery)
+            );
+        }
+
+        // 2. Filter by "My Documents"
+        if (filterMyDocs && user) {
+            result = result.filter(doc => doc.createdBy === user.uid);
+        }
+
+        // 3. Sort
+        result.sort((a, b) => {
+            switch (sortBy) {
+                case 'newest':
+                    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+                case 'oldest':
+                    return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+                case 'alpha':
+                    return a.title.localeCompare(b.title);
+                default:
+                    return 0;
+            }
+        });
+
+        setFilteredDocs(result);
+    }, [documents, searchQuery, sortBy, filterMyDocs, user]);
 
     const onDrop = useCallback((acceptedFiles: File[]) => {
         const pdfFile = acceptedFiles.find(f => f.type === 'application/pdf');
@@ -422,6 +469,11 @@ export default function LibraryStudioPage() {
                                             Upload Document
                                         </h3>
 
+                                        <div className="bg-muted/50 p-4 rounded-lg border border-border text-sm text-muted-foreground space-y-1">
+                                            <p><span className="font-medium text-foreground">File Format:</span> PDF only.</p>
+                                            <p><span className="font-medium text-foreground">Recommendation:</span> Optimize your PDF for web viewing (compress images). Files under 10MB load faster.</p>
+                                        </div>
+
                                         {/* Dropzone */}
                                         <div
                                             {...getRootProps()}
@@ -661,6 +713,26 @@ export default function LibraryStudioPage() {
                                             <Palette className="w-5 h-5 text-primary" />
                                             Visual Design
                                         </h3>
+                                        <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-lg space-y-2 text-sm">
+                                            <h4 className="font-medium text-blue-500 flex items-center gap-2">
+                                                <Sparkles className="w-4 h-4" />
+                                                Design Guidelines
+                                            </h4>
+                                            <div className="grid md:grid-cols-2 gap-4 text-muted-foreground">
+                                                <div>
+                                                    <span className="font-medium text-foreground block mb-1">Card Thumbnail</span>
+                                                    <p>Aspect Ratio: <span className="text-foreground">4:3</span></p>
+                                                    <p>Recommended: <span className="text-foreground">800x600px</span></p>
+                                                    <p className="text-xs mt-1 opacity-80">Used in the library grid view.</p>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-foreground block mb-1">Hero Background</span>
+                                                    <p>Aspect Ratio: <span className="text-foreground">16:9</span></p>
+                                                    <p>Recommended: <span className="text-foreground">1920x1080px</span></p>
+                                                    <p className="text-xs mt-1 opacity-80">Keep faces and text near the center-top safe zone.</p>
+                                                </div>
+                                            </div>
+                                        </div>
 
                                         {/* Image Uploads */}
                                         <div className="grid md:grid-cols-2 gap-6">
@@ -999,19 +1071,60 @@ export default function LibraryStudioPage() {
 
                 {/* === LIBRARY TAB === */}
                 <TabsContent value="library" className="mt-6">
+                    <div className="flex flex-col md:flex-row gap-4 mb-6">
+                        <div className="relative flex-1">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search documents..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="pl-9"
+                            />
+                        </div>
+                        <div className="flex gap-2">
+                            <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
+                                <SelectTrigger className="w-[180px]">
+                                    <SortDesc className="w-4 h-4 mr-2" />
+                                    <SelectValue placeholder="Sort by" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="newest">Newest First</SelectItem>
+                                    <SelectItem value="oldest">Oldest First</SelectItem>
+                                    <SelectItem value="alpha">Alphabetical</SelectItem>
+                                </SelectContent>
+                            </Select>
+
+                            <Button
+                                variant={filterMyDocs ? "secondary" : "outline"}
+                                onClick={() => setFilterMyDocs(!filterMyDocs)}
+                                className="gap-2"
+                            >
+                                <User className="w-4 h-4" />
+                                My Docs
+                            </Button>
+                        </div>
+                    </div>
+
                     {loadingDocs ? (
                         <div className="flex justify-center py-20">
                             <Loader2 className="w-10 h-10 animate-spin text-primary" />
                         </div>
-                    ) : documents.length === 0 ? (
+                    ) : filteredDocs.length === 0 ? (
                         <div className="text-center py-20 border rounded-xl border-dashed">
                             <FileText className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                            <h3 className="text-lg font-semibold">No Documents Yet</h3>
-                            <p className="text-muted-foreground">Create your first document to get started.</p>
+                            <h3 className="text-lg font-semibold">No Documents Found</h3>
+                            <p className="text-muted-foreground">Try adjusting your search or filters.</p>
+                            {searchQuery || filterMyDocs ? (
+                                <Button variant="link" onClick={() => { setSearchQuery(''); setFilterMyDocs(false); }}>
+                                    Clear Filters
+                                </Button>
+                            ) : (
+                                <p className="text-muted-foreground">Create your first document to get started.</p>
+                            )}
                         </div>
                     ) : (
                         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {documents.map((doc, index) => (
+                            {filteredDocs.map((doc, index) => (
                                 <motion.div
                                     key={doc.id}
                                     initial={{ opacity: 0, y: 10 }}
