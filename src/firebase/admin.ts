@@ -33,19 +33,26 @@ function initializeAdmin(): App {
   }
 
   // Check for Service Account JSON in env (deployed or local fallback)
+  // Check for Service Account JSON in env (deployed or local fallback)
   const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   let credential;
+
+  // DEBUG: Check if we have the key
+  console.log(`[AdminInit] Checking credentials. JSON Key Present: ${!!serviceAccountJson}`);
 
   if (serviceAccountJson) {
     try {
       const serviceAccount = JSON.parse(serviceAccountJson);
       credential = cert(serviceAccount);
+      console.log('[AdminInit] Successfully loaded Service Account from JSON.');
     } catch (e) {
-      console.error('Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON', e);
+      console.error('[AdminInit] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON', e);
+      // Fallback to avoid crash, but likely won't work for admin tasks
       credential = applicationDefault();
     }
   } else {
     // Use Application Default Credentials (ADC)
+    console.log('[AdminInit] No JSON key found. Falling back to Application Default Credentials.');
     credential = applicationDefault();
   }
 
