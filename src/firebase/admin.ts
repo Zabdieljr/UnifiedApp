@@ -34,12 +34,13 @@ function initializeAdmin(): App {
 
   // Check for Service Account JSON in env (deployed or local fallback)
   // Check for Service Account JSON in env (deployed or local fallback)
-  const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-  let credential;
+  // const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  // let credential;
 
   // DEBUG: Check if we have the key
-  console.log(`[AdminInit] Checking credentials. JSON Key Present: ${!!serviceAccountJson}`);
+  // console.log(`[AdminInit] Checking credentials. JSON Key Present: ${!!serviceAccountJson}`);
 
+  /*
   if (serviceAccountJson) {
     try {
       const serviceAccount = JSON.parse(serviceAccountJson);
@@ -51,10 +52,12 @@ function initializeAdmin(): App {
       credential = applicationDefault();
     }
   } else {
-    // Use Application Default Credentials (ADC)
-    console.log('[AdminInit] No JSON key found. Falling back to Application Default Credentials.');
-    credential = applicationDefault();
-  }
+    */
+  // Use Application Default Credentials (ADC)
+  // This uses the "App Hosting Compute" identity we just fixed in IAM.
+  console.log('[AdminInit] Enforcing Application Default Credentials (ADC).');
+  const credential = applicationDefault();
+  // }
 
   app = initializeApp({
     credential,
