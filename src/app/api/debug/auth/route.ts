@@ -1,7 +1,7 @@
 
 import { NextResponse } from 'next/server';
 import { getApps, cert, applicationDefault, initializeApp, App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { getFirestore } from 'firebase-admin/firestore';
 
 // Force dynamic to ensure it runs on the server at request time
 export const dynamic = 'force-dynamic';
@@ -15,36 +15,44 @@ export async function GET(request: Request) {
     const logs: string[] = [];
     const log = (msg: string) => logs.push(msg);
 
-    log("--- Credential Debugger ---");
+    log("--- Credential Debugger v2 ---");
 
-    // 1. Check Env Var
     const envVar = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
     log(`FIREBASE_SERVICE_ACCOUNT_JSON present: ${!!envVar}`);
-    if (envVar) {
-        log(`Length: ${envVar.length}`);
-        log(`First 10 chars: ${envVar.substring(0, 10)}...`);
-    }
 
-    // 2. Initialize Admin (Separate scope to avoid conflicts with global singleton if possible, or just peek)
     let app: App;
-    let serviceAccountEmail = "unknown";
 
     try {
+        let credential;
         if (envVar) {
             const sa = JSON.parse(envVar);
-            serviceAccountEmail = sa.client_email;
             log(`Parsed JSON. Email: ${sa.client_email}`);
-            log(`Project ID from JSON: ${sa.project_id}`);
+            credential = cert(sa);
         } else {
             log("No JSON. Using ADC.");
+            credential = applicationDefault();
         }
-    } catch (e: any) {
-        log(`JSON Parse Error: ${e.message}`);
-    }
 
-    // 3. Test Connectivity
-    // We'll use a local app instance to avoid messing with global state strictly for this test
-    // Or just try to use the global one if it's already init
+        // Use a unique name to avoid conflicts
+        const appName = `debug-app-${Date.now()}`;
+        app = initializeApp({ credential }, appName);
+        log(`Initialized temporary admin app: ${appName}`);
+
+        // TEST FIRESTORE
+        if (app) {
+            const db = getFirestore(app);
+            log("Attempting Firestore Read (listCollections)...");
+            const collections = await db.listCollections();
+            log(`Success! Found ${collections.length} collections.`);
+            log("Firestore Permissions: OK");
+        }
+
+    } catch (e: any) {
+        log(`Test Failed: ${e.message}`);
+        if (e.message.includes("insufficient permission") || e.message.includes("PERMISSION_DENIED")) {
+            log("DIAGNOSIS: IAM Role 'Cloud Datastore Owner' is missing or not propagated yet.");
+        }
+    }
 
     return NextResponse.json({
         timestamp: new Date().toISOString(),
