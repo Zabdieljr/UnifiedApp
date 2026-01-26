@@ -1908,11 +1908,6 @@ export async function deletePostAction(values: z.infer<typeof deletePostSchema>)
     } catch (error: any) {
         console.error("Error deleting post:", error);
         return { error: `Failed to delete post: ${error.message}` };
-    } finally {
-        // Cleanup debug app
-        if (debugApp) {
-            try { await debugApp.delete(); } catch (e) { }
-        }
     }
 }
 
