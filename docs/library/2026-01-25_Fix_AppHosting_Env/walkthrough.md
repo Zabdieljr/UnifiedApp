@@ -16,6 +16,8 @@ The application failed to delete posts in production (`bezahive.work`) due to a 
 - [x] Local script `verify-credentials.ts` diagnosed the missing permissions (simulated).
 - [x] Validated `apphosting.yaml` syntax.
 - [x] Confirmed IAM role assignment via user screenshot.
+- [x] Verified live connectivity via `api/debug/auth` (Firestore Permissions: OK).
 
 ## Status
-Ready for deployment. Push to `master` to apply.
+**Fixed & Deployed.**
+The application is now using the correct Service Account (`firebase-adminsdk-fbsvc`) with full `Cloud Datastore Owner` and `Service Usage Consumer` permissions.
