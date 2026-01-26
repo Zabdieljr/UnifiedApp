@@ -1826,51 +1826,9 @@ export async function deletePostAction(values: z.infer<typeof deletePostSchema>)
 
     const { idToken, postId } = validatedFields.data;
 
-    // DEBUG: Force fresh initialization to bypass potential singleton staleness
-    console.log("[DeletePost] Starting Debug Flow...");
-    let debugApp;
-    let debugDb;
-    let debugAuth;
-    let debugStorage;
-
     try {
-        const { initializeApp, getApps, cert, getApp } = await import('firebase-admin/app');
-        const { getFirestore } = await import('firebase-admin/firestore');
-        const { getAuth } = await import('firebase-admin/auth');
-        const { getStorage } = await import('firebase-admin/storage');
-
-        const envJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
-        const debugAppName = `delete-debug-${Date.now()}`;
-
-        console.log(`[DeletePost] JSON Key Length: ${envJson ? envJson.length : 'MISSING'}`);
-
-        if (envJson) {
-            const credential = cert(JSON.parse(envJson));
-            debugApp = initializeApp({ credential, projectId: 'beza-nexus' }, debugAppName);
-            console.log("[DeletePost] Initialized Fresh App with JSON Cert.");
-        } else {
-            console.log("[DeletePost] No JSON, defaulting to global (this will likely fail if global is broken).");
-            // If no JSON, we can't do the test, so we fall back to existing global
-        }
-
-        if (debugApp) {
-            debugDb = getFirestore(debugApp);
-            debugAuth = getAuth(debugApp);
-            debugStorage = getStorage(debugApp).bucket();
-        }
-
-    } catch (e: any) {
-        console.error("[DeletePost] Debug Init Failed:", e);
-    }
-
-    // Use proper instances (debug or global fallback)
-    const effectiveAuth = debugAuth || adminAuth;
-    const effectiveDb = debugDb || adminDb;
-    const effectiveStorage = debugStorage || adminStorage;
-
-    try {
-        const decodedToken = await effectiveAuth.verifyIdToken(idToken);
-        const postRef = effectiveDb.collection('posts').doc(postId);
+        const decodedToken = await adminAuth.verifyIdToken(idToken);
+        const postRef = adminDb.collection('posts').doc(postId);
         const postSnap = await postRef.get();
 
         if (!postSnap.exists) {
@@ -1878,7 +1836,7 @@ export async function deletePostAction(values: z.infer<typeof deletePostSchema>)
         }
 
         const postData = postSnap.data() as Post;
-        const user = await effectiveAuth.getUser(decodedToken.uid);
+        const user = await adminAuth.getUser(decodedToken.uid);
         const userRole = user.customClaims?.role;
 
         if (postData.authorId !== decodedToken.uid && userRole !== 'Admin') {
@@ -1893,7 +1851,7 @@ export async function deletePostAction(values: z.infer<typeof deletePostSchema>)
                         const path = decodeURIComponent(url.pathname.split('/').pop() || '');
                         if (path) {
                             const filePath = `posts/${postData.authorId}/${path.split('?')[0]}`;
-                            await effectiveStorage.file(filePath).delete();
+                            await adminStorage.file(filePath).delete();
                         }
                     } catch (storageError) {
                         console.error(`Failed to delete media file from storage: ${mediaItem.url}`, storageError);
