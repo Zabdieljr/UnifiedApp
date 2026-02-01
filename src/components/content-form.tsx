@@ -14,7 +14,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { createContentAction, updateContentAction } from "@/app/actions";
-import { getPestsForContentAction, Pest, clonePestAction, linkPestToContentAction } from "@/app/actions/pest-actions";
+import { getPestsForContentAction, Pest, clonePestAction, linkPestToContentAction, resolvePestsAction } from "@/app/actions/pest-actions";
 import { AssociatedPestsList } from "@/components/pests/associated-pests-list";
 import { DEFAULT_PEST_CATEGORIES } from "@/lib/constants";
 import { cloneTopicAction, getTopicsForContentAction, linkClonedTopicToContentAction } from "@/app/actions/topic-actions";
@@ -290,20 +290,27 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
         }
         await fetchData();
         // Add the new cloned pest to associated list
-        const updatedPests = await getPestsForContentAction(content?.id);
-        if (updatedPests.pests) {
-            const newPest = updatedPests.pests.find(p => p.id === newPestId);
-            if (newPest) {
-                setAssociatedPests(prev => {
-                    // Replace original with clone if both exist
-                    const filtered = prev.filter(p => p.id !== newPest.originalPestRef);
-                    return [...filtered, newPest];
-                });
-                form.setValue('pests', [
-                    ...(form.getValues('pests') || []).filter(id => id !== newPest.originalPestRef),
-                    newPestId
-                ]);
+        let updatedPestsList = (await getPestsForContentAction(content?.id)).pests || [];
+        let newPest = updatedPestsList.find(p => p.id === newPestId);
+
+        // If not found in content pests (e.g. creating new content so it's not linked yet), fetch directly
+        if (!newPest) {
+            const resolved = await resolvePestsAction([newPestId]);
+            if (resolved.pests && resolved.pests.length > 0) {
+                newPest = resolved.pests[0];
             }
+        }
+
+        if (newPest) {
+            setAssociatedPests(prev => {
+                // Replace original with clone if both exist
+                const filtered = prev.filter(p => p.id !== newPest!.originalPestRef);
+                return [...filtered, newPest!];
+            });
+            form.setValue('pests', [
+                ...(form.getValues('pests') || []).filter(id => id !== newPest!.originalPestRef),
+                newPestId
+            ]);
         }
     };
 
