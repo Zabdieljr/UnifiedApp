@@ -3,8 +3,9 @@
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Bug, PlusCircle } from 'lucide-react';
+import { Bug, PlusCircle, Copy, Globe } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -29,11 +30,15 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  Pest,
   getAllPestsAction,
+  Pest,
+} from '@/app/actions/pest-actions';
+import {
   deletePestAction,
   seedPestsAction,
-  getPestTypesAction
+  getPestTypesAction,
+  getAllContentsAction,
+  Content,
 } from '@/app/actions';
 import { SeedPestsButton } from '@/components/seed-pests-button';
 import { EditPestDialog } from '@/components/edit-pest-dialog';
@@ -46,38 +51,56 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 export default function PestsPage() {
   const [pests, setPests] = useState<Pest[]>([]);
+  const [contents, setContents] = useState<Content[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [cloneFilter, setCloneFilter] = useState('all'); // 'all', 'global', 'clones'
 
-  const loadPests = useCallback(async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
-    const { pests: fetchedPests, error } = await getAllPestsAction();
-    if (fetchedPests) {
-      setPests(fetchedPests);
+    const [pestResult, contentResult] = await Promise.all([
+      getAllPestsAction(),
+      getAllContentsAction(),
+    ]);
+    if (pestResult.pests) {
+      setPests(pestResult.pests);
     }
-    if (error) {
-      console.error(error);
+    if (contentResult.contents) {
+      setContents(contentResult.contents);
     }
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    loadPests();
-  }, [loadPests]);
+    loadData();
+  }, [loadData]);
+
+  // Helper to resolve content IDs to names
+  const resolveContentName = (contentId: string): string => {
+    const content = contents.find(c => c.id === contentId);
+    return content?.scientificName || content?.title || contentId;
+  };
 
   const filteredPests = useMemo(() => {
     return pests.filter(pest => {
       const matchesSearch = pest.scientificName.toLowerCase().includes(searchQuery.toLowerCase()) || pest.description.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCategory = categoryFilter === 'all' || pest.category === categoryFilter;
       const matchesType = typeFilter === 'all' || pest.type === typeFilter;
-      return matchesSearch && matchesCategory && matchesType;
+      const matchesClone = cloneFilter === 'all' ||
+        (cloneFilter === 'global' && !pest.isClone) ||
+        (cloneFilter === 'clones' && pest.isClone);
+      return matchesSearch && matchesCategory && matchesType && matchesClone;
     });
-  }, [pests, searchQuery, categoryFilter, typeFilter]);
+  }, [pests, searchQuery, categoryFilter, typeFilter, cloneFilter]);
 
   const pestTypes = useMemo(() => [...new Set(pests.map(p => p.type))], [pests]);
   const categories = useMemo(() => [...new Set(pests.map(p => p.category))], [pests]);
+
+  // Stats
+  const globalCount = pests.filter(p => !p.isClone).length;
+  const cloneCount = pests.filter(p => p.isClone).length;
 
   return (
     <RoleBasedGuard allowedRoles={['Admin', 'Advisor']}>
@@ -87,7 +110,12 @@ export default function PestsPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <Bug className="h-8 w-8" />
-                <CardTitle className="text-2xl">Pests</CardTitle>
+                <div>
+                  <CardTitle className="text-2xl">Pests</CardTitle>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    {globalCount} global templates • {cloneCount} clones
+                  </p>
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" asChild>
@@ -111,7 +139,7 @@ export default function PestsPage() {
             <CardTitle>Filters</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="search">Search</Label>
                 <Input id="search" placeholder="Search by name or description..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
@@ -140,6 +168,19 @@ export default function PestsPage() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <Label>Status</Label>
+                <Select value={cloneFilter} onValueChange={setCloneFilter}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Pests</SelectItem>
+                    <SelectItem value="global">Global Templates Only</SelectItem>
+                    <SelectItem value="clones">Clones Only</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -156,7 +197,8 @@ export default function PestsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Scientific Name</TableHead>
-                  <TableHead>Description</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Linked Content</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead>Type</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -165,7 +207,7 @@ export default function PestsPage() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       Loading pests...
                     </TableCell>
                   </TableRow>
@@ -175,20 +217,47 @@ export default function PestsPage() {
                       <TableCell className="font-medium">
                         {pest.scientificName}
                       </TableCell>
-                      <TableCell>{pest.description}</TableCell>
+                      <TableCell>
+                        {pest.isClone ? (
+                          <Badge variant="secondary" className="bg-purple-500/20 text-purple-400 gap-1">
+                            <Copy className="h-3 w-3" />
+                            Clone
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="bg-blue-500/20 text-blue-400 gap-1">
+                            <Globe className="h-3 w-3" />
+                            Global
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {pest.isClone && pest.contentRefs && pest.contentRefs.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {pest.contentRefs.map((ref, idx) => (
+                              <Badge key={idx} variant="outline" className="text-xs">
+                                {resolveContentName(ref)}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : pest.isClone ? (
+                          <span className="text-xs text-muted-foreground italic">Unlinked</span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
                       <TableCell>{pest.category}</TableCell>
                       <TableCell>{pest.type}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <EditPestDialog pest={pest} pestTypes={pestTypes} categories={categories} />
-                          <DeletePestDialog pestId={pest.id} pestName={pest.scientificName} onPestDeleted={loadPests} />
+                          <DeletePestDialog pestId={pest.id} pestName={pest.scientificName} onPestDeleted={loadData} />
                         </div>
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="h-24 text-center">
+                    <TableCell colSpan={6} className="h-24 text-center">
                       No pests found.
                     </TableCell>
                   </TableRow>
