@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -59,8 +59,11 @@ interface EditPestDialogProps {
 export function EditPestDialog({ pest, pestTypes, categories: existingCategories }: EditPestDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
 
-  // Merge defaults with existing (unique)
-  const allCategories = Array.from(new Set([...DEFAULT_PEST_CATEGORIES, ...existingCategories]));
+  // Merge defaults with existing (unique) - memoized to prevent infinite re-renders
+  const allCategories = useMemo(
+    () => Array.from(new Set([...DEFAULT_PEST_CATEGORIES, ...existingCategories])),
+    [existingCategories]
+  );
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
