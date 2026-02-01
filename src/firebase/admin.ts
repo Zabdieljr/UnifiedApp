@@ -32,13 +32,41 @@ function initializeAdmin(): App {
     throw new Error('FATAL: FIREBASE_PROJECT_ID and GCLOUD_PROJECT are not set. Cannot initialize Admin SDK.');
   }
 
+  // Check for Service Account JSON in env (deployed or local fallback)
+  // Check for Service Account JSON in env (deployed or local fallback)
+  // const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  // let credential;
+
+  // DEBUG: Check if we have the key
+  // console.log(`[AdminInit] Checking credentials. JSON Key Present: ${!!serviceAccountJson}`);
+
+  /*
+  if (serviceAccountJson) {
+    try {
+      const serviceAccount = JSON.parse(serviceAccountJson);
+      credential = cert(serviceAccount);
+      console.log('[AdminInit] Successfully loaded Service Account from JSON.');
+    } catch (e) {
+      console.error('[AdminInit] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON', e);
+      // Fallback to avoid crash, but likely won't work for admin tasks
+      credential = applicationDefault();
+    }
+  } else {
+    */
+  // Use Application Default Credentials (ADC)
+  // This uses the "App Hosting Compute" identity we just fixed in IAM.
+  console.log('[AdminInit] Enforcing Application Default Credentials (ADC).');
+  const credential = applicationDefault();
+  // }
+
   app = initializeApp({
-    credential: applicationDefault(),
+    credential,
     projectId: projectId,
     storageBucket: process.env.FIREBASE_STORAGE_BUCKET || `${projectId}.firebasestorage.app`,
     databaseURL: process.env.FIREBASE_DATABASE_URL || `https://${projectId}-default-rtdb.firebaseio.com`,
   });
 
+  // Ensure App Hosting uses the Secret Manager key
   return app;
 }
 

@@ -23,6 +23,8 @@ import {
 import { Button } from './ui/button';
 import { FilePenLine, Bug } from 'lucide-react';
 import { Separator } from './ui/separator';
+import { getAllPestsAction, Pest } from '@/app/actions/pest-actions';
+import { useState, useEffect } from 'react';
 
 
 export interface LibraryContentItem {
@@ -44,6 +46,18 @@ export function LibraryContent({ content }: LibraryContentProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTheme = searchParams.get('theme');
+  const [allPests, setAllPests] = useState<Pest[]>([]);
+
+  useEffect(() => {
+    getAllPestsAction().then(result => {
+      if (result.pests) setAllPests(result.pests);
+    });
+  }, []);
+
+  const resolvePestName = (identifier: string): string => {
+    const pest = allPests.find(p => p.id === identifier || p.scientificName === identifier);
+    return pest?.scientificName || identifier;
+  };
 
   const contentThemes = [...new Set(content.map(item => item.theme))];
 
@@ -117,7 +131,7 @@ export function LibraryContent({ content }: LibraryContentProps) {
                       {item.pests.slice(0, 2).map((pest) => (
                         <Badge key={pest} variant="outline" className="flex items-center gap-1.5">
                           <Bug className="h-3.5 w-3.5" />
-                          {pest}
+                          {resolvePestName(pest)}
                         </Badge>
                       ))}
                       {item.pests.length > 2 && (
