@@ -39,8 +39,8 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { ContentFormDialog } from '@/components/content-form-dialog';
 import {
   Content,
-  getAllPestsAction,
 } from '@/app/actions';
+import { getAllPestsAction, Pest } from '@/app/actions/pest-actions';
 import { Topic } from '@/app/actions/topic-actions';
 
 
@@ -62,6 +62,20 @@ export default function ContentsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [allPests, setAllPests] = useState<Pest[]>([]);
+
+  // Fetch all pests for ID-to-name resolution
+  useEffect(() => {
+    getAllPestsAction().then(result => {
+      if (result.pests) setAllPests(result.pests);
+    });
+  }, []);
+
+  // Helper to resolve pest identifier (ID or name) to display name
+  const resolvePestName = (identifier: string): string => {
+    const pest = allPests.find(p => p.id === identifier || p.scientificName === identifier);
+    return pest?.scientificName || identifier;
+  };
 
   const filteredContents = useMemo(() => {
     if (!contents) return [];
@@ -234,7 +248,7 @@ export default function ContentsPage() {
                           <div className="flex flex-wrap gap-1">
                             {content.pests && content.pests.length > 0 ? (
                               content.pests.map(pest => (
-                                <Badge key={pest} variant="secondary">{pest}</Badge>
+                                <Badge key={pest} variant="secondary">{resolvePestName(pest)}</Badge>
                               ))
                             ) : (
                               <span className="text-xs text-muted-foreground">N/A</span>

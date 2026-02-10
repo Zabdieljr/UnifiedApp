@@ -359,6 +359,23 @@ async function uploadImageAndGetUrl(image: File | undefined, folder: string): Pr
     }
 }
 
+export async function getAllContentsAction(): Promise<{ contents?: Content[]; error?: string }> {
+    if (!isFirebaseAdminInitialized) {
+        return { error: 'Firebase not initialized.' };
+    }
+    try {
+        const snapshot = await adminDb.collection('contents').orderBy('createdAt', 'desc').get();
+        const contents = snapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data(),
+        })) as Content[];
+        return { contents };
+    } catch (error: any) {
+        console.error('Get all contents error:', error);
+        return { error: error.message };
+    }
+}
+
 export async function createContentAction(formData: FormData) {
     const rawData: any = {};
     const pests: string[] = [];

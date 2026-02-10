@@ -13,7 +13,10 @@ import { Bug, Info, Loader2, AlertTriangle, PlusCircle, XCircle, FilePenLine, Bo
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { createContentAction, updateContentAction, getAllPestsAction } from "@/app/actions";
+import { createContentAction, updateContentAction } from "@/app/actions";
+import { getPestsForContentAction, Pest, clonePestAction, linkPestToContentAction, resolvePestsAction } from "@/app/actions/pest-actions";
+import { AssociatedPestsList } from "@/components/pests/associated-pests-list";
+import { DEFAULT_PEST_CATEGORIES } from "@/lib/constants";
 import { cloneTopicAction, getTopicsForContentAction, linkClonedTopicToContentAction } from "@/app/actions/topic-actions";
 import { getContentCategoriesAction, getContentTypesAction, ContentCategory, ContentType } from "@/app/actions/content-meta-actions";
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -22,7 +25,7 @@ import { useRouter } from "next/navigation";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import Image from "next/image";
-import { Pest, Content } from "@/app/actions";
+import { Content } from "@/app/actions";
 import { Checkbox } from "./ui/checkbox";
 import { Topic, SubTopicWithChildren } from "@/app/actions/topic-actions";
 import { ScrollArea } from "./ui/scroll-area";
@@ -175,8 +178,11 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
 
     // Pest management state
     const [allPests, setAllPests] = useState<Pest[]>([]);
+    const [associatedPests, setAssociatedPests] = useState<Pest[]>([]);
     const [pestSearch, setPestSearch] = useState('');
     const [pestTypeFilter, setPestTypeFilter] = useState('all');
+    // Track cloned pests that need to be linked after new content is created
+    const [pendingClonedPestIds, setPendingClonedPestIds] = useState<string[]>([]);
 
     // Topic management state
     const [allTopics, setAllTopics] = useState<(Topic & { subTopics?: SubTopicWithChildren[] })[]>([]);
@@ -213,13 +219,24 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
 
     const fetchData = useCallback(async () => {
         const [pestResult, topicResult, categoryResult, typeResult] = await Promise.all([
-            getAllPestsAction(),
+            getPestsForContentAction(content?.id),
             getTopicsForContentAction(content?.id),
             getContentCategoriesAction(),
             getContentTypesAction()
         ]);
 
-        if (pestResult.pests) setAllPests(pestResult.pests);
+        if (pestResult.pests) {
+            const fetchedPests = pestResult.pests;
+            setAllPests(fetchedPests);
+            // Resolve associated pests from content.pests (could be IDs or names)
+            if (content?.pests && content.pests.length > 0) {
+                const resolved = content.pests.map(identifier => {
+                    // Try to find by ID first, then by name
+                    return fetchedPests.find(p => p.id === identifier || p.scientificName === identifier);
+                }).filter(Boolean) as Pest[];
+                setAssociatedPests(resolved);
+            }
+        }
         if (topicResult.topics) setAllTopics(topicResult.topics);
 
         if (categoryResult.categories) {
@@ -245,19 +262,56 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
         return allPests.filter(pest => {
             const matchesSearch = pest.scientificName.toLowerCase().includes(pestSearch.toLowerCase());
             const matchesType = pestTypeFilter === 'all' || pest.type === pestTypeFilter;
-            const notAlreadySelected = !selectedPests.includes(pest.scientificName);
-            return matchesSearch && matchesType && notAlreadySelected;
+            const notAlreadySelected = !associatedPests.some(ap => ap.id === pest.id);
+            const isGlobalPest = !pest.isClone; // Only show global pests in the add list
+            return matchesSearch && matchesType && notAlreadySelected && isGlobalPest;
         });
     }, [allPests, pestSearch, pestTypeFilter, selectedPests]);
 
     const pestTypes = useMemo(() => [...new Set(allPests.map(p => p.type))], [allPests]);
 
-    const handleAddPest = (pestName: string) => {
-        form.setValue('pests', [...selectedPests, pestName]);
+    const handleAddPest = (pestId: string) => {
+        const pest = allPests.find(p => p.id === pestId);
+        if (pest && !associatedPests.some(ap => ap.id === pestId)) {
+            setAssociatedPests(prev => [...prev, pest]);
+            form.setValue('pests', [...(form.getValues('pests') || []), pestId]);
+        }
     };
 
-    const handleRemovePest = (pestName: string) => {
-        form.setValue('pests', selectedPests.filter(p => p !== pestName));
+    const handleRemovePest = (pestId: string) => {
+        setAssociatedPests(prev => prev.filter(p => p.id !== pestId));
+        form.setValue('pests', (form.getValues('pests') || []).filter(id => id !== pestId));
+    };
+
+    const handlePestCloned = async (newPestId: string) => {
+        // If creating new content (no ID yet), track this clone to link after save
+        if (!isEditMode) {
+            setPendingClonedPestIds(prev => [...prev, newPestId]);
+        }
+        await fetchData();
+        // Add the new cloned pest to associated list
+        let updatedPestsList = (await getPestsForContentAction(content?.id)).pests || [];
+        let newPest = updatedPestsList.find(p => p.id === newPestId);
+
+        // If not found in content pests (e.g. creating new content so it's not linked yet), fetch directly
+        if (!newPest) {
+            const resolved = await resolvePestsAction([newPestId]);
+            if (resolved.pests && resolved.pests.length > 0) {
+                newPest = resolved.pests[0];
+            }
+        }
+
+        if (newPest) {
+            setAssociatedPests(prev => {
+                // Replace original with clone if both exist
+                const filtered = prev.filter(p => p.id !== newPest!.originalPestRef);
+                return [...filtered, newPest!];
+            });
+            form.setValue('pests', [
+                ...(form.getValues('pests') || []).filter(id => id !== newPest!.originalPestRef),
+                newPestId
+            ]);
+        }
     };
 
     const handleToggleTopic = (topicId: string) => {
@@ -474,57 +528,58 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
                             <CardTitle>ASSOCIATED PESTS</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {selectedPests.length > 0 && (
-                                <div className="space-y-2">
-                                    <Label>Selected Pests</Label>
-                                    <div className="flex flex-wrap gap-2">
-                                        {selectedPests.map(pestName => (
-                                            <div key={pestName} className="flex items-center gap-2 p-2 pl-3 border rounded-md bg-secondary">
-                                                <p className="text-sm font-medium">{pestName}</p>
-                                                <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => handleRemovePest(pestName)}>
-                                                    <XCircle className="h-4 w-4 text-muted-foreground" />
-                                                </Button>
-                                            </div>
-                                        ))}
+                            {/* Associated Pests List with Clone/Edit functionality */}
+                            <AssociatedPestsList
+                                pests={associatedPests}
+                                contentId={content?.id}
+                                pestTypes={pestTypes}
+                                categories={[...new Set(allPests.map(p => p.category))]}
+                                onPestCloned={handlePestCloned}
+                                onPestRemoved={handleRemovePest}
+                                onPestUpdated={fetchData}
+                            />
+
+                            {/* Search and Add Pests */}
+                            <div className="border-t pt-4 mt-4">
+                                <Label className="text-sm font-medium mb-2 block">Add Global Pest</Label>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Input placeholder="Search by scientific name..." value={pestSearch} onChange={e => setPestSearch(e.target.value)} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Select value={pestTypeFilter} onValueChange={setPestTypeFilter}>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="All types..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">All types</SelectItem>
+                                                {pestTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
                                     </div>
                                 </div>
-                            )}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div className="space-y-2">
-                                    <Label>Search Pest</Label>
-                                    <Input placeholder="Search by scientific name..." value={pestSearch} onChange={e => setPestSearch(e.target.value)} />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Filter by Type</Label>
-                                    <Select value={pestTypeFilter} onValueChange={setPestTypeFilter}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="All types..." />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">All types</SelectItem>
-                                            {pestTypes.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-                            <div className="space-y-2 max-h-48 overflow-y-auto">
-                                {filteredPests.map((pest) => (
-                                    <div key={pest.id} className="flex items-center justify-between p-2 border rounded-md">
-                                        <div className="flex items-center gap-2">
-                                            <Bug className="h-5 w-5 text-muted-foreground" />
-                                            <div>
-                                                <p className="font-medium">{pest.scientificName}</p>
-                                                <p className="text-sm text-muted-foreground">{pest.type}</p>
+                                <div className="space-y-2 max-h-48 overflow-y-auto mt-2">
+                                    {filteredPests.map((pest) => (
+                                        <div key={pest.id} className="flex items-center justify-between p-2 border rounded-md">
+                                            <div className="flex items-center gap-2">
+                                                <Bug className="h-5 w-5 text-muted-foreground" />
+                                                <div>
+                                                    <p className="font-medium">{pest.scientificName}</p>
+                                                    <p className="text-sm text-muted-foreground">{pest.type}</p>
+                                                </div>
                                             </div>
+                                            <Button size="icon" variant="ghost" onClick={() => handleAddPest(pest.id)}>
+                                                <PlusCircle className="h-5 w-5 text-primary" />
+                                            </Button>
                                         </div>
-                                        <Button size="icon" variant="ghost" onClick={() => handleAddPest(pest.scientificName)}>
-                                            <PlusCircle className="h-5 w-5 text-primary" />
-                                        </Button>
-                                    </div>
-                                ))}
-                                {filteredPests.length === 0 && pestSearch && (
-                                    <div className="text-center text-muted-foreground p-4">No pests found matching your search.</div>
-                                )}
+                                    ))}
+                                    {filteredPests.length === 0 && pestSearch && (
+                                        <div className="text-center text-muted-foreground p-4">No pests found matching your search.</div>
+                                    )}
+                                    {filteredPests.length === 0 && !pestSearch && (
+                                        <div className="text-center text-muted-foreground p-4 text-sm">All available pests are already associated.</div>
+                                    )}
+                                </div>
                             </div>
                         </CardContent>
                     </Card>
