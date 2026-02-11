@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/sidebar';
 import { DashboardNav } from '@/components/dashboard-nav';
 import { Button } from '@/components/ui/button';
-import { Search, Loader2, Bell, ShoppingCart } from 'lucide-react';
+import { Search, Loader2, Bell, ShoppingCart, Scale } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -42,6 +42,8 @@ import { ref, onValue, off, serverTimestamp, onDisconnect, set } from 'firebase/
 import { useCart } from '@/lib/shop/cart-context';
 import { CartProvider } from '@/lib/shop/cart-context';
 import { FavoritesProvider } from '@/lib/shop/favorites-context';
+import { ConsentGate } from '@/components/legal/consent-gate';
+import { PermissionGate } from '@/components/auth/permission-gate';
 
 
 function DashboardMain({ children }: { children: React.ReactNode }) {
@@ -251,12 +253,29 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                             )}
                             {!isPending && <DropdownMenuItem>Support</DropdownMenuItem>}
                             {!isPending && <DropdownMenuSeparator />}
+                            {!isPending && (
+                                <DropdownMenuItem asChild>
+                                    <Link href="/legal/platform-tos" className="flex items-center gap-2">
+                                        <Scale className="h-3 w-3" />
+                                        Terms & Privacy
+                                    </Link>
+                                </DropdownMenuItem>
+                            )}
+                            {!isPending && <DropdownMenuSeparator />}
                             <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </header>
                 <main className="flex-1 p-4 sm:p-6 bg-background">
-                    {isPending ? <PendingApprovalPage userName={user?.displayName} /> : children}
+                    {isPending ? (
+                        <PendingApprovalPage userName={user?.displayName} />
+                    ) : (
+                        <ConsentGate>
+                            <PermissionGate>
+                                {children}
+                            </PermissionGate>
+                        </ConsentGate>
+                    )}
                 </main>
                 {!isPending && user && <FloatingChat />}
             </SidebarInset>

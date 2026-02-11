@@ -67,6 +67,8 @@ export interface RolePermissions {
     ChatBox: Permission;        // Global chat features
     InstantCall: Permission;    // Admin instant call feature
     Branding: Permission;       // Brand Studio customization
+    LegalStudio: Permission;    // Legal disclaimer management
+    Billing: Permission;        // Billing & user cost dashboard
 
     // Granular community actions (sub-permissions)
     communityActions?: CommunityActions;
@@ -137,6 +139,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: fullAccess,
             InstantCall: fullAccess,
             Branding: fullAccess,
+            LegalStudio: fullAccess,
+            Billing: fullAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -177,6 +181,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -217,6 +223,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -257,6 +265,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -297,6 +307,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -337,6 +349,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
             communityActions: {
                 post: false, comment: false, reply: false, react: true,
                 viewProfiles: true, bookmark: true, follow: false, message: false, report: false,
@@ -380,6 +394,8 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: noAccess,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
             communityActions: noCommunityActions,
         },
     },
