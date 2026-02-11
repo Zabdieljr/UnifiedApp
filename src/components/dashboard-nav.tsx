@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar, Receipt, Scale } from 'lucide-react';
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -92,6 +92,8 @@ const navGroups: NavGroup[] = [
       { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'Users' },
       { href: '/users/security', label: 'Security Center', icon: ShieldAlert, permission: 'Users' },
       { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Users' },
+      { href: '/admin/legal', label: 'Legal Studio', icon: Scale, permission: 'Users' },
+      { href: '/admin/billing', label: 'Billing', icon: Receipt, permission: 'Users' },
       { href: '/test-call', label: 'Instant Call', icon: Video, permission: 'InstantCall' },
     ]
   },
