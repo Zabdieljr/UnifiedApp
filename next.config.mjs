@@ -102,6 +102,11 @@ const nextConfig = {
             key: 'Permissions-Policy',
             value: 'camera=(self), microphone=(self), geolocation=(self)', // Restrict powerful features
           },
+          {
+            // Allow popups (Google Sign-In) to communicate back to the opener
+            key: 'Cross-Origin-Opener-Policy',
+            value: 'same-origin-allow-popups',
+          },
           // Content-Security-Policy: ENFORCED
           // Monitor console for violations and adjust as needed
           {
@@ -112,7 +117,7 @@ const nextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: https: http:",
               "font-src 'self' https://fonts.gstatic.com",
-              "frame-src 'self' https://js.stripe.com https://www.youtube.com https://www.google.com https://accounts.google.com",
+              "frame-src 'self' https://js.stripe.com https://www.youtube.com https://www.google.com https://accounts.google.com https://*.firebaseapp.com",
               "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://firebasestorage.googleapis.com https://api.stripe.com https://www.youtube.com https://*.google.com https://accounts.google.com https://apis.google.com",
               "media-src 'self' blob: https://firebasestorage.googleapis.com",
               "object-src 'none'",
