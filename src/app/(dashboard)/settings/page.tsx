@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useRef, useMemo } from 'react';
+import { useEffect, useState, useRef, useMemo, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -24,7 +24,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   Loader2, AlertTriangle, MapPin, Palette, CheckCircle, User as UserIcon, Lock,
   ShoppingBag, Plus, Trash2, Star, Camera, Sparkles, Zap, Gift, ChevronRight,
-  Shield, Bell, Mail, Globe, Instagram, Facebook, Youtube
+  Shield, Bell, Mail, Globe, Instagram, Facebook, Youtube, Scale, FileText
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -40,6 +40,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import type { ShippingAddress } from '@/lib/shop/products';
+import { getActiveDisclaimersAction } from '@/app/actions/disclaimer-actions';
+import { getUserConsentsAction } from '@/app/actions/consent-actions';
 
 // Profile form schema
 const profileFormSchema = z.object({
@@ -160,6 +162,147 @@ function QuickAction({ icon: Icon, label, onClick, badge }: { icon: any; label: 
       )}
       <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
     </button>
+  );
+}
+
+// ============================================
+// Legal Agreements Section
+// ============================================
+function LegalAgreementsSection() {
+  const { user } = useUser();
+  const [isLoading, setIsLoading] = useState(true);
+  const [agreements, setAgreements] = useState<Array<{
+    slug: string;
+    title: string;
+    version: number;
+    isRequired: boolean;
+    hasConsented: boolean;
+    consentedAt?: string;
+  }>>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+
+    async function load() {
+      setIsLoading(true);
+      try {
+        const { disclaimers } = await getActiveDisclaimersAction();
+        if (!disclaimers || cancelled) { setIsLoading(false); return; }
+
+        const idToken = await user!.getIdToken();
+        const { consents } = await getUserConsentsAction(idToken) as any;
+
+        const consentMap = new Map<string, any>();
+        if (Array.isArray(consents)) {
+          for (const c of consents) {
+            consentMap.set(c.disclaimerSlug, c);
+          }
+        }
+
+        if (!cancelled) {
+          setAgreements(
+            disclaimers.map(d => ({
+              slug: d.slug,
+              title: d.publicTitle,
+              version: d.version,
+              isRequired: d.isRequired,
+              hasConsented: consentMap.has(d.slug),
+              consentedAt: consentMap.get(d.slug)?.consentedAt,
+            })),
+          );
+          setIsLoading(false);
+        }
+      } catch {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    load();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  if (isLoading) {
+    return (
+      <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
+        <CardContent className="py-12 flex justify-center">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-0 shadow-xl bg-card/50 backdrop-blur">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <div className="p-2 rounded-xl bg-gradient-to-br from-indigo-500 to-blue-500">
+            <Scale className="h-5 w-5 text-white" />
+          </div>
+          Legal Agreements
+        </CardTitle>
+        <CardDescription>
+          View and manage your consent to platform policies and legal documents.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {agreements.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="mx-auto w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
+              <FileText className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <p className="text-muted-foreground">No active legal documents at this time.</p>
+          </div>
+        ) : (
+          agreements.map((a) => (
+            <div
+              key={a.slug}
+              className={cn(
+                "flex items-start justify-between p-5 rounded-2xl transition-all",
+                a.hasConsented
+                  ? "bg-gradient-to-r from-green-500/10 to-emerald-500/5 border border-green-500/20"
+                  : a.isRequired
+                    ? "bg-gradient-to-r from-red-500/10 to-orange-500/5 border border-red-500/20"
+                    : "bg-muted/50"
+              )}
+            >
+              <div className="flex items-start gap-3">
+                <div className={cn(
+                  "p-2 rounded-xl mt-0.5",
+                  a.hasConsented ? "bg-green-500/20" : "bg-muted"
+                )}>
+                  {a.hasConsented ? (
+                    <CheckCircle className="h-5 w-5 text-green-500" />
+                  ) : (
+                    <FileText className="h-5 w-5 text-muted-foreground" />
+                  )}
+                </div>
+                <div>
+                  <p className="font-semibold">{a.title}</p>
+                  <p className="text-sm text-muted-foreground">
+                    Version {a.version} • {a.isRequired ? 'Required' : 'Optional'}
+                  </p>
+                  {a.hasConsented && a.consentedAt && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Agreed on {new Date(a.consentedAt).toLocaleDateString()}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge className={cn(
+                  a.hasConsented
+                    ? "bg-green-500/20 text-green-600 border-green-500/30"
+                    : "bg-amber-500/20 text-amber-600 border-amber-500/30"
+                )}>
+                  {a.hasConsented ? 'Accepted' : 'Pending'}
+                </Badge>
+              </div>
+            </div>
+          ))
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -610,7 +753,7 @@ export default function SettingsPage() {
 
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-4 h-14 p-1 bg-muted/50 rounded-2xl">
+          <TabsList className="grid w-full grid-cols-5 h-14 p-1 bg-muted/50 rounded-2xl">
             <TabsTrigger
               value="profile"
               className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
@@ -638,6 +781,13 @@ export default function SettingsPage() {
             >
               <Lock className="h-4 w-4 mr-2" />
               <span className="hidden sm:inline">Security</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="legal"
+              className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
+            >
+              <Scale className="h-4 w-4 mr-2" />
+              <span className="hidden sm:inline">Legal</span>
             </TabsTrigger>
           </TabsList>
 
@@ -1131,6 +1281,11 @@ export default function SettingsPage() {
                 </form>
               </Form>
             </Card>
+          </TabsContent>
+
+          {/* Legal Agreements Tab */}
+          <TabsContent value="legal">
+            <LegalAgreementsSection />
           </TabsContent>
         </Tabs>
       </div>
