@@ -5,16 +5,10 @@
  *
  * Checks ALL required active disclaimers and shows a blocking modal
  * for each one the user hasn't consented to. Non-dismissable.
- *
- * Usage (in layout.tsx):
- * ```tsx
- * <ConsentGate>
- *   <PermissionGate>{children}</PermissionGate>
- * </ConsentGate>
- * ```
+ * The "I Agree" button is disabled until the user scrolls to the bottom.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useUser } from '@/firebase';
 import { getActiveDisclaimersAction } from '@/app/actions/disclaimer-actions';
 import { checkMultipleConsentsAction, submitConsentAction } from '@/app/actions/consent-actions';
@@ -27,8 +21,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2, ShieldCheck, FileText } from 'lucide-react';
+import { Loader2, ShieldCheck, FileText, ChevronDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { marked } from 'marked';
 
@@ -46,6 +39,32 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
     const [isLoading, setIsLoading] = useState(true);
     const [pendingDisclaimers, setPendingDisclaimers] = useState<PendingDisclaimer[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [hasScrolledToBottom, setHasScrolledToBottom] = useState(false);
+    const scrollRef = useRef<HTMLDivElement>(null);
+
+    // Reset scroll state when the current disclaimer changes
+    useEffect(() => {
+        setHasScrolledToBottom(false);
+
+        // Check if content is short enough to not need scrolling
+        requestAnimationFrame(() => {
+            const el = scrollRef.current;
+            if (el && el.scrollHeight <= el.clientHeight + 2) {
+                setHasScrolledToBottom(true);
+            }
+        });
+    }, [pendingDisclaimers.length]);
+
+    // Scroll detection handler
+    const handleScroll = useCallback(() => {
+        const el = scrollRef.current;
+        if (!el) return;
+        // Threshold of 20px from bottom
+        const isAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 20;
+        if (isAtBottom) {
+            setHasScrolledToBottom(true);
+        }
+    }, []);
 
     // Fetch all required disclaimers and check consent
     useEffect(() => {
@@ -59,14 +78,12 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
         const checkAllConsents = async () => {
             setIsLoading(true);
             try {
-                // Get all active disclaimers
                 const { disclaimers, error: fetchError } = await getActiveDisclaimersAction();
                 if (fetchError || !disclaimers) {
                     if (!cancelled) setIsLoading(false);
                     return;
                 }
 
-                // Filter to only required disclaimers
                 const required = disclaimers.filter(d => d.isRequired);
                 if (required.length === 0) {
                     if (!cancelled) {
@@ -76,7 +93,6 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
                     return;
                 }
 
-                // Check consent for all required disclaimers
                 const idToken = await user.getIdToken();
                 const slugs = required.map(d => d.slug);
                 const { results, error: checkError } = await checkMultipleConsentsAction(idToken, slugs);
@@ -86,7 +102,6 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
                     return;
                 }
 
-                // Build list of disclaimers needing consent
                 const unconsented: PendingDisclaimer[] = [];
                 for (const disclaimer of required) {
                     const consent = results[disclaimer.slug];
@@ -142,8 +157,6 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
                     title: 'Agreement Recorded',
                     description: `You have agreed to ${current.publicTitle}.`,
                 });
-
-                // Remove from pending list — next one will show automatically
                 setPendingDisclaimers(prev => prev.slice(1));
             }
         } catch (err: any) {
@@ -157,7 +170,7 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
         }
     }, [user, pendingDisclaimers, toast]);
 
-    // Loading state — show spinner
+    // Loading
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-[200px]">
@@ -166,19 +179,17 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
         );
     }
 
-    // No pending disclaimers — render children normally
+    // No pending disclaimers
     if (pendingDisclaimers.length === 0) {
         return <>{children}</>;
     }
 
-    // Show blocking modal for the first pending disclaimer
     const current = pendingDisclaimers[0];
     const contentHtml = marked.parse(current.content || '', { async: false }) as string;
     const remaining = pendingDisclaimers.length - 1;
 
     return (
         <>
-            {/* Blur children behind the modal */}
             <div className="pointer-events-none opacity-20 blur-sm select-none">
                 {children}
             </div>
@@ -206,20 +217,37 @@ export function ConsentGate({ children }: { children: React.ReactNode }) {
                         </div>
                     </DialogHeader>
 
-                    <ScrollArea className="flex-1 max-h-[50vh] border rounded-xl p-4 bg-muted/30">
+                    {/* Native scrollable div with scroll detection */}
+                    <div className="relative">
                         <div
-                            className="prose prose-sm dark:prose-invert max-w-none"
-                            dangerouslySetInnerHTML={{ __html: contentHtml }}
-                        />
-                    </ScrollArea>
+                            ref={scrollRef}
+                            onScroll={handleScroll}
+                            className="overflow-y-auto max-h-[50vh] border rounded-xl p-4 bg-muted/30"
+                        >
+                            <div
+                                className="prose prose-sm dark:prose-invert max-w-none"
+                                dangerouslySetInnerHTML={{ __html: contentHtml }}
+                            />
+                        </div>
+
+                        {/* Scroll hint — fades out once user reaches bottom */}
+                        {!hasScrolledToBottom && (
+                            <div className="absolute bottom-0 left-0 right-0 flex flex-col items-center pb-2 pt-8 bg-gradient-to-t from-muted/80 to-transparent rounded-b-xl pointer-events-none">
+                                <ChevronDown className="h-5 w-5 text-muted-foreground animate-bounce" />
+                                <span className="text-xs text-muted-foreground">Scroll to read all</span>
+                            </div>
+                        )}
+                    </div>
 
                     <DialogFooter className="flex-col gap-2 sm:flex-row">
                         <p className="text-xs text-muted-foreground text-center sm:text-left flex-1">
-                            By clicking &quot;I Agree&quot;, you acknowledge that you&apos;ve read and accept these terms.
+                            {hasScrolledToBottom
+                                ? 'By clicking "I Agree", you acknowledge that you\'ve read and accept these terms.'
+                                : 'Please scroll to the bottom to enable the agree button.'}
                         </p>
                         <Button
                             onClick={handleAgree}
-                            disabled={isSubmitting}
+                            disabled={isSubmitting || !hasScrolledToBottom}
                             className="min-w-[140px]"
                         >
                             {isSubmitting ? (
