@@ -13,6 +13,8 @@ import { Loader2, AlertTriangle, User, Mail, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { MykywaLogo } from '@/components/icons';
+import { DisclaimerCheckbox } from '@/components/legal/disclaimer-checkbox';
+import { submitConsentAction } from '@/app/actions/consent-actions';
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -27,6 +29,8 @@ export default function RegisterPage() {
     const router = useRouter();
     const { toast } = useToast();
     const { auth } = initializeFirebase();
+    const [agreedToTos, setAgreedToTos] = useState(false);
+    const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
 
     const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -40,12 +44,25 @@ export default function RegisterPage() {
             setError("Password must be at least 6 characters.");
             return;
         }
+        if (!agreedToTos || !agreedToPrivacy) {
+            setError("You must agree to the Terms & Conditions and Privacy Policy.");
+            return;
+        }
 
         setIsRegistering(true);
         try {
             const userCredential = await createUserWithEmailAndPassword(auth, email, password);
             if (displayName) {
                 await updateProfile(userCredential.user, { displayName });
+            }
+            // Record consent in the audit trail
+            try {
+                const idToken = await userCredential.user.getIdToken();
+                await submitConsentAction(idToken, 'platform-tos', 'platform-tos', 1);
+                await submitConsentAction(idToken, 'privacy-policy', 'privacy-policy', 1);
+            } catch {
+                // Non-blocking: consent recording failure should not prevent registration
+                console.warn('[Register] Failed to record consent, will retry on next login.');
             }
             toast({
                 title: 'Registration Successful',
@@ -65,10 +82,22 @@ export default function RegisterPage() {
     };
 
     const handleGoogleRegister = async () => {
+        if (!agreedToTos || !agreedToPrivacy) {
+            setError("You must agree to the Terms & Conditions and Privacy Policy.");
+            return;
+        }
         setIsGoogleRegistering(true);
         setError(null);
         try {
-            await signInWithPopup(auth, googleProvider);
+            const result = await signInWithPopup(auth, googleProvider);
+            // Record consent in the audit trail
+            try {
+                const idToken = await result.user.getIdToken();
+                await submitConsentAction(idToken, 'platform-tos', 'platform-tos', 1);
+                await submitConsentAction(idToken, 'privacy-policy', 'privacy-policy', 1);
+            } catch {
+                console.warn('[Register] Failed to record consent, will retry on next login.');
+            }
             toast({
                 title: 'Registration Successful',
                 description: "Welcome!",
@@ -160,7 +189,24 @@ export default function RegisterPage() {
                                 <Lock className="absolute right-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                             </div>
                         </div>
-                        <Button type="submit" className="w-full bg-[#7C3AED] hover:bg-[#6d28d9]" disabled={isRegistering}>
+
+                        {/* Legal Consent Checkboxes */}
+                        <div className="space-y-3 pt-2 border-t">
+                            <DisclaimerCheckbox
+                                slug="platform-tos"
+                                onConsentChange={setAgreedToTos}
+                                label="I agree to the Terms & Conditions"
+                                required
+                            />
+                            <DisclaimerCheckbox
+                                slug="privacy-policy"
+                                onConsentChange={setAgreedToPrivacy}
+                                label="I agree to the Privacy Policy"
+                                required
+                            />
+                        </div>
+
+                        <Button type="submit" className="w-full bg-[#7C3AED] hover:bg-[#6d28d9]" disabled={isRegistering || !agreedToTos || !agreedToPrivacy}>
                             {isRegistering ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Create Account'}
                         </Button>
                     </form>
