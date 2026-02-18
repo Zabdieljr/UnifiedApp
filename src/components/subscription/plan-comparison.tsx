@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { SubscriptionTierId, formatPrice } from '@/types/subscription';
 import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
+import { useSubscription } from '@/context/subscription-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +17,7 @@ interface PlanComparisonProps {
 }
 
 export function PlanComparison({ currentTierId }: PlanComparisonProps) {
+    const { upgradesEnabled } = useSubscription();
     const [plans, setPlans] = useState<PlanRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -34,6 +36,11 @@ export function PlanComparison({ currentTierId }: PlanComparisonProps) {
     }, []);
 
     const currentTierIndex = plans.findIndex(t => t.id === currentTierId);
+
+    // Hide entire component when upgrades are disabled
+    if (!upgradesEnabled) {
+        return null;
+    }
 
     if (isLoading) {
         return (

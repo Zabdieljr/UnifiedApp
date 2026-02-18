@@ -30,6 +30,7 @@ import {
     formatPrice,
 } from '@/types/subscription';
 import { useToast } from '@/hooks/use-toast';
+import { useSubscription } from '@/context/subscription-context';
 import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 
 interface UpgradeModalProps {
@@ -50,11 +51,17 @@ export function UpgradeModal({
     onUpgrade,
 }: UpgradeModalProps) {
     const { toast } = useToast();
+    const { upgradesEnabled } = useSubscription();
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
     const [selectedTier, setSelectedTier] = useState<SubscriptionTierId>(requiredTier || 'bloom');
     const [isProcessing, setIsProcessing] = useState(false);
     const [plans, setPlans] = useState<PlanRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+
+    // Don't render modal if upgrades are disabled
+    if (!upgradesEnabled) {
+        return null;
+    }
 
     // Fetch plans from Firestore
     useEffect(() => {

@@ -27,7 +27,7 @@ function CheckoutContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const { user } = useUser();
-    const { tierId: currentTierId, isLoading: subscriptionLoading } = useSubscription();
+    const { tierId: currentTierId, isLoading: subscriptionLoading, upgradesEnabled } = useSubscription();
 
     const tierIdParam = searchParams.get('tier') as SubscriptionTierId | null;
     const [selectedTierId, setSelectedTierId] = useState<SubscriptionTierId>(tierIdParam || 'sprout');
@@ -35,6 +35,13 @@ function CheckoutContent() {
     const [showPaymentForm, setShowPaymentForm] = useState(false);
     const [plans, setPlans] = useState<PlanRecord[]>([]);
     const [isLoadingPlans, setIsLoadingPlans] = useState(true);
+
+    // Redirect if upgrades are disabled
+    useEffect(() => {
+        if (!upgradesEnabled) {
+            router.replace('/subscription');
+        }
+    }, [upgradesEnabled, router]);
 
     // Fetch plans from Firestore
     useEffect(() => {

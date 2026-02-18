@@ -47,6 +47,7 @@ export async function getPaymentConfigAction(): Promise<PaymentConfig> {
             activeGateway: data?.activeGateway || 'nmi',
             stripe: data?.stripe || DEFAULT_PAYMENT_CONFIG.stripe,
             nmi: data?.nmi || DEFAULT_PAYMENT_CONFIG.nmi,
+            upgradesEnabled: data?.upgradesEnabled ?? true,
             updatedAt: data?.updatedAt?.toDate() || new Date(),
             updatedBy: data?.updatedBy || 'system',
         };
@@ -146,6 +147,35 @@ export async function toggleGatewayAction(
         return { success: true };
     } catch (error: any) {
         console.error('Failed to toggle gateway:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Toggle subscription upgrades availability (Admin only)
+ * When disabled, all upgrade buttons are hidden from users
+ */
+export async function setUpgradesEnabledAction(
+    enabled: boolean,
+    adminUserId: string
+): Promise<{ success: boolean; error?: string }> {
+    try {
+        const db = adminDb;
+
+        await db.collection('settings').doc('payment-config').update({
+            upgradesEnabled: enabled,
+            updatedAt: new Date(),
+            updatedBy: adminUserId,
+        });
+
+        revalidatePath('/subscription');
+        revalidatePath('/subscription/checkout');
+        revalidatePath('/pricing');
+        revalidatePath('/admin/settings');
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('Failed to toggle upgrades:', error);
         return { success: false, error: error.message };
     }
 }

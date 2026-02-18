@@ -12,6 +12,7 @@ import {
     getFeaturesForTier,
 } from '@/types/subscription';
 import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
+import { getPaymentConfigAction } from '@/app/actions/subscription-actions';
 import { useUser, useFirestore } from '@/firebase';
 import { doc } from 'firebase/firestore';
 
@@ -36,6 +37,8 @@ interface SubscriptionContextType {
     isLoading: boolean;
     /** Refresh subscription from server */
     refreshSubscription: () => void;
+    /** Whether subscription upgrades are enabled (admin setting) */
+    upgradesEnabled: boolean;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
@@ -49,18 +52,23 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     const [subscription, setSubscription] = useState<UserSubscription | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [upgradesEnabled, setUpgradesEnabled] = useState(true);
 
-    // Fetch plans from Firestore on mount
+    // Fetch plans and payment config from Firestore on mount
     useEffect(() => {
-        async function fetchPlans() {
+        async function fetchInitialData() {
             try {
-                const fetchedPlans = await getPlansAction();
+                const [fetchedPlans, paymentConfig] = await Promise.all([
+                    getPlansAction(),
+                    getPaymentConfigAction(),
+                ]);
                 setPlans(fetchedPlans);
+                setUpgradesEnabled(paymentConfig.upgradesEnabled);
             } catch (error) {
-                console.error('Failed to fetch plans:', error);
+                console.error('Failed to fetch initial data:', error);
             }
         }
-        fetchPlans();
+        fetchInitialData();
     }, []);
 
     // Fetch subscription from Firestore when user changes
@@ -175,6 +183,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
                 upgradeTo,
                 isLoading,
                 refreshSubscription,
+                upgradesEnabled,
             }}
         >
             {children}

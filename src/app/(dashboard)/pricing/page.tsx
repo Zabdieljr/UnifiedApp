@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { useSubscription } from '@/context/subscription-context';
 import {
     SubscriptionTier,
     BillingCycle,
@@ -45,12 +46,14 @@ function PlanCard({
     isSelected,
     onSelect,
     onSubscribe,
+    upgradesEnabled,
 }: {
     tier: PlanRecord;
     billingCycle: BillingCycle;
     isSelected: boolean;
     onSelect: () => void;
     onSubscribe: () => void;
+    upgradesEnabled: boolean;
 }) {
     const { toast } = useToast();
     const price = billingCycle === 'yearly' ? tier.yearlyPrice / 12 : tier.monthlyPrice;
@@ -165,22 +168,24 @@ function PlanCard({
                         ))}
                     </ul>
 
-                    {/* CTA */}
-                    <Button
-                        onClick={handleSubscribe}
-                        className={cn(
-                            "w-full gap-2",
-                            isRecommended
-                                ? "bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700"
-                                : tier.gradient
-                                    ? `bg-gradient-to-r ${tier.gradient} hover:opacity-90`
-                                    : ""
-                        )}
-                        variant={tier.monthlyPrice === 0 ? "outline" : "default"}
-                    >
-                        {tier.monthlyPrice === 0 ? 'Get Started' : 'Subscribe Now'}
-                        <ArrowRight className="h-4 w-4" />
-                    </Button>
+                    {/* CTA - only show when upgrades are enabled */}
+                    {upgradesEnabled && (
+                        <Button
+                            onClick={handleSubscribe}
+                            className={cn(
+                                "w-full gap-2",
+                                isRecommended
+                                    ? "bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700"
+                                    : tier.gradient
+                                        ? `bg-gradient-to-r ${tier.gradient} hover:opacity-90`
+                                        : ""
+                            )}
+                            variant={tier.monthlyPrice === 0 ? "outline" : "default"}
+                        >
+                            {tier.monthlyPrice === 0 ? 'Get Started' : 'Subscribe Now'}
+                            <ArrowRight className="h-4 w-4" />
+                        </Button>
+                    )}
                 </CardContent>
             </Card>
         </motion.div>
@@ -215,6 +220,7 @@ const TRUST_BADGES = [
 ];
 
 export default function PricingPage() {
+    const { upgradesEnabled } = useSubscription();
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
     const [selectedTier, setSelectedTier] = useState<string | null>(null);
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
@@ -325,6 +331,7 @@ export default function PricingPage() {
                                         isSelected={selectedTier === tier.id}
                                         onSelect={() => setSelectedTier(tier.id)}
                                         onSubscribe={() => handleSubscribe(tier)}
+                                        upgradesEnabled={upgradesEnabled}
                                     />
                                 </motion.div>
                             ))}
