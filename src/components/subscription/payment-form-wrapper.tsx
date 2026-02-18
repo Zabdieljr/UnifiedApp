@@ -12,8 +12,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { Lock, CreditCard, AlertCircle } from 'lucide-react';
 import { PaymentGateway } from '@/types/payment-config';
-import { SubscriptionTierId, SUBSCRIPTION_TIERS } from '@/types/subscription';
+import { SubscriptionTierId } from '@/types/subscription';
 import { getPaymentConfigAction, createSubscriptionAction } from '@/app/actions/subscription-actions';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import confetti from 'canvas-confetti';
@@ -93,8 +94,8 @@ export function PaymentFormWrapper({
     const [activeGateway, setActiveGateway] = useState<PaymentGateway | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [tier, setTier] = useState<PlanRecord | null>(null);
 
-    const tier = SUBSCRIPTION_TIERS.find(t => t.id === tierId);
     const amount = billingCycle === 'yearly'
         ? (tier?.yearlyPrice || (tier?.monthlyPrice || 0) * 10)
         : (tier?.monthlyPrice || 0);
@@ -102,8 +103,20 @@ export function PaymentFormWrapper({
     useEffect(() => {
         async function loadConfig() {
             try {
-                const config = await getPaymentConfigAction();
+                // Load payment config and plans from Firestore in parallel
+                const [config, plans] = await Promise.all([
+                    getPaymentConfigAction(),
+                    getPlansAction()
+                ]);
                 setActiveGateway(config.activeGateway);
+
+                // Find the tier from Firestore plans
+                const foundTier = plans.find(p => p.id === tierId && p.isActive);
+                if (foundTier) {
+                    setTier(foundTier);
+                } else {
+                    setError('Selected plan is not available');
+                }
             } catch (err) {
                 setError('Failed to load payment configuration');
             } finally {
@@ -111,7 +124,7 @@ export function PaymentFormWrapper({
             }
         }
         loadConfig();
-    }, []);
+    }, [tierId]);
 
     const handlePaymentSuccess = async (paymentToken: string) => {
         try {

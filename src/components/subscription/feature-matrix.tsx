@@ -1,15 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Check, X, Lock, Crown, Sparkles, Info, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, X, Lock, Crown, Sparkles, Info, ChevronDown, ChevronUp, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import {
-    SUBSCRIPTION_TIERS,
     PLATFORM_FEATURES,
     FEATURE_CATEGORIES,
     SubscriptionTierId,
@@ -17,6 +16,7 @@ import {
     buildFeatureMatrix,
     canAccessFeature,
 } from '@/types/subscription';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 import {
     Tooltip,
     TooltipContent,
@@ -41,6 +41,23 @@ export function FeatureMatrix({
 }: FeatureMatrixProps) {
     const [expandedCategories, setExpandedCategories] = useState<string[]>(['core', 'content']);
     const [showAll, setShowAll] = useState(!maxFeatures);
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    // Fetch plans from Firestore
+    useEffect(() => {
+        async function fetchPlans() {
+            try {
+                const fetchedPlans = await getPlansAction();
+                setPlans(fetchedPlans.filter(p => p.isActive));
+            } catch (error) {
+                console.error('Failed to fetch plans:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        fetchPlans();
+    }, []);
 
     const matrix = buildFeatureMatrix();
     const displayFeatures = showAll ? matrix : matrix.slice(0, maxFeatures);
@@ -60,7 +77,17 @@ export function FeatureMatrix({
         return acc;
     }, {} as Record<string, PlatformFeature[]>);
 
-    const tiers = SUBSCRIPTION_TIERS;
+    const tiers = plans;
+
+    if (isLoading) {
+        return (
+            <Card>
+                <CardContent className="flex items-center justify-center py-12">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </CardContent>
+            </Card>
+        );
+    }
 
     return (
         <TooltipProvider>
@@ -253,6 +280,20 @@ export function FeatureAccessBadge({
     featureId: string;
     userTier: SubscriptionTierId;
 }) {
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+
+    useEffect(() => {
+        async function fetchPlans() {
+            try {
+                const fetchedPlans = await getPlansAction();
+                setPlans(fetchedPlans.filter(p => p.isActive));
+            } catch (error) {
+                console.error('Failed to fetch plans:', error);
+            }
+        }
+        fetchPlans();
+    }, []);
+
     const feature = PLATFORM_FEATURES.find(f => f.id === featureId);
     if (!feature) return null;
 
@@ -267,11 +308,11 @@ export function FeatureAccessBadge({
         );
     }
 
-    const requiredTier = SUBSCRIPTION_TIERS.find(t => t.id === feature.requiredTier);
+    const requiredTier = plans.find(t => t.id === feature.requiredTier);
     return (
         <Badge variant="secondary" className="gap-1">
             <Lock className="h-3 w-3" />
-            {requiredTier?.name}+
+            {requiredTier?.name || feature.requiredTier}+
         </Badge>
     );
 }

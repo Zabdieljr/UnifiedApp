@@ -31,7 +31,6 @@ import { cn } from '@/lib/utils';
 import { format, differenceInDays } from 'date-fns';
 import Link from 'next/link';
 import {
-    SUBSCRIPTION_TIERS,
     SubscriptionTierId,
     getTierById,
     formatPrice,

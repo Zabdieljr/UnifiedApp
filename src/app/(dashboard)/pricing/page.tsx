@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,16 +19,17 @@ import {
     Shield,
     Clock,
     Gift,
+    Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import {
-    SUBSCRIPTION_TIERS,
     SubscriptionTier,
     BillingCycle,
     calculateSavingsPercentage,
     formatPrice,
 } from '@/types/subscription';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 import {
     Accordion,
     AccordionContent,
@@ -45,7 +46,7 @@ function PlanCard({
     onSelect,
     onSubscribe,
 }: {
-    tier: SubscriptionTier;
+    tier: PlanRecord;
     billingCycle: BillingCycle;
     isSelected: boolean;
     onSelect: () => void;
@@ -53,7 +54,7 @@ function PlanCard({
 }) {
     const { toast } = useToast();
     const price = billingCycle === 'yearly' ? tier.yearlyPrice / 12 : tier.monthlyPrice;
-    const savings = calculateSavingsPercentage(tier);
+    const savings = calculateSavingsPercentage(tier as SubscriptionTier);
     const isRecommended = tier.recommended;
 
     const handleSubscribe = () => {
@@ -217,9 +218,27 @@ export default function PricingPage() {
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
     const [selectedTier, setSelectedTier] = useState<string | null>(null);
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-    const [checkoutTier, setCheckoutTier] = useState<SubscriptionTier | null>(null);
+    const [checkoutTier, setCheckoutTier] = useState<PlanRecord | null>(null);
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const handleSubscribe = (tier: SubscriptionTier) => {
+    // Fetch plans from Firestore on mount
+    useEffect(() => {
+        async function fetchPlans() {
+            try {
+                const fetchedPlans = await getPlansAction();
+                // Filter to only active plans
+                setPlans(fetchedPlans.filter(p => p.isActive));
+            } catch (error) {
+                console.error('Failed to fetch plans:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        fetchPlans();
+    }, []);
+
+    const handleSubscribe = (tier: PlanRecord) => {
         setCheckoutTier(tier);
         setIsCheckoutOpen(true);
     };
@@ -230,7 +249,7 @@ export default function PricingPage() {
                 <SubscriptionCheckoutDialog
                     open={isCheckoutOpen}
                     onOpenChange={setIsCheckoutOpen}
-                    tier={checkoutTier}
+                    tier={checkoutTier as SubscriptionTier}
                     billingCycle={billingCycle}
                     onSuccess={() => setIsCheckoutOpen(false)}
                 />
@@ -283,24 +302,34 @@ export default function PricingPage() {
             {/* Pricing Cards */}
             <section className="px-4 pb-16">
                 <div className="max-w-7xl mx-auto">
-                    <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-                        {SUBSCRIPTION_TIERS.map((tier, index) => (
-                            <motion.div
-                                key={tier.id}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.1 }}
-                            >
-                                <PlanCard
-                                    tier={tier}
-                                    billingCycle={billingCycle}
-                                    isSelected={selectedTier === tier.id}
-                                    onSelect={() => setSelectedTier(tier.id)}
-                                    onSubscribe={() => handleSubscribe(tier)}
-                                />
-                            </motion.div>
-                        ))}
-                    </div>
+                    {isLoading ? (
+                        <div className="flex items-center justify-center py-16">
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : plans.length === 0 ? (
+                        <div className="text-center py-16 text-muted-foreground">
+                            No plans available. Please contact support.
+                        </div>
+                    ) : (
+                        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
+                            {plans.map((tier, index) => (
+                                <motion.div
+                                    key={tier.id}
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: index * 0.1 }}
+                                >
+                                    <PlanCard
+                                        tier={tier}
+                                        billingCycle={billingCycle}
+                                        isSelected={selectedTier === tier.id}
+                                        onSelect={() => setSelectedTier(tier.id)}
+                                        onSubscribe={() => handleSubscribe(tier)}
+                                    />
+                                </motion.div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </section>
 

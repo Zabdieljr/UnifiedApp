@@ -5,7 +5,7 @@
  * Allows users to subscribe to a plan
  */
 
-import { useState, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -18,7 +18,8 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useUser } from '@/firebase';
 import { useSubscription } from '@/context/subscription-context';
-import { SUBSCRIPTION_TIERS, SubscriptionTierId } from '@/types/subscription';
+import { SubscriptionTierId } from '@/types/subscription';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 import { PaymentFormWrapper } from '@/components/subscription/payment-form-wrapper';
 import Link from 'next/link';
 
@@ -32,9 +33,26 @@ function CheckoutContent() {
     const [selectedTierId, setSelectedTierId] = useState<SubscriptionTierId>(tierIdParam || 'sprout');
     const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly');
     const [showPaymentForm, setShowPaymentForm] = useState(false);
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [isLoadingPlans, setIsLoadingPlans] = useState(true);
 
-    const selectedTier = SUBSCRIPTION_TIERS.find(t => t.id === selectedTierId);
-    const paidTiers = SUBSCRIPTION_TIERS.filter(t => t.monthlyPrice > 0);
+    // Fetch plans from Firestore
+    useEffect(() => {
+        async function fetchPlans() {
+            try {
+                const fetchedPlans = await getPlansAction();
+                setPlans(fetchedPlans.filter(p => p.isActive));
+            } catch (error) {
+                console.error('Failed to fetch plans:', error);
+            } finally {
+                setIsLoadingPlans(false);
+            }
+        }
+        fetchPlans();
+    }, []);
+
+    const selectedTier = plans.find(t => t.id === selectedTierId);
+    const paidTiers = plans.filter(t => t.monthlyPrice > 0);
 
     // Calculate pricing
     const monthlyPrice = selectedTier?.monthlyPrice || 0;
@@ -82,7 +100,15 @@ function CheckoutContent() {
                 </div>
             </div>
 
-            {!showPaymentForm ? (
+            {isLoadingPlans ? (
+                <div className="flex items-center justify-center py-16">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                </div>
+            ) : paidTiers.length === 0 ? (
+                <div className="text-center py-16 text-muted-foreground">
+                    No plans available. Please contact support.
+                </div>
+            ) : !showPaymentForm ? (
                 <div className="grid gap-8 lg:grid-cols-2">
                     {/* Plan Selection */}
                     <div className="space-y-6">
@@ -99,7 +125,7 @@ function CheckoutContent() {
                                         key={tier.id}
                                         whileHover={{ scale: 1.02 }}
                                         whileTap={{ scale: 0.98 }}
-                                        onClick={() => setSelectedTierId(tier.id)}
+                                        onClick={() => setSelectedTierId(tier.id as SubscriptionTierId)}
                                         className={cn(
                                             "p-4 rounded-lg border cursor-pointer transition-all",
                                             selectedTierId === tier.id
