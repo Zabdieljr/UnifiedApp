@@ -200,7 +200,7 @@ export function FeatureMatrix({
                                                         </div>
                                                     </td>
                                                     {tiers.map(tier => {
-                                                        const hasAccess = canAccessFeature(tier.id, feature.requiredTier);
+                                                        const hasAccess = canAccessFeature(tier.id as SubscriptionTierId, feature.requiredTier);
                                                         const isCurrentTier = tier.id === currentUserTier;
                                                         const isRequiredTier = tier.id === feature.requiredTier;
 
