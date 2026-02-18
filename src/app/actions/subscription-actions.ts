@@ -15,7 +15,8 @@ import {
     getTierPricing,
     BillingCycle,
 } from '@/types/payment-config';
-import { SubscriptionTierId, SUBSCRIPTION_TIERS } from '@/types/subscription';
+import { SubscriptionTierId } from '@/types/subscription';
+import { getPlanById, getTierLimits } from '@/lib/subscription/plan-helpers';
 import { getGatewayHandler } from '@/lib/payments/gateway-router';
 import { adminDb } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
@@ -227,8 +228,8 @@ export async function createSubscriptionAction(
         const config = await getPaymentConfigAction();
         const gateway = config.activeGateway;
 
-        // Get tier info
-        const tier = SUBSCRIPTION_TIERS.find(t => t.id === payload.tierId);
+        // Get tier info from Firestore (with constant fallback)
+        const tier = await getPlanById(payload.tierId);
         if (!tier) {
             return { success: false, error: 'Invalid subscription tier' };
         }
@@ -483,8 +484,8 @@ export async function changeSubscriptionTierAction(
             return { success: false, error: 'Subscription is not active' };
         }
 
-        // Get new tier pricing
-        const newTier = SUBSCRIPTION_TIERS.find(t => t.id === newTierId);
+        // Get new tier pricing from Firestore (with constant fallback)
+        const newTier = await getPlanById(newTierId);
         const pricing = getTierPricing(newTierId);
 
         if (!newTier || !pricing) {
@@ -673,14 +674,8 @@ export async function getUserUsageAction(userId: string): Promise<UserUsage> {
         const usageDoc = await db.collection('users').doc(userId).collection('usage').doc('current').get();
         const usage = usageDoc.exists ? usageDoc.data() : {};
 
-        const TIER_LIMITS: Record<string, { credits: number; streams: number; courses: number }> = {
-            seed: { credits: 100, streams: 1, courses: 3 },
-            sprout: { credits: 500, streams: 5, courses: -1 },
-            bloom: { credits: 1000, streams: 10, courses: -1 },
-            harvest: { credits: 5000, streams: -1, courses: -1 },
-        };
-
-        const limits = TIER_LIMITS[tierId] || TIER_LIMITS.seed;
+        // Get tier limits from Firestore (with constant fallback)
+        const limits = await getTierLimits(tierId as SubscriptionTierId);
 
         return {
             creditsUsed: usage?.creditsUsed || 0,
@@ -769,8 +764,8 @@ export async function changeBillingCycleAction(
             return { success: true }; // No change needed
         }
 
-        // Get tier pricing
-        const tier = SUBSCRIPTION_TIERS.find(t => t.id === subscription.tierId);
+        // Get tier pricing from Firestore (with constant fallback)
+        const tier = await getPlanById(subscription.tierId as SubscriptionTierId);
         if (!tier) {
             return { success: false, error: 'Invalid subscription tier' };
         }
