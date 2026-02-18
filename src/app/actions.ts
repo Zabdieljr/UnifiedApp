@@ -145,12 +145,19 @@ export async function updateUserAction(values: z.infer<typeof updateUserSchema>)
             return { error: 'Permission denied. Only admins can update users.' };
         }
 
-        await adminAuth.updateUser(uid, {
-            displayName: name,
-            email: email,
-        });
-
-        await adminAuth.setCustomUserClaims(uid, { role });
+        // Try updating Auth record; skip gracefully for Firestore-only users
+        try {
+            await adminAuth.updateUser(uid, {
+                displayName: name,
+                email: email,
+            });
+            await adminAuth.setCustomUserClaims(uid, { role });
+        } catch (authError: any) {
+            if (authError.code !== 'auth/user-not-found') {
+                throw authError;
+            }
+            console.warn(`User ${uid} not found in Firebase Auth, updating Firestore only.`);
+        }
 
         const userDocRef = adminDb.collection('users').doc(uid);
 
@@ -184,8 +191,15 @@ export async function deleteUserAction(uid: string): Promise<{ success?: boolean
     }
 
     try {
-        // Delete from Firebase Authentication
-        await adminAuth.deleteUser(uid);
+        // Try to delete from Firebase Authentication (may not exist for Firestore-only users)
+        try {
+            await adminAuth.deleteUser(uid);
+        } catch (authError: any) {
+            if (authError.code !== 'auth/user-not-found') {
+                throw authError; // Re-throw unexpected errors
+            }
+            console.warn(`User ${uid} not found in Firebase Auth, proceeding with Firestore deletion.`);
+        }
 
         // Delete from Firestore
         await adminDb.collection('users').doc(uid).delete();
@@ -1517,7 +1531,16 @@ export async function updateUserStatusAction(values: z.infer<typeof updateUserSt
             return { error: 'Permission denied. Only admins can update user status.' };
         }
 
-        await adminAuth.updateUser(uid, { disabled });
+        // Try updating Auth record; fall back to Firestore-only for ghost users
+        try {
+            await adminAuth.updateUser(uid, { disabled });
+        } catch (authError: any) {
+            if (authError.code !== 'auth/user-not-found') {
+                throw authError;
+            }
+            // User exists only in Firestore — persist disabled flag there
+            await adminDb.collection('users').doc(uid).update({ disabled });
+        }
 
         revalidatePath('/users');
         return { success: true };

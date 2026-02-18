@@ -67,7 +67,8 @@ async function getUsers(): Promise<UserData[]> {
         lastSignInTime: authUser?.metadata?.lastSignInTime
           ? format(new Date(authUser.metadata.lastSignInTime), 'PPP')
           : 'Unknown',
-        disabled: authUser?.disabled || false, // Default to false if Auth fails
+        disabled: authUser?.disabled ?? data.disabled ?? false,
+        hasAuthRecord: !!authUser,
         // Include avatar if available in Firestore
         avatarUrl: data.photoURL || authUser?.photoURL,
       };
