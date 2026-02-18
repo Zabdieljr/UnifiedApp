@@ -1,7 +1,7 @@
 'use server';
 
 import { adminDb } from '@/firebase/admin';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { SubscriptionTier, PlanFeature, SUBSCRIPTION_TIERS, SubscriptionTierId } from '@/types/subscription';
 
 // ============================================
@@ -135,6 +135,7 @@ export async function createPlanAction(
 
         revalidatePath('/subscription/studio');
         revalidatePath('/upgrade');
+        revalidateTag('plans', 'default'); // Invalidate plan cache for subscription-actions
 
         return { success: true, planId: docRef.id };
     } catch (error: any) {
@@ -166,6 +167,7 @@ export async function updatePlanAction(
         revalidatePath('/subscription/studio');
         revalidatePath('/upgrade');
         revalidatePath('/subscription');
+        revalidateTag('plans', 'default'); // Invalidate plan cache for subscription-actions
 
         return { success: true };
     } catch (error: any) {
@@ -198,6 +200,7 @@ export async function deletePlanAction(planId: string): Promise<{ success: boole
 
         revalidatePath('/subscription/studio');
         revalidatePath('/upgrade');
+        revalidateTag('plans', 'default'); // Invalidate plan cache for subscription-actions
 
         return { success: true };
     } catch (error: any) {
@@ -250,6 +253,7 @@ export async function reorderPlansAction(
 
         revalidatePath('/subscription/studio');
         revalidatePath('/upgrade');
+        revalidateTag('plans', 'default'); // Invalidate plan cache for subscription-actions
 
         return { success: true };
     } catch (error: any) {
@@ -294,6 +298,7 @@ export async function seedDefaultPlansAction(): Promise<{ success: boolean; seed
 
         revalidatePath('/subscription/studio');
         revalidatePath('/upgrade');
+        revalidateTag('plans', 'default'); // Invalidate plan cache for subscription-actions
 
         return { success: true, seeded };
     } catch (error: any) {
