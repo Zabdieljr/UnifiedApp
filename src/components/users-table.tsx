@@ -18,7 +18,7 @@ import { updateUserStatusAction } from '@/app/actions';
 import { useUser } from '@/firebase';
 import type { UserRecord } from 'firebase-admin/auth';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
-import { HelpCircle, ShieldAlert, ChevronDown, ChevronRight, MapPin, Leaf, Briefcase } from 'lucide-react';
+import { HelpCircle, ShieldAlert, ChevronDown, ChevronRight, MapPin, Leaf, Briefcase, Ghost } from 'lucide-react';
 import { Button } from './ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 
@@ -35,6 +35,7 @@ export interface UserData extends Partial<UserRecord> {
   suggestedRole?: string;
   suggestionReason?: string;
   securityFlag?: boolean;
+  hasAuthRecord?: boolean;
 }
 
 interface UsersTableProps {
@@ -164,6 +165,18 @@ export function UsersTable({ users }: UsersTableProps) {
                   <TableCell className="font-medium">
                     <div className='flex items-center gap-2'>
                       {user.displayName}
+                      {user.hasAuthRecord === false && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger>
+                              <Ghost className="h-4 w-4 text-amber-500" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>Firestore-only user — no Firebase Auth record.</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
                       {user.securityFlag && (
                         <TooltipProvider>
                           <Tooltip>
