@@ -18,6 +18,7 @@ import { MykywaLogo } from './icons';
 import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
 import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { useUser } from '@/firebase';
+import { useSubscription } from '@/context/subscription-context';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 
@@ -122,10 +123,15 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
   const pathname = usePathname();
   const { hasPermission, isLoading } = usePermissions();
   const { user } = useUser();
+  const { upgradesEnabled } = useSubscription();
   const totalUnreadCount = useTotalUnreadCount(user?.uid);
 
   // Helper to check if a link should be shown
   const shouldShowLink = (link: NavItem) => {
+    // Hide "Upgrade" link when upgrades are disabled
+    if (link.href === '/pricing' && link.label === 'Upgrade' && !upgradesEnabled) {
+      return false;
+    }
     if (link.alwaysShow) return true;
     if (!hasPermission(link.permission, 'view')) return false;
     if (deletePermissionRequired.includes(link.href)) {
