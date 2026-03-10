@@ -13,7 +13,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import {
-    SUBSCRIPTION_TIERS,
     PLATFORM_FEATURES,
     FEATURE_CATEGORIES,
     SubscriptionTierId,
@@ -41,6 +40,8 @@ interface FeatureAssignmentEditorProps {
     onOpenChange: (open: boolean) => void;
     tierId: SubscriptionTierId;
     tierName: string;
+    /** Plans loaded from Firestore — used for display (icons, names) */
+    plans?: Array<{ id: string; name: string; icon?: string }>;
     onSave?: (features: FeatureId[]) => void;
 }
 
@@ -49,6 +50,7 @@ export function FeatureAssignmentEditor({
     onOpenChange,
     tierId,
     tierName,
+    plans = [],
     onSave,
 }: FeatureAssignmentEditorProps) {
     const { toast } = useToast();
@@ -117,7 +119,7 @@ export function FeatureAssignmentEditor({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center">
-                            {SUBSCRIPTION_TIERS.find(t => t.id === tierId)?.icon}
+                            {plans.find(t => t.id === tierId)?.icon || '📦'}
                         </div>
                         Edit {tierName} Features
                     </DialogTitle>
@@ -226,7 +228,7 @@ export function FeatureAssignmentEditor({
                                                                                 <Info className="h-4 w-4 text-muted-foreground" />
                                                                             </TooltipTrigger>
                                                                             <TooltipContent>
-                                                                                <p>Default tier: {SUBSCRIPTION_TIERS.find(t => t.id === feature.requiredTier)?.name}</p>
+                                                                                <p>Default tier: {plans.find(t => t.id === feature.requiredTier)?.name || feature.requiredTier}</p>
                                                                             </TooltipContent>
                                                                         </Tooltip>
                                                                     </div>

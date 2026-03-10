@@ -32,7 +32,6 @@ import { format, differenceInDays } from 'date-fns';
 import Link from 'next/link';
 import {
     SubscriptionTierId,
-    getTierById,
     formatPrice,
 } from '@/types/subscription';
 
