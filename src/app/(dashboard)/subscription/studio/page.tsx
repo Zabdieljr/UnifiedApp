@@ -917,6 +917,7 @@ export default function SubscriptionStudioPage() {
                         onOpenChange={setShowFeatureEditor}
                         tierId={featureEditingTier.id}
                         tierName={featureEditingTier.name}
+                        plans={tiers}
                     />
                 )}
 
