@@ -1,0 +1,13 @@
+- [x] Review `docs/library/2026-04-06_Separate_Admin_Roles/plan.md`.
+- [x] Add `UserAnalysis`, `SecurityCenter`, and `Engagement` keys to the `RolePermissions` interface in `src/app/actions/role-constants.ts`.
+- [x] Incorporate the new keys into `DEFAULT_ROLES` in `src/app/actions/role-constants.ts`, aligning their default access to match exactly what each role currently has for the `Users` permission.
+- [x] Extract the `FEATURES` array from `create-role-dialog.tsx` into an exported `FEATURES_LIST` in `role-constants.ts`, appending the three new permissions.
+- [x] Update `src/app/(dashboard)/users/roles/page.tsx` matrix iterator:
+  - Replaced `Object.keys(role.permissions).filter(...)` with `FEATURES_LIST.map(...)`.
+  - Added `?? { view: false, edit: false, delete: false }` fallback for missing keys in old Firestore objects.
+- [x] Update `src/components/create-role-dialog.tsx` to utilize the new centralized `FEATURES_LIST` import instead of the localized list.
+- [x] Modify `src/components/dashboard-nav.tsx` Admin block:
+  - Changed `permission: 'Users'` to `permission: 'UserAnalysis'` for the User Analysis route.
+  - Changed `permission: 'Users'` to `permission: 'SecurityCenter'` for the Security Center route.
+  - Changed `permission: 'Users'` to `permission: 'Engagement'` for the Engagement route.
+- [x] Update documentation (`walkthrough.md`) with screenshots displaying the three new independent rows functional in the UI matrix.

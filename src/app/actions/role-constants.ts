@@ -60,6 +60,9 @@ export interface RolePermissions {
     // Admin Features
     CRM: Permission;
     Users: Permission;
+    UserAnalysis: Permission;   // User analytics & behaviour insights
+    SecurityCenter: Permission; // Security audit log & alerts
+    Engagement: Permission;     // Engagement & campaign tools
     Moderation: Permission;     // Reports & moderation queue
     Analytics: Permission;      // Dashboard analytics
     AI: Permission;             // AI features (Consultant, Feed Summary)
@@ -132,6 +135,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: fullAccess,
             CRM: fullAccess,
             Users: fullAccess,
+            UserAnalysis: fullAccess,
+            SecurityCenter: fullAccess,
+            Engagement: fullAccess,
             Moderation: fullAccess,
             Analytics: fullAccess,
             AI: fullAccess,
@@ -174,6 +180,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: viewEdit,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: viewEdit,
             Analytics: viewOnly,
             AI: viewOnly,
@@ -216,6 +225,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: fullAccess,
             Analytics: noAccess,
             AI: viewOnly,
@@ -258,6 +270,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: noAccess,
             AI: viewOnly,
@@ -300,6 +315,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: noAccess,
             AI: viewOnly,
@@ -342,6 +360,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: fullAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: viewOnly,
             AI: noAccess,
@@ -387,6 +408,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: noAccess,
             AI: noAccess,
@@ -399,4 +423,54 @@ export const DEFAULT_ROLES: Role[] = [
             communityActions: noCommunityActions,
         },
     },
+];
+
+// Centralized ordered list of all feature permission keys (excludes communityActions).
+// Used by role UI components to ensure every feature is always rendered as a row,
+// even when a Firestore role document is missing newly-added keys.
+export const FEATURES_LIST: (keyof Omit<RolePermissions, 'communityActions'>)[] = [
+    // Core
+    'Dashboard',
+    'Settings',
+    // Community & Social
+    'Community',
+    'Messages',
+    'Notifications',
+    'Bookmarks',
+    'Members',
+    // Content Management
+    'Contents',
+    'Topics',
+    'Media',
+    // Live Features
+    'LiveStreaming',
+    'VideoCalls',
+    'Rooms',
+    // Learning & Commerce
+    'MyPlan',
+    'ChatBox',
+    'Academy',
+    'Library',
+    'Shop',
+    'Credits',
+    // Agricultural
+    'Moon Phase',
+    'Pests',
+    'Pest ID',
+    'Consultations',
+    'Advisors',
+    'Sponsors',
+    // Admin
+    'CRM',
+    'Users',
+    'UserAnalysis',
+    'SecurityCenter',
+    'Engagement',
+    'Moderation',
+    'Analytics',
+    'AI',
+    'InstantCall',
+    'Branding',
+    'LegalStudio',
+    'Billing',
 ];
