@@ -19,7 +19,7 @@ export default async function ContentCategoriesPage() {
             <div className='flex items-center gap-4'>
                 <Link href="/contents">
                     <Button variant="outline">
-                        &larr; Back to Contents
+                        &larr; Back to Content
                     </Button>
                 </Link>
                 <h1 className="text-2xl font-bold">Manage Content Categories</h1>

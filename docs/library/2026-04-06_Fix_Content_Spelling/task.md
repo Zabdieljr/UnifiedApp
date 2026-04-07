@@ -1,0 +1,6 @@
+- [x] Read `docs/library/2026-04-06_Fix_Content_Spelling/plan.md` to understand the goal.
+- [x] In `src/components/dashboard-nav.tsx`, update the label under Creator Studio from `'Contents'` to `'Content'`.
+- [x] In `src/app/(dashboard)/contents/page.tsx`, update the `<CardTitle>` from `CONTENTS` to `CONTENT`.
+- [x] Verify that no other prominent UI labels say 'Contents' in the module.
+  - Also fixed "← Back to Contents" in `contents/types/page.tsx` and `contents/categories/page.tsx`.
+- [x] Update `walkthrough.md` in the library once completed with screenshots.
