@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { useFirebase } from '@/firebase/provider';
 import { useRole } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
 import { ParticlesEffect, WavesEffect, AuroraEffect, SpotlightEffect } from '@/components/academy/library/effects';
 
 /**
@@ -48,6 +49,12 @@ export default function DocumentLandingPage() {
     const router = useRouter();
     const { user } = useFirebase();
     const { userRole } = useRole();
+    const { toast } = useToast();
+
+    const handleShare = async () => {
+        await navigator.clipboard.writeText(window.location.href);
+        toast({ title: 'Link copied!', description: 'Share link copied to clipboard.' });
+    };
     const documentId = params.documentId as string;
 
     const [document, setDocument] = useState<LibraryDocument | null>(null);
@@ -306,8 +313,8 @@ export default function DocumentLandingPage() {
                             )}
                             <Button
                                 size="lg"
-                                variant="outline"
-                                className="rounded-full px-6 h-14 text-lg border-white/30 text-white hover:bg-white/10 gap-2"
+                                onClick={handleShare}
+                                className="rounded-full px-6 h-14 text-lg bg-transparent border border-white/30 text-white hover:bg-white/10 gap-2"
                             >
                                 <Share2 className="w-5 h-5" />
                                 Share
