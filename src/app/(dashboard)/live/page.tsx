@@ -41,7 +41,7 @@ function GoLiveButton({ onClick }: { onClick: () => void }) {
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={onClick}
-            className="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white font-semibold shadow-2xl shadow-red-500/30"
+            className="fixed bottom-6 left-6 z-40 flex items-center gap-2 px-6 py-3 rounded-full bg-gradient-to-r from-red-500 to-rose-600 text-white font-semibold shadow-2xl shadow-red-500/30"
         >
             <motion.span
                 animate={{ scale: [1, 1.2, 1] }}
