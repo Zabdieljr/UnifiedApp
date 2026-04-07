@@ -28,7 +28,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Plus, Shield } from 'lucide-react';
 import { createRoleAction, RolePermissions } from '@/app/actions/role-actions';
-import { DEFAULT_ROLES, CommunityActions, Permission, FEATURES_LIST_LIST } from '@/app/actions/role-constants';
+import { DEFAULT_ROLES, CommunityActions, Permission, FEATURES_LIST } from '@/app/actions/role-constants';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
