@@ -42,6 +42,7 @@ import { Progress } from '@/components/ui/progress';
 import type { ShippingAddress } from '@/lib/shop/products';
 import { getActiveDisclaimersAction } from '@/app/actions/disclaimer-actions';
 import { getUserConsentsAction } from '@/app/actions/consent-actions';
+import { useFeatureAccess } from '@/hooks/use-permissions';
 
 // Profile form schema
 const profileFormSchema = z.object({
@@ -308,6 +309,7 @@ function LegalAgreementsSection() {
 
 export default function SettingsPage() {
   const { user, isUserLoading, userRole } = useUser();
+  const { canEdit } = useFeatureAccess('Settings');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
@@ -947,7 +949,7 @@ export default function SettingsPage() {
                   <CardFooter className="border-t px-6 py-4">
                     <Button
                       type="submit"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || !canEdit}
                       className="h-12 px-8 rounded-xl bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700"
                     >
                       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -1076,6 +1078,7 @@ export default function SettingsPage() {
                     onClick={() => setIsAddingAddress(!isAddingAddress)}
                     size="sm"
                     className="rounded-xl"
+                    disabled={!canEdit}
                   >
                     <Plus className="mr-2 h-4 w-4" />
                     Add New
@@ -1138,7 +1141,7 @@ export default function SettingsPage() {
                         </CardContent>
                         <CardFooter className="flex justify-end gap-2 pt-0">
                           <Button type="button" variant="ghost" onClick={() => setIsAddingAddress(false)}>Cancel</Button>
-                          <Button type="submit" disabled={isSubmitting} className="rounded-xl">
+                          <Button type="submit" disabled={isSubmitting || !canEdit} className="rounded-xl">
                             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                             Save Address
                           </Button>
@@ -1271,7 +1274,7 @@ export default function SettingsPage() {
                   <CardFooter className="border-t px-6 py-4">
                     <Button
                       type="submit"
-                      disabled={isSubmitting}
+                      disabled={isSubmitting || !canEdit}
                       className="h-12 px-8 rounded-xl"
                     >
                       {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

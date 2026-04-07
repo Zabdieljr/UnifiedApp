@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import { LibraryDocument, getGradientPreset, CardEffect } from '@/types/library';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +10,9 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
+import { useFirebase } from '@/firebase/provider';
+import { addBookmarkAction, removeBookmarkAction, getBookmarksAction, isBookmarkedAction } from '@/app/actions/bookmark-actions';
+import { useToast } from '@/hooks/use-toast';
 
 interface DocumentCardProps {
     document: LibraryDocument;
@@ -20,6 +24,66 @@ interface DocumentCardProps {
  * Now with dynamic gradients from presets, card effects, and access badges
  */
 export function DocumentCard({ document, priority = false }: DocumentCardProps) {
+    const { user } = useFirebase();
+    const { toast } = useToast();
+    const [isBookmarked, setIsBookmarked] = useState(false);
+    const [bookmarkDocId, setBookmarkDocId] = useState<string | null>(null);
+    const [isBookmarkLoading, setIsBookmarkLoading] = useState(false);
+
+    const documentUrl = `/academy/library/${document.id}`;
+
+    useEffect(() => {
+        if (!user) return;
+        isBookmarkedAction(user.uid, documentUrl).then(setIsBookmarked);
+    }, [user, documentUrl]);
+
+    const handleBookmarkToggle = async (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!user || isBookmarkLoading) return;
+
+        setIsBookmarkLoading(true);
+        try {
+            if (isBookmarked) {
+                let docId = bookmarkDocId;
+                if (!docId) {
+                    const bookmarks = await getBookmarksAction(user.uid);
+                    const match = bookmarks.find(b => b.url === documentUrl);
+                    docId = match?.id ?? null;
+                }
+                if (!docId) {
+                    toast({ variant: 'destructive', title: 'Error', description: 'Could not find bookmark.' });
+                    return;
+                }
+                const result = await removeBookmarkAction(user.uid, docId);
+                if (result.success) {
+                    setIsBookmarked(false);
+                    setBookmarkDocId(null);
+                    toast({ title: 'Bookmark removed' });
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: result.error });
+                }
+            } else {
+                const result = await addBookmarkAction(user.uid, {
+                    type: 'post',
+                    title: document.title,
+                    subtitle: document.description,
+                    imageUrl: document.thumbnailUrl,
+                    url: documentUrl,
+                });
+                if (result.success) {
+                    setIsBookmarked(true);
+                    setBookmarkDocId(result.bookmarkId ?? null);
+                    toast({ title: 'Bookmarked!', description: 'Saved to your bookmarks.' });
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: result.error });
+                }
+            }
+        } finally {
+            setIsBookmarkLoading(false);
+        }
+    };
+
     const formatFileSize = (bytes?: number) => {
         if (!bytes) return '';
         const mb = bytes / (1024 * 1024);
@@ -197,7 +261,21 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
                                 </>
                             )}
                         </div>
-                        <Bookmark className="w-4 h-4 text-muted-foreground/50 group-hover:text-primary transition-colors" />
+                        <button
+                            onClick={handleBookmarkToggle}
+                            disabled={isBookmarkLoading}
+                            className="p-1 rounded-md hover:bg-muted transition-colors disabled:opacity-50"
+                            aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
+                        >
+                            <Bookmark
+                                className={cn(
+                                    "w-4 h-4 transition-colors",
+                                    isBookmarked
+                                        ? "fill-primary text-primary"
+                                        : "text-muted-foreground/50 group-hover:text-primary"
+                                )}
+                            />
+                        </button>
                     </CardFooter>
                 </Card>
             </Link>

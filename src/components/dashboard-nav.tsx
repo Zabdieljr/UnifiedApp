@@ -80,7 +80,7 @@ const navGroups: NavGroup[] = [
       { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' },
       { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Analytics' },
       { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
-      { href: '/contents', label: 'Contents', icon: FileText, permission: 'Contents' },
+      { href: '/contents', label: 'Content', icon: FileText, permission: 'Contents' },
       { href: '/media', label: 'Media', icon: Image, permission: 'Media' },
     ]
   },
