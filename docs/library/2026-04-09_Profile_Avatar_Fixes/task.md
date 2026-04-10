@@ -1,0 +1,6 @@
+- `[x]` **Validation Handlers**: Added client-side validation in `handleFileSelect` — checks type (JPG/PNG/WEBP) and size (≤5MB) before upload, shows destructive toast on failure.
+- `[x]` **UI Instructions**: Added `"JPG, PNG, WEBP · Max 5 MB"` hint text below the avatar circle in the hero header.
+- `[x]` **Avatar Centering Design**: Added `object-center` alongside existing `object-cover` on `AvatarImage`.
+- `[x]` **Global Navbar Syncing**: After successful upload, calls `updateProfile(user, { photoURL })` from Firebase client SDK — this fires `onAuthStateChanged`, causing all consumers (header `AvatarWithStatus`, etc.) to re-render with the new photo immediately.
+- `[x]` **Server-Side Action Review**: `updateUserAvatarAction` is robust — verifies token, uploads file, updates both Firebase Auth and Firestore, returns `{ success: true, photoURL }`. No changes needed.
+- `[ ]` **Final QA**: Manually test the upload flow with both valid/invalid files, ensuring the toast notifications fire correctly and the UI behaves seamlessly.

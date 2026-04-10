@@ -35,7 +35,7 @@ import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RouteGuard } from '@/components/auth/route-guard';
-import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { EmailAuthProvider, reauthenticateWithCredential, updateProfile } from 'firebase/auth';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -443,6 +443,13 @@ export default function SettingsPage() {
         throw new Error(result.error);
       }
 
+      // Propagate new photoURL to the Firebase Auth client state so all
+      // consumers (header avatar, etc.) update immediately without a reload.
+      if (result.photoURL) {
+        await updateProfile(user, { photoURL: result.photoURL });
+        setAvatarPreview(result.photoURL);
+      }
+
       toast({
         title: '📸 Looking Good!',
         description: 'Your avatar has been updated.',
@@ -457,12 +464,27 @@ export default function SettingsPage() {
     }
   };
 
+  const AVATAR_MAX_SIZE = 5 * 1024 * 1024; // 5 MB
+  const AVATAR_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setAvatarPreview(URL.createObjectURL(file));
-      handleAvatarUpload(file);
+    if (!file) return;
+
+    if (!AVATAR_ALLOWED_TYPES.includes(file.type)) {
+      toast({ variant: 'destructive', title: 'Invalid file type', description: 'Please upload a JPG, PNG, or WEBP image.' });
+      if (avatarFileRef.current) avatarFileRef.current.value = '';
+      return;
     }
+
+    if (file.size > AVATAR_MAX_SIZE) {
+      toast({ variant: 'destructive', title: 'File too large', description: 'Image must be under 5 MB.' });
+      if (avatarFileRef.current) avatarFileRef.current.value = '';
+      return;
+    }
+
+    setAvatarPreview(URL.createObjectURL(file));
+    handleAvatarUpload(file);
   };
 
   // Profile submit handler
@@ -667,7 +689,7 @@ export default function SettingsPage() {
               <div className="absolute -inset-1 bg-gradient-to-r from-pink-500 to-violet-500 rounded-full blur opacity-75 group-hover:opacity-100 transition" />
               <div className="relative">
                 <Avatar className="h-28 w-28 ring-4 ring-white/20">
-                  <AvatarImage src={avatarPreview || ''} alt="Avatar" className="object-cover" />
+                  <AvatarImage src={avatarPreview || ''} alt="Avatar" className="object-cover object-center" />
                   <AvatarFallback className="text-3xl bg-white/10 text-white">
                     {user?.displayName?.charAt(0) || 'U'}
                   </AvatarFallback>
@@ -693,6 +715,9 @@ export default function SettingsPage() {
                   </div>
                 )}
               </div>
+              <p className="text-center text-white/50 text-xs mt-2">
+                JPG, PNG, WEBP · Max 5 MB
+              </p>
             </div>
 
             {/* User Info */}
