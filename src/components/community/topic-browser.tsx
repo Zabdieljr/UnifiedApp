@@ -21,6 +21,12 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 // Topic icons with gradient colors
 const topicConfig: { [key: string]: { icon: React.ElementType; gradient: string } } = {
@@ -204,16 +210,53 @@ export function TopicBrowser({ action }: { action?: React.ReactNode }) {
             <div className="h-6 w-px bg-gradient-to-b from-transparent via-muted-foreground/30 to-transparent mx-2 shrink-0" />
           )}
 
-          {/* Child topics */}
-          {childrenOfCurrent.map((topic, index) => (
-            <TopicPill
-              key={topic.id}
-              topic={topic}
-              isSelected={false}
-              onClick={() => handleTopicSelect(topic.id)}
-              variant="child"
-            />
-          ))}
+          {/* Child topics — limit to MAX_VISIBLE, overflow in dropdown */}
+          {(() => {
+            const MAX_VISIBLE = 4;
+            const visibleTopics = childrenOfCurrent.slice(0, MAX_VISIBLE);
+            const overflowTopics = childrenOfCurrent.slice(MAX_VISIBLE);
+            return (
+              <>
+                {visibleTopics.map((topic) => (
+                  <TopicPill
+                    key={topic.id}
+                    topic={topic}
+                    isSelected={false}
+                    onClick={() => handleTopicSelect(topic.id)}
+                    variant="child"
+                  />
+                ))}
+                {overflowTopics.length > 0 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className={cn(
+                        "flex items-center gap-1.5 px-4 py-2 rounded-full font-medium text-sm transition-all duration-300 shrink-0",
+                        "bg-background/80 border border-muted-foreground/20",
+                        "hover:scale-105 hover:border-primary/40 hover:bg-muted/50 active:scale-95"
+                      )}>
+                        <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                        +{overflowTopics.length} More
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="min-w-[160px]">
+                      {overflowTopics.map((topic) => {
+                        const title = 'title' in topic ? topic.title : topic.name;
+                        return (
+                          <DropdownMenuItem
+                            key={topic.id}
+                            onClick={() => handleTopicSelect(topic.id)}
+                            className="cursor-pointer"
+                          >
+                            {title}
+                          </DropdownMenuItem>
+                        );
+                      })}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </>
+            );
+          })()}
         </div>
         <ScrollBar orientation="horizontal" className="invisible" />
       </ScrollArea>
