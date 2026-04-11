@@ -95,6 +95,7 @@ const navGroups: NavGroup[] = [
       { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Engagement' },
       { href: '/admin/legal', label: 'Legal Studio', icon: Scale, permission: 'LegalStudio' },
       { href: '/admin/billing', label: 'Billing', icon: Receipt, permission: 'Billing' },
+      { href: '/admin/investors', label: 'Investors Admin', icon: TrendingUp, permission: 'Billing' },
       { href: '/test-call', label: 'Instant Call', icon: Video, permission: 'InstantCall' },
     ]
   },
