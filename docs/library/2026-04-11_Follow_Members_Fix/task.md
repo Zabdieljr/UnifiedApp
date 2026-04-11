@@ -1,0 +1,5 @@
+- [x] Refactor `handleFollow` in `src/components/community/author-profile-card.tsx` to use `followUserAction` and `unfollowUserAction` instead of direct `updateDoc` calls.
+- [x] Refactor `handleFollow` in `src/app/(dashboard)/members/page.tsx` to use `followUserAction` and `unfollowUserAction` instead of direct `updateDoc` calls.
+- [x] Ensure optimistic UI updates are retained (e.g. `setFollowingIds` in the members directory and `toggleOptimisticFollow` in the profile card).
+- [ ] Test the follow and unfollow functionality locally by following/unfollowing via both the Members directory and the Author Profile hover card.
+- [x] Create walkthrough documenting the fix for future reference.

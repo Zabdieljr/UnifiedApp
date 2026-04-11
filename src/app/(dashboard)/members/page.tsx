@@ -15,8 +15,8 @@ import { Separator } from '@/components/ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useUser } from '@/firebase';
 import { useChatStore } from '@/hooks/use-chat-store';
-import { doc, updateDoc, arrayUnion, arrayRemove, increment, collection, addDoc, serverTimestamp as fsServerTimestamp } from 'firebase/firestore';
-import { useFirestore, useRTDB } from '@/firebase';
+import { useRTDB } from '@/firebase';
+import { followUserAction, unfollowUserAction } from '@/app/actions/user-actions';
 import {
     Users,
     UserCheck,
@@ -31,7 +31,6 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 export default function MembersDirectoryPage() {
     const { user } = useUser();
-    const firestore = useFirestore();
     const rtdb = useRTDB();
     const router = useRouter();
     const { toast } = useToast();
@@ -68,7 +67,7 @@ export default function MembersDirectoryPage() {
 
     // Handle follow/unfollow
     const handleFollow = useCallback(async (memberId: string) => {
-        if (!user || !firestore) {
+        if (!user) {
             toast({
                 variant: 'destructive',
                 title: 'Sign in required',
@@ -91,22 +90,13 @@ export default function MembersDirectoryPage() {
         });
 
         try {
-            const currentUserRef = doc(firestore, `users/${user.uid}`);
-            const targetUserRef = doc(firestore, `users/${memberId}`);
-
             if (isFollowing) {
-                await updateDoc(currentUserRef, { following: arrayRemove(memberId) });
-                await updateDoc(targetUserRef, {
-                    followers: arrayRemove(user.uid),
-                    followersCount: increment(-1)
-                });
+                const result = await unfollowUserAction(user.uid, memberId);
+                if (result?.error) throw new Error(result.error);
                 toast({ title: 'Unfollowed', duration: 2000 });
             } else {
-                await updateDoc(currentUserRef, { following: arrayUnion(memberId) });
-                await updateDoc(targetUserRef, {
-                    followers: arrayUnion(user.uid),
-                    followersCount: increment(1)
-                });
+                const result = await followUserAction(user.uid, memberId);
+                if (result?.error) throw new Error(result.error);
 
                 // Send follow notification to the target user
                 createNotificationAction({
@@ -143,7 +133,7 @@ export default function MembersDirectoryPage() {
                 description: 'Failed to update follow status.',
             });
         }
-    }, [user, firestore, followingIds, toast, router]);
+    }, [user, followingIds, toast]);
 
     // Handle message - opens Quick Intro dialog
     const handleMessage = useCallback(async (memberId: string) => {
