@@ -2,8 +2,8 @@
 'use client';
 
 import { useState, useOptimistic, startTransition } from 'react';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, setDoc, deleteDoc, getDoc, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
+import { useUser } from '@/firebase';
+import { followUserAction, unfollowUserAction } from '@/app/actions/user-actions';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -153,7 +153,6 @@ export function AuthorProfileCard({
     showInlineActions = true
 }: AuthorProfileCardProps) {
     const { user } = useUser();
-    const firestore = useFirestore();
     const { toast } = useToast();
     const [isLoading, setIsLoading] = useState(false);
     const [isFollowing, setIsFollowing] = useState(initialIsFollowing);
@@ -189,8 +188,6 @@ export function AuthorProfileCard({
             return;
         }
 
-        if (!firestore) return;
-
         // Optimistic update
         startTransition(() => {
             toggleOptimisticFollow(null);
@@ -199,19 +196,9 @@ export function AuthorProfileCard({
         setIsLoading(true);
 
         try {
-            const currentUserRef = doc(firestore, `users/${user.uid}`);
-            const authorRef = doc(firestore, `users/${authorId}`);
-
             if (optimisticFollowing) {
-                // Unfollow
-                await updateDoc(currentUserRef, {
-                    following: arrayRemove(authorId),
-                    followingCount: increment(-1)
-                });
-                await updateDoc(authorRef, {
-                    followers: arrayRemove(user.uid),
-                    followersCount: increment(-1)
-                });
+                const result = await unfollowUserAction(user.uid, authorId);
+                if (result?.error) throw new Error(result.error);
                 setIsFollowing(false);
                 toast({
                     title: '👋 Unfollowed',
@@ -219,15 +206,8 @@ export function AuthorProfileCard({
                     duration: 2000,
                 });
             } else {
-                // Follow
-                await updateDoc(currentUserRef, {
-                    following: arrayUnion(authorId),
-                    followingCount: increment(1)
-                });
-                await updateDoc(authorRef, {
-                    followers: arrayUnion(user.uid),
-                    followersCount: increment(1)
-                });
+                const result = await followUserAction(user.uid, authorId);
+                if (result?.error) throw new Error(result.error);
                 setIsFollowing(true);
                 toast({
                     title: '🎉 Following!',
