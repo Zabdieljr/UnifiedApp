@@ -6,4 +6,4 @@
 - [x] Build the Payment History list/table.
 - [x] Build the Project Status Dashboard (Frontend & Mobile phases).
 - [x] Add the Investment Rules & Terms documentation section.
-- [ ] Test role enforcement by switching between standard user and investor accounts.
+- [x] Test role enforcement by switching between standard user and investor accounts.
