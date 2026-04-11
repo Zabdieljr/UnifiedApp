@@ -1,8 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useUser, useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { useUser } from '@/firebase';
 import { motion } from 'framer-motion';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { Badge } from '@/components/ui/badge';
@@ -22,78 +21,44 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import {
+    getInvestorProfileAction,
+    getHubSettingsAction,
+    type InvestorProfile,
+    type ProjectPhase,
+    type InvestmentTerm,
+} from '@/app/actions/investor-actions';
 
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-interface InvestorProfile {
-    investorName: string;
-    sharesOwned: number;
-    shareValueCOP: number;
-    investmentStartDate: string; // ISO date string
-    certificateNumber: string;
-    payments: Payment[];
-}
-
-interface Payment {
-    id: string;
-    date: string;
-    shares: number;
-    amountCOP: number;
-    status: 'confirmed' | 'pending' | 'processing';
-    description: string;
-}
-
-// ─── Placeholder / demo data (replace with Firestore fetch) ──────────────────
-// Firestore schema: investorProfiles/{userId}
+// ─── Static fallbacks ─────────────────────────────────────────────────────────
 
 const DEMO_PROFILE: InvestorProfile = {
     investorName: 'Investor',
-    sharesOwned: 12,
+    sharesOwned: 0,
     shareValueCOP: 500_000,
-    investmentStartDate: '2025-10-01',
-    certificateNumber: 'PSN-2025-001',
-    payments: [
-        { id: '1', date: '2026-04-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — April 2026' },
-        { id: '2', date: '2026-03-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — March 2026' },
-        { id: '3', date: '2026-02-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — February 2026' },
-        { id: '4', date: '2026-01-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — January 2026' },
-        { id: '5', date: '2025-12-01', shares: 2, amountCOP: 1_000_000, status: 'confirmed', description: 'Monthly share purchase — December 2025' },
-        { id: '6', date: '2025-11-01', shares: 3, amountCOP: 1_500_000, status: 'confirmed', description: 'Initial investment — November 2025' },
-        { id: '7', date: '2025-10-01', shares: 3, amountCOP: 1_500_000, status: 'confirmed', description: 'Initial investment — October 2025' },
-    ],
+    investmentStartDate: new Date().toISOString().split('T')[0],
+    certificateNumber: 'PSN-2026-001',
+    payments: [],
 };
 
-// ─── Project phases ───────────────────────────────────────────────────────────
-
-const PROJECT_PHASES: {
-    id: string;
-    phase: string;
-    description: string;
-    track: 'frontend' | 'mobile';
-    status: 'complete' | 'active' | 'upcoming';
-    completedAt?: string;
-    eta?: string;
-}[] = [
-    { id: 'fe-1', track: 'frontend', phase: 'Foundation', description: 'Auth system, role-based access, core layout, Firestore schema design', status: 'complete', completedAt: 'Nov 2025' },
-    { id: 'fe-2', track: 'frontend', phase: 'Community Platform', description: 'Posts, comments, reactions, topics, member directory, follow system', status: 'complete', completedAt: 'Jan 2026' },
-    { id: 'fe-3', track: 'frontend', phase: 'Commerce & Academy', description: 'Shop, credits, subscription plans, Academy library with PDF viewer', status: 'complete', completedAt: 'Mar 2026' },
-    { id: 'fe-4', track: 'frontend', phase: 'Live & Real-time', description: 'Live streaming, audio rooms, video consultations, real-time chat', status: 'active', eta: 'May 2026' },
-    { id: 'fe-5', track: 'frontend', phase: 'AI & Analytics', description: 'AI consultant, feed summaries, analytics dashboards, CRM integration', status: 'upcoming', eta: 'Jul 2026' },
-    { id: 'mob-1', track: 'mobile', phase: 'Core App', description: 'Authentication, navigation shell, community feed, member profiles', status: 'complete', completedAt: 'Feb 2026' },
-    { id: 'mob-2', track: 'mobile', phase: 'Notifications & Chat', description: 'Push notifications, in-app messaging, real-time status indicators', status: 'active', eta: 'May 2026' },
-    { id: 'mob-3', track: 'mobile', phase: 'Commerce Integration', description: 'Shop, cart, order history, credits wallet, subscription management', status: 'upcoming', eta: 'Jun 2026' },
-    { id: 'mob-4', track: 'mobile', phase: 'Live & Media', description: 'Live stream viewer, video calls, audio rooms, media gallery', status: 'upcoming', eta: 'Aug 2026' },
+const DEFAULT_PHASES: ProjectPhase[] = [
+    { id: 'fe-1', track: 'frontend', phase: 'Foundation', description: 'Auth system, role-based access, core layout, Firestore schema design', status: 'complete', completedAt: 'Nov 2025', sortOrder: 1 },
+    { id: 'fe-2', track: 'frontend', phase: 'Community Platform', description: 'Posts, comments, reactions, topics, member directory, follow system', status: 'complete', completedAt: 'Jan 2026', sortOrder: 2 },
+    { id: 'fe-3', track: 'frontend', phase: 'Commerce & Academy', description: 'Shop, credits, subscription plans, Academy library with PDF viewer', status: 'complete', completedAt: 'Mar 2026', sortOrder: 3 },
+    { id: 'fe-4', track: 'frontend', phase: 'Live & Real-time', description: 'Live streaming, audio rooms, video consultations, real-time chat', status: 'active', eta: 'May 2026', sortOrder: 4 },
+    { id: 'fe-5', track: 'frontend', phase: 'AI & Analytics', description: 'AI consultant, feed summaries, analytics dashboards, CRM integration', status: 'upcoming', eta: 'Jul 2026', sortOrder: 5 },
+    { id: 'mob-1', track: 'mobile', phase: 'Core App', description: 'Authentication, navigation shell, community feed, member profiles', status: 'complete', completedAt: 'Feb 2026', sortOrder: 6 },
+    { id: 'mob-2', track: 'mobile', phase: 'Notifications & Chat', description: 'Push notifications, in-app messaging, real-time status indicators', status: 'active', eta: 'May 2026', sortOrder: 7 },
+    { id: 'mob-3', track: 'mobile', phase: 'Commerce Integration', description: 'Shop, cart, order history, credits wallet, subscription management', status: 'upcoming', eta: 'Jun 2026', sortOrder: 8 },
+    { id: 'mob-4', track: 'mobile', phase: 'Live & Media', description: 'Live stream viewer, video calls, audio rooms, media gallery', status: 'upcoming', eta: 'Aug 2026', sortOrder: 9 },
 ];
 
-// ─── Investment Terms ─────────────────────────────────────────────────────────
-
-const TERMS = [
-    { title: 'Share Structure', body: 'Each share represents a fixed equity unit in the project with a nominal value of COP $500,000. Shares are non-transferable without written consent from all founding partners.' },
-    { title: 'Monthly Contribution', body: 'The minimum monthly contribution is one (1) share per month. Additional shares may be purchased in the same cycle upon mutual agreement.' },
-    { title: 'Revenue Distribution', body: 'Net profits are distributed proportionally to share ownership on a quarterly basis, following a 90-day reconciliation period after each quarter close.' },
-    { title: 'Governance Rights', body: 'Each share carries one vote on major project decisions, including product pivots, partnership agreements, and equity restructuring.' },
-    { title: 'Buyback Clause', body: 'Either party may initiate a share buyback at the then-current agreed valuation with 60 days written notice. Buyback price is determined by an independent audit if parties cannot agree.' },
-    { title: 'Confidentiality', body: 'All financial details, source code, business strategies, and user data shared within this hub are strictly confidential and governed by the signed NDA.' },
+const DEFAULT_TERMS: InvestmentTerm[] = [
+    { id: 't1', title: 'Share Structure', body: 'Each share represents a fixed equity unit in the project with a nominal value of COP $500,000. Shares are non-transferable without written consent from all founding partners.' },
+    { id: 't2', title: 'Monthly Contribution', body: 'The minimum monthly contribution is one (1) share per month. Additional shares may be purchased in the same cycle upon mutual agreement.' },
+    { id: 't3', title: 'Revenue Distribution', body: 'Net profits are distributed proportionally to share ownership on a quarterly basis, following a 90-day reconciliation period after each quarter close.' },
+    { id: 't4', title: 'Governance Rights', body: 'Each share carries one vote on major project decisions, including product pivots, partnership agreements, and equity restructuring.' },
+    { id: 't5', title: 'Buyback Clause', body: 'Either party may initiate a share buyback at the then-current agreed valuation with 60 days written notice. Buyback price is determined by an independent audit if parties cannot agree.' },
+    { id: 't6', title: 'Confidentiality', body: 'All financial details, source code, business strategies, and user data shared within this hub are strictly confidential and governed by the signed NDA.' },
 ];
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -230,9 +195,9 @@ function StatusIcon({ status }: { status: 'complete' | 'active' | 'upcoming' }) 
     return <Circle className="h-5 w-5 text-muted-foreground/30 flex-shrink-0" />;
 }
 
-function PhaseTrack({ track, label, color }: { track: 'frontend' | 'mobile'; label: string; color: string }) {
-    const phases = PROJECT_PHASES.filter(p => p.track === track);
-    const complete = phases.filter(p => p.status === 'complete').length;
+function PhaseTrack({ track, label, color, allPhases }: { track: 'frontend' | 'mobile'; label: string; color: string; allPhases: ProjectPhase[] }) {
+    const phases = allPhases.filter((p: ProjectPhase) => p.track === track).sort((a: ProjectPhase, b: ProjectPhase) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const complete = phases.filter((p: ProjectPhase) => p.status === 'complete').length;
     const pct = Math.round((complete / phases.length) * 100);
 
     return (
@@ -299,35 +264,38 @@ function PhaseTrack({ track, label, color }: { track: 'frontend' | 'mobile'; lab
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 function InvestorsContent() {
-    const { user, userRole } = useUser();
-    const firestore = useFirestore();
+    const { user } = useUser();
     const [profile, setProfile] = useState<InvestorProfile | null>(null);
+    const [phases, setPhases] = useState<ProjectPhase[]>(DEFAULT_PHASES);
+    const [terms, setTerms] = useState<InvestmentTerm[]>(DEFAULT_TERMS);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
-        if (!user || !firestore) return;
+        if (!user) return;
 
-        const fetchProfile = async () => {
-            try {
-                const snap = await getDoc(doc(firestore, `investorProfiles/${user.uid}`));
-                if (snap.exists()) {
-                    setProfile(snap.data() as InvestorProfile);
-                } else {
-                    // Fall back to demo data with real name
-                    setProfile({
-                        ...DEMO_PROFILE,
-                        investorName: user.displayName || 'Valued Investor',
-                    });
-                }
-            } catch {
-                setProfile({ ...DEMO_PROFILE, investorName: user.displayName || 'Valued Investor' });
-            } finally {
-                setIsLoading(false);
+        const fetchAll = async () => {
+            const [profileRes, settingsRes] = await Promise.all([
+                getInvestorProfileAction(user.uid),
+                getHubSettingsAction(),
+            ]);
+
+            setProfile(profileRes.profile
+                ? { ...profileRes.profile, investorName: profileRes.profile.investorName || user.displayName || 'Valued Investor' }
+                : { ...DEMO_PROFILE, investorName: user.displayName || 'Valued Investor' }
+            );
+
+            if (settingsRes.settings?.projectPhases?.length) {
+                setPhases(settingsRes.settings.projectPhases);
             }
+            if (settingsRes.settings?.terms?.length) {
+                setTerms(settingsRes.settings.terms);
+            }
+
+            setIsLoading(false);
         };
 
-        fetchProfile();
-    }, [user, firestore]);
+        fetchAll();
+    }, [user]);
 
     if (isLoading) {
         return (
@@ -490,6 +458,7 @@ function InvestorsContent() {
                                 track={track}
                                 label={track === 'frontend' ? 'Web Platform' : 'Mobile App'}
                                 color={track === 'frontend' ? 'bg-blue-500' : 'bg-emerald-500'}
+                                allPhases={phases}
                             />
                         </motion.div>
                     ))}
@@ -517,13 +486,13 @@ function InvestorsContent() {
                             <p className="text-xs text-muted-foreground">Premium Select Naturals S.A.S. · Effective Oct 2025</p>
                         </div>
                     </div>
-                    {TERMS.map((term, i) => (
-                        <div key={term.title}>
+                    {terms.map((term: InvestmentTerm, i: number) => (
+                        <div key={term.id}>
                             <div className="py-4">
                                 <p className="text-sm font-semibold mb-1">{i + 1}. {term.title}</p>
                                 <p className="text-sm text-muted-foreground leading-relaxed">{term.body}</p>
                             </div>
-                            {i < TERMS.length - 1 && <Separator />}
+                            {i < terms.length - 1 && <Separator />}
                         </div>
                     ))}
                     <div className="pt-4 border-t mt-2">

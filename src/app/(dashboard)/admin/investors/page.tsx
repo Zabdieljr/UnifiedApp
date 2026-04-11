@@ -1,0 +1,650 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useUser } from '@/firebase';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Separator } from '@/components/ui/separator';
+import { useToast } from '@/hooks/use-toast';
+import { motion, AnimatePresence } from 'framer-motion';
+import { format } from 'date-fns';
+import {
+    TrendingUp,
+    Plus,
+    Trash2,
+    Save,
+    Loader2,
+    RefreshCw,
+    CheckCircle2,
+    Clock,
+    Circle,
+    AlertCircle,
+    GripVertical,
+    FileText,
+    BarChart3,
+    DollarSign,
+    Users,
+    Pencil,
+    X,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import {
+    getInvestorListAction,
+    getInvestorProfileAction,
+    savePaymentAction,
+    deletePaymentAction,
+    updateInvestorMetaAction,
+    getHubSettingsAction,
+    saveProjectPhasesAction,
+    saveTermsAction,
+    type InvestorUser,
+    type InvestorProfile,
+    type InvestorPayment,
+    type ProjectPhase,
+    type InvestmentTerm,
+    type HubSettings,
+} from '@/app/actions/investor-actions';
+import { assignRoleAction } from '@/app/actions/role-actions';
+
+// ─── Static fallback phases (same as investors/page.tsx) ──────────────────────
+
+const DEFAULT_PHASES: ProjectPhase[] = [
+    { id: 'fe-1', track: 'frontend', phase: 'Foundation', description: 'Auth system, role-based access, core layout, Firestore schema design', status: 'complete', completedAt: 'Nov 2025', sortOrder: 1 },
+    { id: 'fe-2', track: 'frontend', phase: 'Community Platform', description: 'Posts, comments, reactions, topics, member directory, follow system', status: 'complete', completedAt: 'Jan 2026', sortOrder: 2 },
+    { id: 'fe-3', track: 'frontend', phase: 'Commerce & Academy', description: 'Shop, credits, subscription plans, Academy library with PDF viewer', status: 'complete', completedAt: 'Mar 2026', sortOrder: 3 },
+    { id: 'fe-4', track: 'frontend', phase: 'Live & Real-time', description: 'Live streaming, audio rooms, video consultations, real-time chat', status: 'active', eta: 'May 2026', sortOrder: 4 },
+    { id: 'fe-5', track: 'frontend', phase: 'AI & Analytics', description: 'AI consultant, feed summaries, analytics dashboards, CRM integration', status: 'upcoming', eta: 'Jul 2026', sortOrder: 5 },
+    { id: 'mob-1', track: 'mobile', phase: 'Core App', description: 'Authentication, navigation shell, community feed, member profiles', status: 'complete', completedAt: 'Feb 2026', sortOrder: 6 },
+    { id: 'mob-2', track: 'mobile', phase: 'Notifications & Chat', description: 'Push notifications, in-app messaging, real-time status indicators', status: 'active', eta: 'May 2026', sortOrder: 7 },
+    { id: 'mob-3', track: 'mobile', phase: 'Commerce Integration', description: 'Shop, cart, order history, credits wallet, subscription management', status: 'upcoming', eta: 'Jun 2026', sortOrder: 8 },
+    { id: 'mob-4', track: 'mobile', phase: 'Live & Media', description: 'Live stream viewer, video calls, audio rooms, media gallery', status: 'upcoming', eta: 'Aug 2026', sortOrder: 9 },
+];
+
+const DEFAULT_TERMS: InvestmentTerm[] = [
+    { id: 't1', title: 'Share Structure', body: 'Each share represents a fixed equity unit in the project with a nominal value of COP $500,000. Shares are non-transferable without written consent from all founding partners.' },
+    { id: 't2', title: 'Monthly Contribution', body: 'The minimum monthly contribution is one (1) share per month. Additional shares may be purchased in the same cycle upon mutual agreement.' },
+    { id: 't3', title: 'Revenue Distribution', body: 'Net profits are distributed proportionally to share ownership on a quarterly basis, following a 90-day reconciliation period after each quarter close.' },
+    { id: 't4', title: 'Governance Rights', body: 'Each share carries one vote on major project decisions, including product pivots, partnership agreements, and equity restructuring.' },
+    { id: 't5', title: 'Buyback Clause', body: 'Either party may initiate a share buyback at the then-current agreed valuation with 60 days written notice. Buyback price is determined by an independent audit if parties cannot agree.' },
+    { id: 't6', title: 'Confidentiality', body: 'All financial details, source code, business strategies, and user data shared within this hub are strictly confidential and governed by the signed NDA.' },
+];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function formatCOP(n: number) {
+    return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(n);
+}
+
+function genId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+}
+
+const STATUS_OPTIONS: { value: InvestorPayment['status']; label: string }[] = [
+    { value: 'confirmed', label: 'Confirmed' },
+    { value: 'pending', label: 'Pending' },
+    { value: 'processing', label: 'Processing' },
+];
+
+const PHASE_STATUS_OPTIONS: { value: ProjectPhase['status']; label: string }[] = [
+    { value: 'complete', label: 'Complete' },
+    { value: 'active', label: 'Active' },
+    { value: 'upcoming', label: 'Upcoming' },
+];
+
+function StatusBadge({ status }: { status: InvestorPayment['status'] }) {
+    const cfg = {
+        confirmed: { className: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/20', icon: CheckCircle2 },
+        pending: { className: 'bg-amber-500/15 text-amber-600 border-amber-500/20', icon: Clock },
+        processing: { className: 'bg-blue-500/15 text-blue-600 border-blue-500/20', icon: AlertCircle },
+    }[status];
+    const Icon = cfg.icon;
+    return (
+        <Badge className={cn('border text-xs', cfg.className)}>
+            <Icon className="h-3 w-3 mr-1" />{status}
+        </Badge>
+    );
+}
+
+// ─── Accounting Tab ────────────────────────────────────────────────────────────
+
+function AccountingTab() {
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [investors, setInvestors] = useState<InvestorUser[]>([]);
+    const [selectedId, setSelectedId] = useState<string>('');
+    const [profile, setProfile] = useState<InvestorProfile | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [editingPayment, setEditingPayment] = useState<InvestorPayment | null>(null);
+    const [showForm, setShowForm] = useState(false);
+
+    // New/edit payment form state
+    const [form, setForm] = useState<Omit<InvestorPayment, 'id'>>({
+        date: new Date().toISOString().split('T')[0],
+        shares: 1,
+        amountCOP: 500_000,
+        status: 'confirmed',
+        description: '',
+    });
+
+    useEffect(() => {
+        getInvestorListAction().then(res => {
+            if (res.investors) setInvestors(res.investors);
+        });
+    }, []);
+
+    useEffect(() => {
+        if (!selectedId) { setProfile(null); return; }
+        setIsLoading(true);
+        getInvestorProfileAction(selectedId).then(res => {
+            if (res.profile) setProfile(res.profile);
+            setIsLoading(false);
+        });
+    }, [selectedId]);
+
+    const openAdd = () => {
+        setEditingPayment(null);
+        setForm({ date: new Date().toISOString().split('T')[0], shares: 1, amountCOP: 500_000, status: 'confirmed', description: '' });
+        setShowForm(true);
+    };
+
+    const openEdit = (p: InvestorPayment) => {
+        setEditingPayment(p);
+        setForm({ date: p.date, shares: p.shares, amountCOP: p.amountCOP, status: p.status, description: p.description });
+        setShowForm(true);
+    };
+
+    const handleSave = async () => {
+        if (!selectedId || !form.description) {
+            toast({ variant: 'destructive', title: 'Missing fields', description: 'Please fill in all required fields.' });
+            return;
+        }
+        setIsSaving(true);
+        const payment: InvestorPayment = { id: editingPayment?.id ?? genId(), ...form };
+        const res = await savePaymentAction(selectedId, payment);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: editingPayment ? 'Payment updated' : 'Payment recorded', description: `${formatCOP(form.amountCOP)} · ${form.shares} share(s)` });
+            setShowForm(false);
+            // Refresh profile
+            const profileRes = await getInvestorProfileAction(selectedId);
+            if (profileRes.profile) setProfile(profileRes.profile);
+        }
+        setIsSaving(false);
+    };
+
+    const handleDelete = async (paymentId: string) => {
+        if (!selectedId) return;
+        setIsSaving(true);
+        const res = await deletePaymentAction(selectedId, paymentId);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: 'Payment deleted' });
+            const profileRes = await getInvestorProfileAction(selectedId);
+            if (profileRes.profile) setProfile(profileRes.profile);
+        }
+        setIsSaving(false);
+    };
+
+    const totalInvested = profile?.payments.filter(p => p.status === 'confirmed').reduce((s, p) => s + p.amountCOP, 0) ?? 0;
+
+    return (
+        <div className="space-y-6">
+            {/* Investor selector */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2"><Users className="h-4 w-4" />Select Investor</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    {investors.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">No users with the Investor role found. Assign the role first using the Role Assignment tab.</p>
+                    ) : (
+                        <Select value={selectedId} onValueChange={setSelectedId}>
+                            <SelectTrigger className="w-full max-w-sm">
+                                <SelectValue placeholder="Choose an investor…" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {investors.map(inv => (
+                                    <SelectItem key={inv.uid} value={inv.uid}>
+                                        <div className="flex items-center gap-2">
+                                            <span>{inv.displayName}</span>
+                                            <span className="text-xs text-muted-foreground">({inv.sharesOwned} shares)</span>
+                                        </div>
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    )}
+                </CardContent>
+            </Card>
+
+            {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>}
+
+            {profile && !isLoading && (
+                <>
+                    {/* Summary */}
+                    <div className="grid sm:grid-cols-3 gap-4">
+                        {[
+                            { label: 'Shares Owned', value: String(profile.sharesOwned), icon: TrendingUp, color: 'text-amber-500' },
+                            { label: 'Portfolio Value', value: formatCOP(profile.sharesOwned * profile.shareValueCOP), icon: DollarSign, color: 'text-emerald-500' },
+                            { label: 'Total Confirmed', value: formatCOP(totalInvested), icon: BarChart3, color: 'text-blue-500' },
+                        ].map(s => (
+                            <Card key={s.label} className="p-4">
+                                <p className="text-xs text-muted-foreground">{s.label}</p>
+                                <p className={cn('text-xl font-bold mt-1', s.color)}>{s.value}</p>
+                            </Card>
+                        ))}
+                    </div>
+
+                    {/* Add payment button */}
+                    <div className="flex justify-end">
+                        <Button size="sm" onClick={openAdd}>
+                            <Plus className="h-4 w-4 mr-2" />Add Payment
+                        </Button>
+                    </div>
+
+                    {/* Payment form */}
+                    <AnimatePresence>
+                        {showForm && (
+                            <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
+                                <Card className="border-primary/30 bg-primary/5">
+                                    <CardHeader className="pb-3">
+                                        <div className="flex items-center justify-between">
+                                            <CardTitle className="text-sm">{editingPayment ? 'Edit Payment' : 'New Payment'}</CardTitle>
+                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowForm(false)}><X className="h-3.5 w-3.5" /></Button>
+                                        </div>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="grid sm:grid-cols-2 gap-4">
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs">Date *</Label>
+                                                <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs">Status *</Label>
+                                                <Select value={form.status} onValueChange={v => setForm(f => ({ ...f, status: v as InvestorPayment['status'] }))}>
+                                                    <SelectTrigger><SelectValue /></SelectTrigger>
+                                                    <SelectContent>
+                                                        {STATUS_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs">Shares</Label>
+                                                <Input type="number" min="1" value={form.shares} onChange={e => setForm(f => ({ ...f, shares: parseInt(e.target.value) || 1 }))} />
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label className="text-xs">Amount (COP)</Label>
+                                                <Input type="number" min="0" step="50000" value={form.amountCOP} onChange={e => setForm(f => ({ ...f, amountCOP: parseInt(e.target.value) || 0 }))} />
+                                            </div>
+                                            <div className="space-y-1.5 sm:col-span-2">
+                                                <Label className="text-xs">Description *</Label>
+                                                <Input placeholder="e.g. Monthly share purchase — May 2026" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
+                                            </div>
+                                        </div>
+                                        <div className="flex gap-2 mt-4">
+                                            <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                                                {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                                Save
+                                            </Button>
+                                            <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* Payment table */}
+                    <Card>
+                        <CardContent className="p-0">
+                            {profile.payments.length === 0 ? (
+                                <p className="text-sm text-muted-foreground text-center py-8">No payments recorded yet.</p>
+                            ) : (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b bg-muted/30">
+                                                <th className="text-left px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date</th>
+                                                <th className="text-left px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</th>
+                                                <th className="text-right px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shares</th>
+                                                <th className="text-right px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Amount</th>
+                                                <th className="text-center px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                                                <th className="px-4 py-2.5" />
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {profile.payments.map(p => (
+                                                <tr key={p.id} className="border-b last:border-0 hover:bg-muted/20">
+                                                    <td className="px-4 py-3 text-xs font-mono text-muted-foreground whitespace-nowrap">{format(new Date(p.date), 'dd MMM yyyy')}</td>
+                                                    <td className="px-4 py-3 text-xs">{p.description}</td>
+                                                    <td className="px-4 py-3 text-right font-medium">{p.shares}</td>
+                                                    <td className="px-4 py-3 text-right font-medium">{formatCOP(p.amountCOP)}</td>
+                                                    <td className="px-4 py-3 text-center"><StatusBadge status={p.status} /></td>
+                                                    <td className="px-4 py-3">
+                                                        <div className="flex items-center gap-1 justify-end">
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(p)}>
+                                                                <Pencil className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(p.id)}>
+                                                                <Trash2 className="h-3.5 w-3.5" />
+                                                            </Button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </>
+            )}
+        </div>
+    );
+}
+
+// ─── Project Status Tab ────────────────────────────────────────────────────────
+
+function ProjectStatusTab() {
+    const { toast } = useToast();
+    const [phases, setPhases] = useState<ProjectPhase[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        getHubSettingsAction().then(res => {
+            setPhases(res.settings?.projectPhases?.length ? res.settings.projectPhases : DEFAULT_PHASES);
+            setIsLoading(false);
+        });
+    }, []);
+
+    const updatePhase = (id: string, field: keyof ProjectPhase, value: string) => {
+        setPhases(prev => prev.map(p => p.id === id ? { ...p, [field]: value } : p));
+    };
+
+    const handleSave = async () => {
+        setIsSaving(true);
+        const res = await saveProjectPhasesAction(phases);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Save failed', description: res.error });
+        } else {
+            toast({ title: 'Project status saved', description: 'Changes are now live for all investors.' });
+        }
+        setIsSaving(false);
+    };
+
+    if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    const tracks: ('frontend' | 'mobile')[] = ['frontend', 'mobile'];
+
+    return (
+        <div className="space-y-6">
+            <div className="flex justify-end">
+                <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                    Save Changes
+                </Button>
+            </div>
+
+            {tracks.map(track => (
+                <Card key={track}>
+                    <CardHeader className="pb-3">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                            <div className={cn('h-2 w-2 rounded-full', track === 'frontend' ? 'bg-blue-500' : 'bg-emerald-500')} />
+                            {track === 'frontend' ? 'Web Platform' : 'Mobile App'}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {phases.filter(p => p.track === track).sort((a, b) => a.sortOrder - b.sortOrder).map(phase => (
+                            <div key={phase.id} className="grid grid-cols-12 gap-3 items-start p-3 rounded-lg bg-muted/20 border">
+                                <div className="col-span-3">
+                                    <Label className="text-[10px] text-muted-foreground uppercase mb-1 block">Phase Name</Label>
+                                    <Input className="h-8 text-xs" value={phase.phase} onChange={e => updatePhase(phase.id, 'phase', e.target.value)} />
+                                </div>
+                                <div className="col-span-4">
+                                    <Label className="text-[10px] text-muted-foreground uppercase mb-1 block">Description</Label>
+                                    <Input className="h-8 text-xs" value={phase.description} onChange={e => updatePhase(phase.id, 'description', e.target.value)} />
+                                </div>
+                                <div className="col-span-2">
+                                    <Label className="text-[10px] text-muted-foreground uppercase mb-1 block">Status</Label>
+                                    <Select value={phase.status} onValueChange={v => updatePhase(phase.id, 'status', v)}>
+                                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                            {PHASE_STATUS_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="col-span-3">
+                                    <Label className="text-[10px] text-muted-foreground uppercase mb-1 block">
+                                        {phase.status === 'complete' ? 'Completed' : 'ETA'}
+                                    </Label>
+                                    <Input
+                                        className="h-8 text-xs"
+                                        placeholder={phase.status === 'complete' ? 'e.g. Jan 2026' : 'e.g. May 2026'}
+                                        value={phase.status === 'complete' ? (phase.completedAt ?? '') : (phase.eta ?? '')}
+                                        onChange={e => updatePhase(phase.id, phase.status === 'complete' ? 'completedAt' : 'eta', e.target.value)}
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            ))}
+        </div>
+    );
+}
+
+// ─── Terms CMS Tab ─────────────────────────────────────────────────────────────
+
+function TermsCMSTab() {
+    const { toast } = useToast();
+    const [terms, setTerms] = useState<InvestmentTerm[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        getHubSettingsAction().then(res => {
+            setTerms(res.settings?.terms?.length ? res.settings.terms : DEFAULT_TERMS);
+            setIsLoading(false);
+        });
+    }, []);
+
+    const updateTerm = (id: string, field: 'title' | 'body', value: string) => {
+        setTerms(prev => prev.map(t => t.id === id ? { ...t, [field]: value } : t));
+    };
+
+    const addTerm = () => {
+        setTerms(prev => [...prev, { id: genId(), title: '', body: '' }]);
+    };
+
+    const removeTerm = (id: string) => {
+        setTerms(prev => prev.filter(t => t.id !== id));
+    };
+
+    const handleSave = async () => {
+        const invalid = terms.some(t => !t.title.trim() || !t.body.trim());
+        if (invalid) {
+            toast({ variant: 'destructive', title: 'Incomplete terms', description: 'All terms must have a title and body.' });
+            return;
+        }
+        setIsSaving(true);
+        const res = await saveTermsAction(terms);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Save failed', description: res.error });
+        } else {
+            toast({ title: 'Terms saved', description: 'Changes are now live for all investors.' });
+        }
+        setIsSaving(false);
+    };
+
+    if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    return (
+        <div className="space-y-4">
+            <div className="flex justify-between items-center">
+                <p className="text-sm text-muted-foreground">{terms.length} term{terms.length !== 1 ? 's' : ''}</p>
+                <div className="flex gap-2">
+                    <Button size="sm" variant="outline" onClick={addTerm}>
+                        <Plus className="h-4 w-4 mr-2" />Add Term
+                    </Button>
+                    <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                        Save All
+                    </Button>
+                </div>
+            </div>
+
+            <div className="space-y-3">
+                {terms.map((term, i) => (
+                    <Card key={term.id} className="bg-muted/20">
+                        <CardContent className="pt-4 pb-4">
+                            <div className="flex items-start gap-3">
+                                <span className="flex-shrink-0 h-6 w-6 rounded-full bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground mt-1">
+                                    {i + 1}
+                                </span>
+                                <div className="flex-1 space-y-2">
+                                    <Input
+                                        className="font-semibold"
+                                        placeholder="Term title…"
+                                        value={term.title}
+                                        onChange={e => updateTerm(term.id, 'title', e.target.value)}
+                                    />
+                                    <Textarea
+                                        className="min-h-[80px] resize-none text-sm"
+                                        placeholder="Term body…"
+                                        value={term.body}
+                                        onChange={e => updateTerm(term.id, 'body', e.target.value)}
+                                    />
+                                </div>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive flex-shrink-0" onClick={() => removeTerm(term.id)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// ─── Role Assignment Tab ───────────────────────────────────────────────────────
+
+function RoleAssignmentTab() {
+    const { user } = useUser();
+    const { toast } = useToast();
+    const [investors, setInvestors] = useState<InvestorUser[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    const refresh = useCallback(() => {
+        setIsLoading(true);
+        getInvestorListAction().then(res => {
+            setInvestors(res.investors ?? []);
+            setIsLoading(false);
+        });
+    }, []);
+
+    useEffect(() => { refresh(); }, [refresh]);
+
+    if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    return (
+        <div className="space-y-4">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-sm">Active Investors</CardTitle>
+                    <CardDescription>Users currently assigned the Investor role.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {investors.length === 0 ? (
+                        <div className="text-center py-6 text-sm text-muted-foreground">
+                            No investors yet. Go to <strong>Users → [User] → Assign Role</strong> and set the role to <strong>Investor</strong> to grant access.
+                        </div>
+                    ) : (
+                        <div className="space-y-2">
+                            {investors.map(inv => (
+                                <div key={inv.uid} className="flex items-center gap-3 p-3 rounded-lg bg-muted/30 border">
+                                    <Avatar className="h-9 w-9">
+                                        <AvatarImage src={inv.photoURL} />
+                                        <AvatarFallback>{inv.displayName[0]}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1 min-w-0">
+                                        <p className="font-medium text-sm truncate">{inv.displayName}</p>
+                                        <p className="text-xs text-muted-foreground truncate">{inv.email}</p>
+                                    </div>
+                                    <Badge variant="secondary" className="text-xs">{inv.sharesOwned} shares</Badge>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            <Card className="border-muted bg-muted/10">
+                <CardContent className="pt-4 pb-4">
+                    <div className="flex items-start gap-3">
+                        <AlertCircle className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                        <p className="text-xs text-muted-foreground">
+                            To assign or remove the Investor role, navigate to <strong>Users</strong> → select the user → change their role to <strong>Investor</strong> (or any other role to revoke access). The Investor Hub will immediately reflect the change.
+                        </p>
+                    </div>
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+export default function AdminInvestorsPage() {
+    return (
+        <RoleBasedGuard feature="Billing">
+            <div className="space-y-6 max-w-5xl">
+                {/* Header */}
+                <div className="flex items-center gap-4">
+                    <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-amber-500 to-yellow-600 flex items-center justify-center shadow-md shadow-amber-500/20">
+                        <TrendingUp className="h-5 w-5 text-white" />
+                    </div>
+                    <div>
+                        <h1 className="text-2xl font-bold">Investors Admin</h1>
+                        <p className="text-sm text-muted-foreground">Manage investor profiles, project status, and terms</p>
+                    </div>
+                </div>
+
+                <Tabs defaultValue="accounting">
+                    <TabsList className="grid grid-cols-4 w-full max-w-lg">
+                        <TabsTrigger value="accounting">Accounting</TabsTrigger>
+                        <TabsTrigger value="status">Project Status</TabsTrigger>
+                        <TabsTrigger value="terms">Terms CMS</TabsTrigger>
+                        <TabsTrigger value="roles">Role Access</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="accounting" className="mt-6">
+                        <AccountingTab />
+                    </TabsContent>
+                    <TabsContent value="status" className="mt-6">
+                        <ProjectStatusTab />
+                    </TabsContent>
+                    <TabsContent value="terms" className="mt-6">
+                        <TermsCMSTab />
+                    </TabsContent>
+                    <TabsContent value="roles" className="mt-6">
+                        <RoleAssignmentTab />
+                    </TabsContent>
+                </Tabs>
+            </div>
+        </RoleBasedGuard>
+    );
+}

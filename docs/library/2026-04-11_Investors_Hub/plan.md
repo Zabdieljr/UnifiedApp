@@ -16,14 +16,15 @@ Please review the proposed architecture and UI/UX approach below before implemen
 
 ### 2. Investors Dashboard (`src/app/(dashboard)/investors/page.tsx`)
 - **Investment Summary:** Display the total number of shares owned and the total investment value in Colombian Pesos (COP).
-- **Share Certificate ("US Treasury Bond" Style):** A visually rich, premium UI component that visually represents a formal share certificate with the investor's name dynamically rendered on it.
+- **Share Certificate (Custom Interactive Component):** A highly detailed UI element mimicking the provided "TÍTULO DE ACCIÓN PARTICIPATIVA - MYKYWA SAS BIC" design.
+    - **Front:** Will dynamically populate Nominal Value (e.g., $2.500.000 COP), Quantity, Issue Date, consecutive number, and the Investor's Name/NIT.
+    - **Back:** Will feature a flip animation to show the "Derechos y Obligaciones del Accionista" terms on the reverse side.
 - **Payment History:** A ledger/table component tracking their monthly share purchases and payments.
 - **Project Status Tracker:** A timeline or progress dashboard showing the real-time development phases of the front-end and the mobile applications (so investors see what "you and me" are building).
 - **Investment Rules & Terms:** A section detailing the corporate rules and agreements regarding their shares.
 
 ## Open Questions
 1. **Data Source:** Do we have an existing Firestore collection for tracking "Payments" and "Shares" per user, or should I design the schema for this new data?
-2. **"US Treasury Bond" asset:** Do you have a specific background image you want me to use for the bond certificate template, or should I generate a premium CSS/SVG-based design?
 
 ## Verification Plan
 1. Launch the Next.js dev server.
