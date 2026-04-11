@@ -1,0 +1,546 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useUser, useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { motion } from 'framer-motion';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import {
+    TrendingUp,
+    CheckCircle2,
+    Clock,
+    Circle,
+    AlertCircle,
+    DollarSign,
+    Award,
+    FileText,
+    BarChart3,
+    Shield,
+    Loader2,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+interface InvestorProfile {
+    investorName: string;
+    sharesOwned: number;
+    shareValueCOP: number;
+    investmentStartDate: string; // ISO date string
+    certificateNumber: string;
+    payments: Payment[];
+}
+
+interface Payment {
+    id: string;
+    date: string;
+    shares: number;
+    amountCOP: number;
+    status: 'confirmed' | 'pending' | 'processing';
+    description: string;
+}
+
+// ─── Placeholder / demo data (replace with Firestore fetch) ──────────────────
+// Firestore schema: investorProfiles/{userId}
+
+const DEMO_PROFILE: InvestorProfile = {
+    investorName: 'Investor',
+    sharesOwned: 12,
+    shareValueCOP: 500_000,
+    investmentStartDate: '2025-10-01',
+    certificateNumber: 'PSN-2025-001',
+    payments: [
+        { id: '1', date: '2026-04-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — April 2026' },
+        { id: '2', date: '2026-03-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — March 2026' },
+        { id: '3', date: '2026-02-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — February 2026' },
+        { id: '4', date: '2026-01-01', shares: 1, amountCOP: 500_000, status: 'confirmed', description: 'Monthly share purchase — January 2026' },
+        { id: '5', date: '2025-12-01', shares: 2, amountCOP: 1_000_000, status: 'confirmed', description: 'Monthly share purchase — December 2025' },
+        { id: '6', date: '2025-11-01', shares: 3, amountCOP: 1_500_000, status: 'confirmed', description: 'Initial investment — November 2025' },
+        { id: '7', date: '2025-10-01', shares: 3, amountCOP: 1_500_000, status: 'confirmed', description: 'Initial investment — October 2025' },
+    ],
+};
+
+// ─── Project phases ───────────────────────────────────────────────────────────
+
+const PROJECT_PHASES: {
+    id: string;
+    phase: string;
+    description: string;
+    track: 'frontend' | 'mobile';
+    status: 'complete' | 'active' | 'upcoming';
+    completedAt?: string;
+    eta?: string;
+}[] = [
+    { id: 'fe-1', track: 'frontend', phase: 'Foundation', description: 'Auth system, role-based access, core layout, Firestore schema design', status: 'complete', completedAt: 'Nov 2025' },
+    { id: 'fe-2', track: 'frontend', phase: 'Community Platform', description: 'Posts, comments, reactions, topics, member directory, follow system', status: 'complete', completedAt: 'Jan 2026' },
+    { id: 'fe-3', track: 'frontend', phase: 'Commerce & Academy', description: 'Shop, credits, subscription plans, Academy library with PDF viewer', status: 'complete', completedAt: 'Mar 2026' },
+    { id: 'fe-4', track: 'frontend', phase: 'Live & Real-time', description: 'Live streaming, audio rooms, video consultations, real-time chat', status: 'active', eta: 'May 2026' },
+    { id: 'fe-5', track: 'frontend', phase: 'AI & Analytics', description: 'AI consultant, feed summaries, analytics dashboards, CRM integration', status: 'upcoming', eta: 'Jul 2026' },
+    { id: 'mob-1', track: 'mobile', phase: 'Core App', description: 'Authentication, navigation shell, community feed, member profiles', status: 'complete', completedAt: 'Feb 2026' },
+    { id: 'mob-2', track: 'mobile', phase: 'Notifications & Chat', description: 'Push notifications, in-app messaging, real-time status indicators', status: 'active', eta: 'May 2026' },
+    { id: 'mob-3', track: 'mobile', phase: 'Commerce Integration', description: 'Shop, cart, order history, credits wallet, subscription management', status: 'upcoming', eta: 'Jun 2026' },
+    { id: 'mob-4', track: 'mobile', phase: 'Live & Media', description: 'Live stream viewer, video calls, audio rooms, media gallery', status: 'upcoming', eta: 'Aug 2026' },
+];
+
+// ─── Investment Terms ─────────────────────────────────────────────────────────
+
+const TERMS = [
+    { title: 'Share Structure', body: 'Each share represents a fixed equity unit in the project with a nominal value of COP $500,000. Shares are non-transferable without written consent from all founding partners.' },
+    { title: 'Monthly Contribution', body: 'The minimum monthly contribution is one (1) share per month. Additional shares may be purchased in the same cycle upon mutual agreement.' },
+    { title: 'Revenue Distribution', body: 'Net profits are distributed proportionally to share ownership on a quarterly basis, following a 90-day reconciliation period after each quarter close.' },
+    { title: 'Governance Rights', body: 'Each share carries one vote on major project decisions, including product pivots, partnership agreements, and equity restructuring.' },
+    { title: 'Buyback Clause', body: 'Either party may initiate a share buyback at the then-current agreed valuation with 60 days written notice. Buyback price is determined by an independent audit if parties cannot agree.' },
+    { title: 'Confidentiality', body: 'All financial details, source code, business strategies, and user data shared within this hub are strictly confidential and governed by the signed NDA.' },
+];
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function formatCOP(amount: number) {
+    return new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+    }).format(amount);
+}
+
+// ─── Components ───────────────────────────────────────────────────────────────
+
+function ShareCertificate({ profile }: { profile: InvestorProfile }) {
+    const totalValue = profile.sharesOwned * profile.shareValueCOP;
+
+    return (
+        <div className="relative rounded-2xl overflow-hidden border border-amber-200/30 shadow-2xl shadow-amber-900/20">
+            {/* Parchment background */}
+            <div
+                className="absolute inset-0"
+                style={{
+                    background: 'linear-gradient(135deg, #1a1200 0%, #2a1f00 30%, #1e1600 60%, #110d00 100%)',
+                }}
+            />
+            {/* Gold border pattern */}
+            <div className="absolute inset-2 border border-amber-600/20 rounded-xl pointer-events-none" />
+            <div className="absolute inset-3 border border-amber-600/10 rounded-xl pointer-events-none" />
+
+            {/* Corner ornaments */}
+            {['top-4 left-4', 'top-4 right-4', 'bottom-4 left-4', 'bottom-4 right-4'].map((pos, i) => (
+                <div key={i} className={`absolute ${pos} w-8 h-8 pointer-events-none`}>
+                    <svg viewBox="0 0 32 32" className="w-full h-full text-amber-600/40">
+                        <path d="M 0 16 Q 8 8 16 0 Q 8 8 0 16 Z" fill="currentColor" />
+                        <path d="M 32 16 Q 24 8 16 0 Q 24 8 32 16 Z" fill="currentColor" />
+                        <path d="M 0 16 Q 8 24 16 32 Q 8 24 0 16 Z" fill="currentColor" />
+                        <path d="M 32 16 Q 24 24 16 32 Q 24 24 32 16 Z" fill="currentColor" />
+                    </svg>
+                </div>
+            ))}
+
+            <div className="relative px-10 py-10 text-center space-y-5">
+                {/* Seal */}
+                <div className="flex justify-center mb-2">
+                    <div className="relative">
+                        <div className="h-16 w-16 rounded-full border-2 border-amber-500/60 bg-amber-900/30 flex items-center justify-center shadow-lg shadow-amber-500/10">
+                            <TrendingUp className="h-7 w-7 text-amber-400" />
+                        </div>
+                        <div className="absolute -inset-1 rounded-full border border-amber-600/20" />
+                    </div>
+                </div>
+
+                {/* Header */}
+                <div>
+                    <p className="text-amber-500/70 text-[10px] uppercase tracking-[0.3em] font-medium mb-1">
+                        Premium Select Naturals S.A.S.
+                    </p>
+                    <h2 className="text-2xl font-bold text-amber-300 tracking-wide">
+                        SHARE CERTIFICATE
+                    </h2>
+                    <div className="flex items-center justify-center gap-3 mt-2">
+                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
+                        <p className="text-amber-600/60 text-[10px] uppercase tracking-widest">Private Equity</p>
+                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
+                    </div>
+                </div>
+
+                {/* Certify text */}
+                <p className="text-amber-200/50 text-xs max-w-md mx-auto leading-relaxed">
+                    This certifies that
+                </p>
+
+                {/* Investor name */}
+                <div>
+                    <p
+                        className="text-3xl font-bold text-amber-200 tracking-wider"
+                        style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}
+                    >
+                        {profile.investorName}
+                    </p>
+                    <div className="mx-auto mt-2 h-px w-48 bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
+                </div>
+
+                <p className="text-amber-200/50 text-xs max-w-sm mx-auto leading-relaxed">
+                    is the registered holder of
+                </p>
+
+                {/* Share count */}
+                <div className="inline-flex flex-col items-center gap-1 bg-amber-900/20 border border-amber-600/20 rounded-xl px-8 py-4">
+                    <span className="text-5xl font-bold text-amber-300">{profile.sharesOwned}</span>
+                    <span className="text-amber-500/70 text-xs uppercase tracking-widest">
+                        {profile.sharesOwned === 1 ? 'Fully Paid Share' : 'Fully Paid Shares'}
+                    </span>
+                    <span className="text-amber-200/40 text-xs mt-1">{formatCOP(totalValue)} total value</span>
+                </div>
+
+                {/* Meta */}
+                <div className="grid grid-cols-3 gap-4 pt-4">
+                    {[
+                        { label: 'Certificate No.', value: profile.certificateNumber },
+                        { label: 'Issued', value: format(new Date(profile.investmentStartDate), 'MMM yyyy') },
+                        { label: 'Per Share', value: formatCOP(profile.shareValueCOP) },
+                    ].map(({ label, value }) => (
+                        <div key={label} className="text-center">
+                            <p className="text-amber-600/50 text-[9px] uppercase tracking-widest mb-0.5">{label}</p>
+                            <p className="text-amber-300/80 text-xs font-semibold">{value}</p>
+                        </div>
+                    ))}
+                </div>
+
+                {/* Footer */}
+                <div className="pt-4 border-t border-amber-600/15">
+                    <p className="text-amber-600/40 text-[9px] uppercase tracking-widest">
+                        Registered in the corporate book · Republic of Colombia
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+function StatusIcon({ status }: { status: 'complete' | 'active' | 'upcoming' }) {
+    if (status === 'complete') return <CheckCircle2 className="h-5 w-5 text-emerald-500 flex-shrink-0" />;
+    if (status === 'active') return (
+        <div className="relative flex-shrink-0">
+            <Circle className="h-5 w-5 text-blue-400" />
+            <span className="absolute inset-0 flex items-center justify-center">
+                <span className="h-2 w-2 rounded-full bg-blue-400 animate-pulse" />
+            </span>
+        </div>
+    );
+    return <Circle className="h-5 w-5 text-muted-foreground/30 flex-shrink-0" />;
+}
+
+function PhaseTrack({ track, label, color }: { track: 'frontend' | 'mobile'; label: string; color: string }) {
+    const phases = PROJECT_PHASES.filter(p => p.track === track);
+    const complete = phases.filter(p => p.status === 'complete').length;
+    const pct = Math.round((complete / phases.length) * 100);
+
+    return (
+        <div className="space-y-4">
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <div className={cn('h-2 w-2 rounded-full', color)} />
+                    <span className="font-semibold text-sm">{label}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">{complete}/{phases.length} phases</span>
+                    <Badge variant="secondary" className="text-[10px]">{pct}%</Badge>
+                </div>
+            </div>
+
+            {/* Progress bar */}
+            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                <motion.div
+                    className={cn('h-full rounded-full', track === 'frontend' ? 'bg-blue-500' : 'bg-emerald-500')}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{ duration: 1, delay: 0.3 }}
+                />
+            </div>
+
+            <div className="space-y-2.5">
+                {phases.map((phase, i) => (
+                    <motion.div
+                        key={phase.id}
+                        className="flex items-start gap-3 group"
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.1 + i * 0.06 }}
+                    >
+                        <StatusIcon status={phase.status} />
+                        <div className="flex-1 min-w-0">
+                            <div className="flex items-baseline gap-2 flex-wrap">
+                                <p className={cn(
+                                    'text-sm font-medium',
+                                    phase.status === 'complete' ? 'text-foreground' :
+                                        phase.status === 'active' ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'
+                                )}>
+                                    {phase.phase}
+                                </p>
+                                {phase.status === 'complete' && phase.completedAt && (
+                                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">✓ {phase.completedAt}</span>
+                                )}
+                                {phase.status === 'active' && phase.eta && (
+                                    <span className="text-[10px] text-blue-500 font-medium">ETA {phase.eta}</span>
+                                )}
+                                {phase.status === 'upcoming' && phase.eta && (
+                                    <span className="text-[10px] text-muted-foreground">{phase.eta}</span>
+                                )}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{phase.description}</p>
+                        </div>
+                    </motion.div>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+
+function InvestorsContent() {
+    const { user, userRole } = useUser();
+    const firestore = useFirestore();
+    const [profile, setProfile] = useState<InvestorProfile | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        if (!user || !firestore) return;
+
+        const fetchProfile = async () => {
+            try {
+                const snap = await getDoc(doc(firestore, `investorProfiles/${user.uid}`));
+                if (snap.exists()) {
+                    setProfile(snap.data() as InvestorProfile);
+                } else {
+                    // Fall back to demo data with real name
+                    setProfile({
+                        ...DEMO_PROFILE,
+                        investorName: user.displayName || 'Valued Investor',
+                    });
+                }
+            } catch {
+                setProfile({ ...DEMO_PROFILE, investorName: user.displayName || 'Valued Investor' });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchProfile();
+    }, [user, firestore]);
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center py-20">
+                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+        );
+    }
+
+    if (!profile) return null;
+
+    const totalValue = profile.sharesOwned * profile.shareValueCOP;
+    const totalInvested = profile.payments
+        .filter(p => p.status === 'confirmed')
+        .reduce((sum, p) => sum + p.amountCOP, 0);
+
+    const statusMeta = {
+        confirmed: { label: 'Confirmed', icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-400' },
+        pending: { label: 'Pending', icon: Clock, className: 'text-amber-500' },
+        processing: { label: 'Processing', icon: AlertCircle, className: 'text-blue-500' },
+    };
+
+    return (
+        <div className="space-y-10 max-w-5xl mx-auto">
+            {/* Hero */}
+            <motion.div
+                className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-950/40 via-yellow-900/20 to-amber-950/10 border border-amber-700/20 p-8"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+            >
+                <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/5 rounded-full blur-3xl" />
+                <div className="relative flex flex-col sm:flex-row sm:items-center gap-4">
+                    <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-amber-500 to-yellow-600 flex items-center justify-center shadow-lg shadow-amber-500/20 flex-shrink-0">
+                        <TrendingUp className="h-7 w-7 text-white" />
+                    </div>
+                    <div>
+                        <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-xs mb-2">
+                            Private · Investors Hub
+                        </Badge>
+                        <h1 className="text-2xl font-bold">Welcome back, {profile.investorName.split(' ')[0]}</h1>
+                        <p className="text-muted-foreground text-sm mt-0.5">
+                            Your investment portfolio as of {format(new Date(), 'MMMM d, yyyy')}
+                        </p>
+                    </div>
+                </div>
+            </motion.div>
+
+            {/* Summary cards */}
+            <section>
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Investment Summary</h2>
+                <div className="grid sm:grid-cols-3 gap-4">
+                    {[
+                        { label: 'Shares Owned', value: `${profile.sharesOwned}`, sub: `${profile.sharesOwned} equity units`, icon: Award, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+                        { label: 'Portfolio Value', value: formatCOP(totalValue), sub: `${formatCOP(profile.shareValueCOP)} per share`, icon: DollarSign, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+                        { label: 'Total Invested', value: formatCOP(totalInvested), sub: `Since ${format(new Date(profile.investmentStartDate), 'MMM yyyy')}`, icon: BarChart3, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+                    ].map((item, i) => (
+                        <motion.div
+                            key={item.label}
+                            className="rounded-2xl border bg-card p-6 space-y-3"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.1 + i * 0.08 }}
+                        >
+                            <div className={cn('h-10 w-10 rounded-xl flex items-center justify-center', item.bg)}>
+                                <item.icon className={cn('h-5 w-5', item.color)} />
+                            </div>
+                            <div>
+                                <p className="text-xs text-muted-foreground">{item.label}</p>
+                                <p className="text-xl font-bold mt-0.5">{item.value}</p>
+                                <p className="text-xs text-muted-foreground">{item.sub}</p>
+                            </div>
+                        </motion.div>
+                    ))}
+                </div>
+            </section>
+
+            {/* Share Certificate */}
+            <section>
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Share Certificate</h2>
+                <motion.div
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.25 }}
+                >
+                    <ShareCertificate profile={profile} />
+                </motion.div>
+            </section>
+
+            {/* Payment History */}
+            <section>
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Payment History</h2>
+                <motion.div
+                    className="rounded-2xl border bg-card overflow-hidden"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 }}
+                >
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b bg-muted/30">
+                                    <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date</th>
+                                    <th className="text-left px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Description</th>
+                                    <th className="text-right px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shares</th>
+                                    <th className="text-right px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Amount (COP)</th>
+                                    <th className="text-center px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {profile.payments.map((payment, i) => {
+                                    const meta = statusMeta[payment.status];
+                                    const StatusIcon = meta.icon;
+                                    return (
+                                        <tr key={payment.id} className={cn('border-b last:border-0 hover:bg-muted/20 transition-colors', i % 2 === 0 ? '' : 'bg-muted/10')}>
+                                            <td className="px-5 py-3.5 text-muted-foreground text-xs font-mono whitespace-nowrap">
+                                                {format(new Date(payment.date), 'dd MMM yyyy')}
+                                            </td>
+                                            <td className="px-5 py-3.5 text-foreground/80">{payment.description}</td>
+                                            <td className="px-5 py-3.5 text-right font-medium">{payment.shares}</td>
+                                            <td className="px-5 py-3.5 text-right font-medium">{formatCOP(payment.amountCOP)}</td>
+                                            <td className="px-5 py-3.5">
+                                                <div className="flex items-center justify-center gap-1.5">
+                                                    <StatusIcon className={cn('h-3.5 w-3.5', meta.className)} />
+                                                    <span className={cn('text-xs font-medium', meta.className)}>{meta.label}</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                            <tfoot>
+                                <tr className="bg-muted/30 border-t-2">
+                                    <td colSpan={2} className="px-5 py-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Total</td>
+                                    <td className="px-5 py-3 text-right font-bold">{profile.sharesOwned}</td>
+                                    <td className="px-5 py-3 text-right font-bold">{formatCOP(totalInvested)}</td>
+                                    <td />
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </motion.div>
+            </section>
+
+            {/* Project Status */}
+            <section>
+                <div className="flex items-center gap-2 mb-4">
+                    <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Project Status</h2>
+                </div>
+                <div className="grid md:grid-cols-2 gap-6">
+                    {(['frontend', 'mobile'] as const).map((track, i) => (
+                        <motion.div
+                            key={track}
+                            className="rounded-2xl border bg-card p-6"
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.35 + i * 0.08 }}
+                        >
+                            <PhaseTrack
+                                track={track}
+                                label={track === 'frontend' ? 'Web Platform' : 'Mobile App'}
+                                color={track === 'frontend' ? 'bg-blue-500' : 'bg-emerald-500'}
+                            />
+                        </motion.div>
+                    ))}
+                </div>
+            </section>
+
+            {/* Investment Terms */}
+            <section>
+                <div className="flex items-center gap-2 mb-4">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                    <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Investment Rules & Terms</h2>
+                </div>
+                <motion.div
+                    className="rounded-2xl border bg-card p-6 space-y-0"
+                    initial={{ opacity: 0, y: 12 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.4 }}
+                >
+                    <div className="flex items-center gap-3 mb-5 pb-4 border-b">
+                        <div className="h-9 w-9 rounded-xl bg-amber-500/10 flex items-center justify-center">
+                            <Shield className="h-4 w-4 text-amber-500" />
+                        </div>
+                        <div>
+                            <p className="font-semibold text-sm">Corporate Agreement</p>
+                            <p className="text-xs text-muted-foreground">Premium Select Naturals S.A.S. · Effective Oct 2025</p>
+                        </div>
+                    </div>
+                    {TERMS.map((term, i) => (
+                        <div key={term.title}>
+                            <div className="py-4">
+                                <p className="text-sm font-semibold mb-1">{i + 1}. {term.title}</p>
+                                <p className="text-sm text-muted-foreground leading-relaxed">{term.body}</p>
+                            </div>
+                            {i < TERMS.length - 1 && <Separator />}
+                        </div>
+                    ))}
+                    <div className="pt-4 border-t mt-2">
+                        <p className="text-xs text-muted-foreground text-center">
+                            This document is confidential. Unauthorized disclosure is prohibited under the signed NDA.
+                        </p>
+                    </div>
+                </motion.div>
+            </section>
+        </div>
+    );
+}
+
+export default function InvestorsPage() {
+    return (
+        <RoleBasedGuard feature="InvestorsHub">
+            <InvestorsContent />
+        </RoleBasedGuard>
+    );
+}
