@@ -1,0 +1,7 @@
+- [x] Create routing scope `/mobile-hub` and its root `layout.tsx` to ensure application isolation.
+- [x] Implement `src/app/mobile-hub/login/page.tsx` with a premium split-screen design matching the `KR Protocol` reference.
+- [x] Configure `page.tsx` for the `/mobile-hub` dashboard.
+- [x] Build the "Latest APK" & "iOS" download status cards with premium visual hierarchy.
+- [x] Build a robust changelog format/documentation view for release notes within the hub.
+- [ ] Test the integration to ensure normal members are routed properly versus mobile hub access.
+- [ ] (Pending) Define and implement the second component referenced in the setup.
