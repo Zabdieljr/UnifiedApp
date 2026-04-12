@@ -61,7 +61,6 @@ import {
     type InvestorPayment,
     type ProjectPhase,
     type InvestmentTerm,
-    type HubSettings,
     type InvestorBroadcast,
 } from '@/app/actions/investor-actions';
 import { assignRoleAction } from '@/app/actions/role-actions';
@@ -917,7 +916,6 @@ function CapTableTab() {
         ...(available > 0 ? [{ name: 'Available', value: available }] : []),
     ];
 
-    const formatCOPLocal = (n: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(n);
 
     return (
         <div className="space-y-6">
