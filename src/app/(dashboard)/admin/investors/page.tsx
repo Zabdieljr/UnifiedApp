@@ -34,8 +34,15 @@ import {
     Users,
     Pencil,
     X,
+    Megaphone,
+    Flag,
+    Newspaper,
+    Pin,
+    PieChart as PieChartIcon,
+    Settings2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import {
     getInvestorListAction,
     getInvestorProfileAction,
@@ -45,12 +52,17 @@ import {
     getHubSettingsAction,
     saveProjectPhasesAction,
     saveTermsAction,
+    getBroadcastsAction,
+    saveBroadcastAction,
+    deleteBroadcastAction,
+    saveHubCapAction,
     type InvestorUser,
     type InvestorProfile,
     type InvestorPayment,
     type ProjectPhase,
     type InvestmentTerm,
     type HubSettings,
+    type InvestorBroadcast,
 } from '@/app/actions/investor-actions';
 import { assignRoleAction } from '@/app/actions/role-actions';
 
@@ -689,6 +701,328 @@ function RoleAssignmentTab() {
     );
 }
 
+// ─── Feature 4: Broadcasts CMS Tab ────────────────────────────────────────────
+
+const CATEGORY_OPTIONS: { value: InvestorBroadcast['category']; label: string; icon: React.ElementType }[] = [
+    { value: 'milestone', label: 'Milestone', icon: Flag },
+    { value: 'update',    label: 'Update',    icon: Newspaper },
+    { value: 'financial', label: 'Financial', icon: TrendingUp },
+    { value: 'alert',     label: 'Alert',     icon: AlertCircle },
+];
+
+function BroadcastsCMSTab() {
+    const { toast } = useToast();
+    const [broadcasts, setBroadcasts] = useState<InvestorBroadcast[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+    const [showForm, setShowForm] = useState(false);
+    const [editing, setEditing] = useState<InvestorBroadcast | null>(null);
+    const [form, setForm] = useState<Omit<InvestorBroadcast, 'publishedAt'>>({
+        id: '', title: '', body: '', category: 'update', pinned: false,
+    });
+
+    const refresh = useCallback(() => {
+        setIsLoading(true);
+        getBroadcastsAction().then(res => {
+            setBroadcasts(res.broadcasts ?? []);
+            setIsLoading(false);
+        });
+    }, []);
+
+    useEffect(() => { refresh(); }, [refresh]);
+
+    const openAdd = () => {
+        setEditing(null);
+        setForm({ id: genId(), title: '', body: '', category: 'update', pinned: false });
+        setShowForm(true);
+    };
+
+    const openEdit = (b: InvestorBroadcast) => {
+        setEditing(b);
+        setForm({ id: b.id, title: b.title, body: b.body, category: b.category, pinned: b.pinned });
+        setShowForm(true);
+    };
+
+    const handleSave = async () => {
+        if (!form.title.trim() || !form.body.trim()) {
+            toast({ variant: 'destructive', title: 'Missing fields', description: 'Title and body are required.' });
+            return;
+        }
+        setIsSaving(true);
+        const res = await saveBroadcastAction({ ...form, publishedAt: editing?.publishedAt });
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: editing ? 'Broadcast updated' : 'Broadcast published' });
+            setShowForm(false);
+            refresh();
+        }
+        setIsSaving(false);
+    };
+
+    const handleDelete = async (id: string) => {
+        setIsSaving(true);
+        const res = await deleteBroadcastAction(id);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: 'Broadcast deleted' });
+            refresh();
+        }
+        setIsSaving(false);
+    };
+
+    if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    return (
+        <div className="space-y-4">
+            <div className="flex justify-between items-center">
+                <p className="text-sm text-muted-foreground">{broadcasts.length} broadcast{broadcasts.length !== 1 ? 's' : ''}</p>
+                <Button size="sm" onClick={openAdd}>
+                    <Plus className="h-4 w-4 mr-2" />New Broadcast
+                </Button>
+            </div>
+
+            <AnimatePresence>
+                {showForm && (
+                    <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
+                        <Card className="border-primary/30 bg-primary/5">
+                            <CardHeader className="pb-3">
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="text-sm">{editing ? 'Edit Broadcast' : 'New Broadcast'}</CardTitle>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setShowForm(false)}><X className="h-3.5 w-3.5" /></Button>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="space-y-3">
+                                <div className="grid sm:grid-cols-2 gap-3">
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <Label className="text-xs">Title *</Label>
+                                        <Input placeholder="e.g. Phase 4 Live Streaming kicked off!" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Category</Label>
+                                        <Select value={form.category} onValueChange={v => setForm(f => ({ ...f, category: v as InvestorBroadcast['category'] }))}>
+                                            <SelectTrigger><SelectValue /></SelectTrigger>
+                                            <SelectContent>
+                                                {CATEGORY_OPTIONS.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-1.5 flex items-end">
+                                        <label className="flex items-center gap-2 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                checked={form.pinned}
+                                                onChange={e => setForm(f => ({ ...f, pinned: e.target.checked }))}
+                                                className="rounded"
+                                            />
+                                            <span className="text-sm flex items-center gap-1">
+                                                <Pin className="h-3.5 w-3.5 text-amber-500" />Pin to top
+                                            </span>
+                                        </label>
+                                    </div>
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <Label className="text-xs">Body *</Label>
+                                        <Textarea placeholder="Write the update…" className="min-h-[90px] resize-none" value={form.body} onChange={e => setForm(f => ({ ...f, body: e.target.value }))} />
+                                    </div>
+                                </div>
+                                <div className="flex gap-2">
+                                    <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                                        {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                        {editing ? 'Update' : 'Publish'}
+                                    </Button>
+                                    <Button size="sm" variant="outline" onClick={() => setShowForm(false)}>Cancel</Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {broadcasts.length === 0 ? (
+                <Card><CardContent className="py-8 text-center text-sm text-muted-foreground">No broadcasts yet. Publish your first investor update above.</CardContent></Card>
+            ) : (
+                <div className="space-y-2">
+                    {broadcasts.map(b => {
+                        const cat = CATEGORY_OPTIONS.find(o => o.value === b.category);
+                        const CatIcon = cat?.icon ?? Megaphone;
+                        return (
+                            <Card key={b.id} className={cn('bg-muted/20', b.pinned && 'border-amber-500/30 bg-amber-500/5')}>
+                                <CardContent className="pt-4 pb-4">
+                                    <div className="flex items-start gap-3">
+                                        <CatIcon className="h-4 w-4 text-muted-foreground mt-0.5 flex-shrink-0" />
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <p className="font-semibold text-sm">{b.title}</p>
+                                                {b.pinned && <Pin className="h-3 w-3 text-amber-500" />}
+                                                <span className="text-[10px] text-muted-foreground ml-auto">{format(new Date(b.publishedAt), 'dd MMM yyyy')}</span>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{b.body}</p>
+                                        </div>
+                                        <div className="flex gap-1 flex-shrink-0">
+                                            <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(b)}><Pencil className="h-3.5 w-3.5" /></Button>
+                                            <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={() => handleDelete(b.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+}
+
+// ─── Feature 5: Cap Table Tab ─────────────────────────────────────────────────
+
+const CAP_COLORS = ['#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ef4444', '#06b6d4', '#f97316'];
+
+function CapTableTab() {
+    const { toast } = useToast();
+    const [investors, setInvestors] = useState<InvestorUser[]>([]);
+    const [authorizedShares, setAuthorizedShares] = useState(100);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        Promise.all([getInvestorListAction(), getHubSettingsAction()]).then(([invRes, settingsRes]) => {
+            setInvestors(invRes.investors ?? []);
+            if (settingsRes.settings?.authorizedShares) {
+                setAuthorizedShares(settingsRes.settings.authorizedShares);
+            }
+            setIsLoading(false);
+        });
+    }, []);
+
+    const handleSaveCap = async () => {
+        setIsSaving(true);
+        const res = await saveHubCapAction(authorizedShares);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: 'Authorized shares updated' });
+        }
+        setIsSaving(false);
+    };
+
+    if (isLoading) return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    const totalIssued = investors.reduce((s, i) => s + i.sharesOwned, 0);
+    const available = Math.max(0, authorizedShares - totalIssued);
+    const issuedPct = authorizedShares > 0 ? Math.round((totalIssued / authorizedShares) * 100) : 0;
+
+    const pieData = [
+        ...investors.filter(i => i.sharesOwned > 0).map(i => ({ name: i.displayName, value: i.sharesOwned })),
+        ...(available > 0 ? [{ name: 'Available', value: available }] : []),
+    ];
+
+    const formatCOPLocal = (n: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 0 }).format(n);
+
+    return (
+        <div className="space-y-6">
+            {/* Cap configuration */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm flex items-center gap-2"><Settings2 className="h-4 w-4" />Authorized Share Cap</CardTitle>
+                    <CardDescription>The maximum number of shares that can be issued.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex items-end gap-3 max-w-xs">
+                        <div className="flex-1 space-y-1.5">
+                            <Label className="text-xs">Authorized Shares</Label>
+                            <Input type="number" min="1" value={authorizedShares} onChange={e => setAuthorizedShares(parseInt(e.target.value) || 1)} />
+                        </div>
+                        <Button size="sm" onClick={handleSaveCap} disabled={isSaving}>
+                            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Summary bar */}
+            <div className="grid sm:grid-cols-3 gap-4">
+                {[
+                    { label: 'Total Issued', value: totalIssued, color: 'text-amber-500' },
+                    { label: 'Authorized Cap', value: authorizedShares, color: 'text-foreground' },
+                    { label: 'Available', value: available, color: 'text-emerald-500' },
+                ].map(s => (
+                    <Card key={s.label} className="p-4">
+                        <p className="text-xs text-muted-foreground">{s.label}</p>
+                        <p className={cn('text-2xl font-bold mt-1', s.color)}>{s.value}</p>
+                    </Card>
+                ))}
+            </div>
+
+            {/* Issuance progress */}
+            <div className="space-y-1.5">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                    <span>Issued</span><span>{issuedPct}%</span>
+                </div>
+                <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+                    <div className="h-full bg-gradient-to-r from-amber-500 to-yellow-400 rounded-full transition-all duration-700" style={{ width: `${issuedPct}%` }} />
+                </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 gap-6">
+                {/* Donut chart */}
+                {pieData.length > 0 && (
+                    <Card className="p-4">
+                        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Equity Distribution</p>
+                        <div className="h-52">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
+                                        {pieData.map((_, i) => (
+                                            <Cell key={i} fill={i === pieData.length - 1 && available > 0 ? '#374151' : CAP_COLORS[i % CAP_COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip
+                                        contentStyle={{ background: 'hsl(var(--card))', border: '1px solid hsl(var(--border))', borderRadius: '8px', fontSize: '11px' }}
+                                        formatter={(v: number, name: string) => [`${v} shares (${authorizedShares > 0 ? Math.round((v / authorizedShares) * 100) : 0}%)`, name]}
+                                    />
+                                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px' }} />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </Card>
+                )}
+
+                {/* Per-investor table */}
+                <Card className="overflow-hidden">
+                    <CardContent className="p-0">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b bg-muted/30">
+                                    <th className="text-left px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Investor</th>
+                                    <th className="text-right px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shares</th>
+                                    <th className="text-right px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">%</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {investors.map((inv, i) => (
+                                    <tr key={inv.uid} className="border-b last:border-0 hover:bg-muted/20">
+                                        <td className="px-4 py-2.5">
+                                            <div className="flex items-center gap-2">
+                                                <span className="h-2 w-2 rounded-full flex-shrink-0" style={{ background: CAP_COLORS[i % CAP_COLORS.length] }} />
+                                                <span className="text-xs font-medium truncate max-w-[120px]">{inv.displayName}</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right font-semibold">{inv.sharesOwned}</td>
+                                        <td className="px-4 py-2.5 text-right text-muted-foreground text-xs">
+                                            {authorizedShares > 0 ? Math.round((inv.sharesOwned / authorizedShares) * 100) : 0}%
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function AdminInvestorsPage() {
@@ -707,11 +1041,13 @@ export default function AdminInvestorsPage() {
                 </div>
 
                 <Tabs defaultValue="accounting">
-                    <TabsList className="grid grid-cols-4 w-full max-w-lg">
+                    <TabsList className="grid grid-cols-6 w-full max-w-2xl">
                         <TabsTrigger value="accounting">Accounting</TabsTrigger>
                         <TabsTrigger value="status">Project Status</TabsTrigger>
                         <TabsTrigger value="terms">Terms CMS</TabsTrigger>
                         <TabsTrigger value="roles">Role Access</TabsTrigger>
+                        <TabsTrigger value="broadcasts">Broadcasts</TabsTrigger>
+                        <TabsTrigger value="captable">Cap Table</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="accounting" className="mt-6">
@@ -725,6 +1061,12 @@ export default function AdminInvestorsPage() {
                     </TabsContent>
                     <TabsContent value="roles" className="mt-6">
                         <RoleAssignmentTab />
+                    </TabsContent>
+                    <TabsContent value="broadcasts" className="mt-6">
+                        <BroadcastsCMSTab />
+                    </TabsContent>
+                    <TabsContent value="captable" className="mt-6">
+                        <CapTableTab />
                     </TabsContent>
                 </Tabs>
             </div>
