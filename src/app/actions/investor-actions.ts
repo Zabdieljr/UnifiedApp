@@ -22,6 +22,8 @@ export interface InvestorProfile {
     investmentStartDate: string;
     certificateNumber: string;
     payments: InvestorPayment[];
+    buyerNIT?: string;
+    notarizedDocumentURL?: string;
 }
 
 export interface InvestorUser {
@@ -54,6 +56,16 @@ export interface HubSettings {
     terms: InvestmentTerm[];
     authorizedShares?: number;
     updatedAt?: string;
+    // Certificate document settings (global)
+    companyName?: string;
+    companyNIT?: string;
+    companyTagline?: string;
+    certificateBodyText?: string;
+    representativeName?: string;
+    representativeTitle?: string;
+    representativeCC?: string;
+    secretaryName?: string;
+    secretaryCC?: string;
 }
 
 export interface InvestorBroadcast {
@@ -196,7 +208,7 @@ export async function deletePaymentAction(
 
 export async function updateInvestorMetaAction(
     userId: string,
-    meta: Partial<Pick<InvestorProfile, 'investorName' | 'shareValueCOP' | 'investmentStartDate' | 'certificateNumber'>>
+    meta: Partial<Pick<InvestorProfile, 'investorName' | 'shareValueCOP' | 'investmentStartDate' | 'certificateNumber' | 'buyerNIT' | 'notarizedDocumentURL'>>
 ): Promise<{ success?: boolean; error?: string }> {
     try {
         await adminDb.collection('investorProfiles').doc(userId).set(meta, { merge: true });
@@ -221,6 +233,15 @@ export async function getHubSettingsAction(): Promise<{ settings?: HubSettings; 
                 terms: data.terms ?? [],
                 authorizedShares: data.authorizedShares ?? undefined,
                 updatedAt: data.updatedAt?.toDate?.()?.toISOString() ?? undefined,
+                companyName: data.companyName ?? undefined,
+                companyNIT: data.companyNIT ?? undefined,
+                companyTagline: data.companyTagline ?? undefined,
+                certificateBodyText: data.certificateBodyText ?? undefined,
+                representativeName: data.representativeName ?? undefined,
+                representativeTitle: data.representativeTitle ?? undefined,
+                representativeCC: data.representativeCC ?? undefined,
+                secretaryName: data.secretaryName ?? undefined,
+                secretaryCC: data.secretaryCC ?? undefined,
             },
         };
     } catch (error: any) {
@@ -271,6 +292,24 @@ export async function saveHubCapAction(
             { authorizedShares, updatedAt: FieldValue.serverTimestamp() },
             { merge: true }
         );
+        revalidatePath('/admin/investors');
+        return { success: true };
+    } catch (error: any) {
+        return { error: error.message };
+    }
+}
+
+// ─── Certificate Global Settings ─────────────────────────────────────────────
+
+export async function saveCertificateSettingsAction(
+    settings: Pick<HubSettings, 'companyName' | 'companyNIT' | 'companyTagline' | 'certificateBodyText' | 'representativeName' | 'representativeTitle' | 'representativeCC' | 'secretaryName' | 'secretaryCC'>
+): Promise<{ success?: boolean; error?: string }> {
+    try {
+        await adminDb.collection('settings').doc('investors_hub').set(
+            { ...settings, updatedAt: FieldValue.serverTimestamp() },
+            { merge: true }
+        );
+        revalidatePath('/investors');
         revalidatePath('/admin/investors');
         return { success: true };
     } catch (error: any) {
