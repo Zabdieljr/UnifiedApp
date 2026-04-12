@@ -295,7 +295,9 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                           <SelectItem value="pending">pending</SelectItem>
                           <SelectItem value="Farmer">Farmer</SelectItem>
                           <SelectItem value="Advisor">Advisor (Expert)</SelectItem>
+                          <SelectItem value="Investor">Investor</SelectItem>
                           <SelectItem value="Moderator">Moderator</SelectItem>
+                          <SelectItem value="Regular">Regular</SelectItem>
                           <SelectItem value="Sponsor">Sponsor</SelectItem>
                           <SelectItem value="Admin">Admin</SelectItem>
                         </>

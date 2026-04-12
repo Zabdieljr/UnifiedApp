@@ -24,7 +24,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collap
 
 export interface UserData extends Partial<UserRecord> {
   uid: string;
-  role?: 'Admin' | 'Farmer' | 'Advisor' | 'Moderator' | 'Sponsor' | 'pending';
+  role?: 'Admin' | 'Farmer' | 'Advisor' | 'Investor' | 'Moderator' | 'Regular' | 'Sponsor' | 'pending';
   lastSignInTime?: string;
   farmName?: string;
   farmLocation?: string;

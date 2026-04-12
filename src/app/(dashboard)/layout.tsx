@@ -5,7 +5,7 @@
 export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { signOut, User } from 'firebase/auth';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { AvatarWithStatus } from '@/components/ui/avatar-with-status';
@@ -48,6 +48,7 @@ import { PermissionGate } from '@/components/auth/permission-gate';
 
 function DashboardMain({ children }: { children: React.ReactNode }) {
     const router = useRouter();
+    const pathname = usePathname();
     const { toast } = useToast();
     const { auth } = useFirebase();
     const rtdb = useRTDB();
@@ -63,6 +64,12 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
             router.replace('/');
         }
     }, [isUserLoading, user, router]);
+
+    useEffect(() => {
+        if (!isRoleLoading && userRole === 'Investor' && pathname !== '/investors') {
+            router.replace('/investors');
+        }
+    }, [isRoleLoading, userRole, pathname, router]);
 
     useEffect(() => {
         if (user && !isSignInTimeUpdated) {
