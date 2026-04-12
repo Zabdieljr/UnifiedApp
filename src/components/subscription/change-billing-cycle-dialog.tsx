@@ -16,7 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useSubscription } from '@/context/subscription-context';
 import { Loader2, RefreshCcw, ChevronRight, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { calculateSavingsPercentage, getTierById } from '@/types/subscription';
+import { calculateSavingsPercentage } from '@/types/subscription';
 import { changeBillingCycleAction } from '@/app/actions/subscription-actions';
 
 interface ChangeBillingCycleDialogProps {

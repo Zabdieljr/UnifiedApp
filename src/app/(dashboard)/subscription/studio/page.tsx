@@ -71,8 +71,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import {
     getPlansAction,
+    createPlanAction,
     updatePlanAction,
     togglePlanStatusAction,
+    deletePlanAction,
     seedDefaultPlansAction,
     PlanRecord,
 } from '@/app/actions/plan-actions';
@@ -89,9 +91,6 @@ import {
     ConversionFunnelData,
     TrendComparison,
 } from '@/app/actions/subscription-actions';
-import {
-    deletePlanAction,
-} from '@/app/actions/plan-actions';
 
 // Plan type for UI (compatible with both mock and real data)
 type PlanUI = {
@@ -312,6 +311,8 @@ export default function SubscriptionStudioPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [showTierEditor, setShowTierEditor] = useState(false);
     const [editingTier, setEditingTier] = useState<PlanUI | null>(null);
+    const [isSavingTier, setIsSavingTier] = useState(false);
+    const [tierForm, setTierForm] = useState({ name: '', icon: '📦', monthlyPrice: 0, yearlyPrice: 0, tagline: '', recommended: false });
     const [showFeatureEditor, setShowFeatureEditor] = useState(false);
     const [featureEditingTier, setFeatureEditingTier] = useState<{ id: SubscriptionTierId; name: string } | null>(null);
     const [showPromoCreator, setShowPromoCreator] = useState(false);
@@ -390,9 +391,84 @@ export default function SubscriptionStudioPage() {
         loadData();
     }, [toast]);
 
+    const handleNewTier = () => {
+        setEditingTier(null); // null = create mode
+        setTierForm({ name: '', icon: '📦', monthlyPrice: 0, yearlyPrice: 0, tagline: '', recommended: false });
+        setShowTierEditor(true);
+    };
+
     const handleEditTier = (tier: PlanUI) => {
         setEditingTier(tier);
+        setTierForm({
+            name: tier.name,
+            icon: tier.icon,
+            monthlyPrice: tier.monthlyPrice,
+            yearlyPrice: tier.yearlyPrice,
+            tagline: tier.tagline || '',
+            recommended: tier.recommended || false,
+        });
         setShowTierEditor(true);
+    };
+
+    const handleSaveTier = async () => {
+        if (!tierForm.name.trim()) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Tier name is required' });
+            return;
+        }
+        setIsSavingTier(true);
+        try {
+            if (editingTier) {
+                // Update existing
+                const result = await updatePlanAction(editingTier.id, {
+                    name: tierForm.name,
+                    icon: tierForm.icon,
+                    monthlyPrice: tierForm.monthlyPrice,
+                    yearlyPrice: tierForm.yearlyPrice,
+                    tagline: tierForm.tagline,
+                    recommended: tierForm.recommended,
+                });
+                if (result.success) {
+                    setTiers(prev => prev.map(t =>
+                        t.id === editingTier.id
+                            ? { ...t, name: tierForm.name, icon: tierForm.icon, monthlyPrice: tierForm.monthlyPrice, yearlyPrice: tierForm.yearlyPrice, tagline: tierForm.tagline, recommended: tierForm.recommended }
+                            : t
+                    ));
+                    toast({ title: 'Tier updated successfully' });
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: result.error });
+                }
+            } else {
+                // Create new
+                const result = await createPlanAction({
+                    name: tierForm.name,
+                    icon: tierForm.icon,
+                    monthlyPrice: tierForm.monthlyPrice,
+                    yearlyPrice: tierForm.yearlyPrice,
+                    tagline: tierForm.tagline,
+                    recommended: tierForm.recommended,
+                    isActive: true,
+                    sortOrder: tiers.length,
+                    features: [],
+                });
+                if (result.success) {
+                    // Reload plans to get the new ID
+                    const plans = await getPlansAction();
+                    setTiers(plans.map(p => ({
+                        ...p,
+                        features: p.features.map((f: { name: string }) => f.name),
+                        color: TIER_COLORS[p.id] || '#6B7280',
+                    })));
+                    toast({ title: 'New tier created!' });
+                } else {
+                    toast({ variant: 'destructive', title: 'Error', description: result.error });
+                }
+            }
+            setShowTierEditor(false);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        } finally {
+            setIsSavingTier(false);
+        }
     };
 
     const handleEditFeatures = (tier: PlanUI) => {
@@ -574,7 +650,7 @@ export default function SubscriptionStudioPage() {
                                 Settings
                             </Button>
                         </Link>
-                        <Button className="gap-2 bg-gradient-to-r from-violet-600 to-purple-600">
+                        <Button className="gap-2 bg-gradient-to-r from-violet-600 to-purple-600" onClick={handleNewTier}>
                             <Plus className="h-4 w-4" />
                             New Tier
                         </Button>
@@ -809,34 +885,69 @@ export default function SubscriptionStudioPage() {
                     </TabsContent>
                 </Tabs>
 
-                {/* Tier Editor Dialog */}
+                {/* Tier Editor Dialog (Create / Edit) */}
                 <Dialog open={showTierEditor} onOpenChange={setShowTierEditor}>
                     <DialogContent className="max-w-2xl">
                         <DialogHeader>
-                            <DialogTitle>Edit Subscription Tier</DialogTitle>
+                            <DialogTitle className="flex items-center gap-2">
+                                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-violet-600 to-purple-600 flex items-center justify-center text-lg">
+                                    {tierForm.icon || '📦'}
+                                </div>
+                                {editingTier ? `Edit ${editingTier.name}` : 'Create New Tier'}
+                            </DialogTitle>
                         </DialogHeader>
-                        {editingTier && (
-                            <div className="space-y-4 py-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <Label>Tier Name</Label>
-                                        <Input defaultValue={editingTier.name} />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label>Icon</Label>
-                                        <Input defaultValue={editingTier.icon} />
-                                    </div>
+                        <div className="space-y-4 py-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label>Tier Name</Label>
+                                    <Input
+                                        placeholder="e.g., Pro, Enterprise"
+                                        value={tierForm.name}
+                                        onChange={(e) => setTierForm(prev => ({ ...prev, name: e.target.value }))}
+                                    />
                                 </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <Label>Monthly Price ($)</Label>
-                                        <Input type="number" defaultValue={editingTier.monthlyPrice} />
-                                    </div>
-                                    <div className="space-y-2">
-                                        <Label>Yearly Price ($)</Label>
-                                        <Input type="number" defaultValue={editingTier.yearlyPrice} />
-                                    </div>
+                                <div className="space-y-2">
+                                    <Label>Icon (emoji)</Label>
+                                    <Input
+                                        placeholder="📦"
+                                        value={tierForm.icon}
+                                        onChange={(e) => setTierForm(prev => ({ ...prev, icon: e.target.value }))}
+                                    />
                                 </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Tagline</Label>
+                                <Input
+                                    placeholder="A short description for this tier"
+                                    value={tierForm.tagline}
+                                    onChange={(e) => setTierForm(prev => ({ ...prev, tagline: e.target.value }))}
+                                />
+                            </div>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label>Monthly Price ($)</Label>
+                                    <Input
+                                        type="number"
+                                        min={0}
+                                        step={0.01}
+                                        value={tierForm.monthlyPrice}
+                                        onChange={(e) => setTierForm(prev => ({ ...prev, monthlyPrice: Number(e.target.value) }))}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Yearly Price ($)</Label>
+                                    <Input
+                                        type="number"
+                                        min={0}
+                                        step={0.01}
+                                        value={tierForm.yearlyPrice}
+                                        onChange={(e) => setTierForm(prev => ({ ...prev, yearlyPrice: Number(e.target.value) }))}
+                                    />
+                                </div>
+                            </div>
+
+                            {/* Features section — only show for existing tiers */}
+                            {editingTier && (
                                 <div className="space-y-2">
                                     <Label>Features</Label>
                                     <div className="border border-border rounded-lg p-4 bg-muted/30">
@@ -868,7 +979,6 @@ export default function SubscriptionStudioPage() {
                                                 Edit Features
                                             </Button>
                                         </div>
-                                        {/* Quick preview of features */}
                                         <div className="mt-3 pt-3 border-t border-border/50">
                                             <div className="flex flex-wrap gap-1">
                                                 {editingTier.features.slice(0, 5).map((feature, i) => (
@@ -885,26 +995,29 @@ export default function SubscriptionStudioPage() {
                                         </div>
                                     </div>
                                 </div>
-                                <div className="flex items-center gap-4">
-                                    <div className="flex items-center gap-2">
-                                        <Switch defaultChecked={editingTier.recommended} />
-                                        <Label>Mark as Recommended</Label>
-                                    </div>
+                            )}
+
+                            <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2">
+                                    <Switch
+                                        checked={tierForm.recommended}
+                                        onCheckedChange={(checked) => setTierForm(prev => ({ ...prev, recommended: checked }))}
+                                    />
+                                    <Label>Mark as Recommended</Label>
                                 </div>
                             </div>
-                        )}
+                        </div>
                         <DialogFooter>
                             <Button variant="outline" onClick={() => setShowTierEditor(false)}>
                                 Cancel
                             </Button>
                             <Button
-                                onClick={() => {
-                                    toast({ title: 'Tier updated successfully' });
-                                    setShowTierEditor(false);
-                                }}
+                                onClick={handleSaveTier}
+                                disabled={isSavingTier}
                                 className="bg-gradient-to-r from-violet-600 to-purple-600"
                             >
-                                Save Changes
+                                {isSavingTier && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                                {editingTier ? 'Save Changes' : 'Create Tier'}
                             </Button>
                         </DialogFooter>
                     </DialogContent>
@@ -917,6 +1030,7 @@ export default function SubscriptionStudioPage() {
                         onOpenChange={setShowFeatureEditor}
                         tierId={featureEditingTier.id}
                         tierName={featureEditingTier.name}
+                        plans={tiers}
                     />
                 )}
 

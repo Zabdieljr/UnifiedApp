@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar } from 'lucide-react';
+import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar, Receipt, Scale, TrendingUp } from 'lucide-react';
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -18,6 +18,7 @@ import { MykywaLogo } from './icons';
 import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
 import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { useUser } from '@/firebase';
+import { useSubscription } from '@/context/subscription-context';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 
@@ -79,7 +80,7 @@ const navGroups: NavGroup[] = [
       { href: '/subscription/studio', label: 'Sub Studio', icon: Crown, permission: 'Users' },
       { href: '/analytics', label: 'Analytics', icon: BarChart3, permission: 'Analytics' },
       { href: '/crm', label: 'CRM', icon: ShieldCheck, permission: 'CRM' },
-      { href: '/contents', label: 'Contents', icon: FileText, permission: 'Contents' },
+      { href: '/contents', label: 'Content', icon: FileText, permission: 'Contents' },
       { href: '/media', label: 'Media', icon: Image, permission: 'Media' },
     ]
   },
@@ -89,10 +90,19 @@ const navGroups: NavGroup[] = [
       { href: '/settings/branding', label: 'Branding', icon: Leaf, permission: 'Branding' },
       { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Moderation' },
       { href: '/users', label: 'Users', icon: Users, permission: 'Users' },
-      { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'Users' },
-      { href: '/users/security', label: 'Security Center', icon: ShieldAlert, permission: 'Users' },
-      { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Users' },
+      { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'UserAnalysis' },
+      { href: '/users/security', label: 'Security Center', icon: ShieldAlert, permission: 'SecurityCenter' },
+      { href: '/users/engagement', label: 'Engagement', icon: Send, permission: 'Engagement' },
+      { href: '/admin/legal', label: 'Legal Studio', icon: Scale, permission: 'LegalStudio' },
+      { href: '/admin/billing', label: 'Billing', icon: Receipt, permission: 'Billing' },
+      { href: '/admin/investors', label: 'Investors Admin', icon: TrendingUp, permission: 'Billing' },
       { href: '/test-call', label: 'Instant Call', icon: Video, permission: 'InstantCall' },
+    ]
+  },
+  {
+    label: "Investors",
+    items: [
+      { href: '/investors', label: 'Investors Hub', icon: TrendingUp, permission: 'InvestorsHub' },
     ]
   },
   {
@@ -120,10 +130,15 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
   const pathname = usePathname();
   const { hasPermission, isLoading } = usePermissions();
   const { user } = useUser();
+  const { upgradesEnabled } = useSubscription();
   const totalUnreadCount = useTotalUnreadCount(user?.uid);
 
   // Helper to check if a link should be shown
   const shouldShowLink = (link: NavItem) => {
+    // Hide "Upgrade" link when upgrades are disabled
+    if (link.href === '/pricing' && link.label === 'Upgrade' && !upgradesEnabled) {
+      return false;
+    }
     if (link.alwaysShow) return true;
     if (!hasPermission(link.permission, 'view')) return false;
     if (deletePermissionRequired.includes(link.href)) {

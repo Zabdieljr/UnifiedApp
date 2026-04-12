@@ -1,0 +1,9 @@
+- [x] Define the `investor` role in the RBAC configuration securely.
+- [x] Implement conditional navigation logic so the "Investors Hub" link only appears for users with the `investor` role.
+- [x] Create the new route guard and layout for `/investors`.
+- [x] Design and implement the "US Treasury Bond" visual Share Certificate component.
+- [x] Build the Investment Summary section (Shares count & COP valuation).
+- [x] Build the Payment History list/table.
+- [x] Build the Project Status Dashboard (Frontend & Mobile phases).
+- [x] Add the Investment Rules & Terms documentation section.
+- [x] Test role enforcement by switching between standard user and investor accounts.

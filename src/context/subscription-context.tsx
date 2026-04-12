@@ -5,15 +5,14 @@ import {
     SubscriptionTierId,
     UserSubscription,
     SubscriptionTier,
-    SUBSCRIPTION_TIERS,
-    getTierById,
     canAccessFeature,
     hasFeatureAccess,
     FeatureId,
     PlatformFeature,
-    PLATFORM_FEATURES,
     getFeaturesForTier,
 } from '@/types/subscription';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
+import { getPaymentConfigAction } from '@/app/actions/subscription-actions';
 import { useUser, useFirestore } from '@/firebase';
 import { doc } from 'firebase/firestore';
 
@@ -38,6 +37,8 @@ interface SubscriptionContextType {
     isLoading: boolean;
     /** Refresh subscription from server */
     refreshSubscription: () => void;
+    /** Whether subscription upgrades are enabled (admin setting) */
+    upgradesEnabled: boolean;
 }
 
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
@@ -50,6 +51,25 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     // Start with null, no fake data
     const [subscription, setSubscription] = useState<UserSubscription | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [upgradesEnabled, setUpgradesEnabled] = useState(true);
+
+    // Fetch plans and payment config from Firestore on mount
+    useEffect(() => {
+        async function fetchInitialData() {
+            try {
+                const [fetchedPlans, paymentConfig] = await Promise.all([
+                    getPlansAction(),
+                    getPaymentConfigAction(),
+                ]);
+                setPlans(fetchedPlans);
+                setUpgradesEnabled(paymentConfig.upgradesEnabled);
+            } catch (error) {
+                console.error('Failed to fetch initial data:', error);
+            }
+        }
+        fetchInitialData();
+    }, []);
 
     // Fetch subscription from Firestore when user changes
     useEffect(() => {
@@ -116,8 +136,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     }, [user, firestore]);
 
     const tierId = subscription?.tierId || 'seed';
-    // Always get tier by tierId (which defaults to 'seed' for free users)
-    const currentTier = getTierById(tierId) ?? null;
+    // Get tier from Firestore plans (with fallback to null if not found)
+    const currentTier = (plans.find(p => p.id === tierId) as SubscriptionTier | undefined) ?? null;
 
     // Check if user has access to a tier level
     // Fallback to 'seed' if no subscription, assuming 'seed' is the free tier base
@@ -163,6 +183,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
                 upgradeTo,
                 isLoading,
                 refreshSubscription,
+                upgradesEnabled,
             }}
         >
             {children}

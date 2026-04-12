@@ -19,6 +19,8 @@ export interface PaymentConfig {
         enabled: boolean;
         testMode: boolean;
     };
+    /** Whether subscription upgrades are available to users */
+    upgradesEnabled: boolean;
     updatedAt: Date;
     updatedBy: string;
 }
@@ -34,6 +36,7 @@ export const DEFAULT_PAYMENT_CONFIG: PaymentConfig = {
         enabled: true,
         testMode: true,
     },
+    upgradesEnabled: true, // Subscription upgrades available by default
     updatedAt: new Date(),
     updatedBy: 'system',
 };

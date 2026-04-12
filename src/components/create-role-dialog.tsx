@@ -28,7 +28,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Plus, Shield } from 'lucide-react';
 import { createRoleAction, RolePermissions } from '@/app/actions/role-actions';
-import { DEFAULT_ROLES, CommunityActions, Permission } from '@/app/actions/role-constants';
+import { DEFAULT_ROLES, CommunityActions, Permission, FEATURES_LIST } from '@/app/actions/role-constants';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
@@ -40,45 +40,6 @@ const formSchema = z.object({
     description: z.string().min(10, 'Description must be at least 10 characters.'),
 });
 
-// All available features/permissions (must match RolePermissions interface)
-const FEATURES: (keyof RolePermissions)[] = [
-    // Core
-    'Dashboard',
-    'Settings',
-    // Community & Social
-    'Community',
-    'Messages',
-    'Notifications',
-    'Bookmarks',
-    'Members',
-    // Content Management
-    'Contents',
-    'Topics',
-    'Media',
-    // Live Features
-    'LiveStreaming',
-    'VideoCalls',
-    // Learning & Commerce
-    'MyPlan',
-    'ChatBox',
-    // Learning & Commerce
-    'Academy',
-    'Shop',
-    'Credits',
-    // Agricultural
-    'Moon Phase',
-    'Pests',
-    'Pest ID',
-    'Consultations',
-    'Advisors',
-    'Sponsors',
-    // Admin
-    'CRM',
-    'Users',
-    'Moderation',
-    'Analytics',
-    'AI',
-];
 
 // Community action labels for UI
 const COMMUNITY_ACTIONS: { key: keyof CommunityActions; label: string }[] = [
@@ -96,7 +57,7 @@ const COMMUNITY_ACTIONS: { key: keyof CommunityActions; label: string }[] = [
 // Default empty permissions
 const getEmptyPermissions = (): RolePermissions => {
     const permissions: any = {};
-    FEATURES.forEach(feature => {
+    FEATURES_LIST.forEach(feature => {
         permissions[feature] = { view: false, edit: false, delete: false };
     });
     permissions.communityActions = {
@@ -250,7 +211,7 @@ export function CreateRoleDialog({ onRoleCreated }: CreateRoleDialogProps) {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {FEATURES.map(feature => {
+                                        {FEATURES_LIST.map(feature => {
                                             const perm = permissions[feature] as Permission;
                                             return (
                                                 <TableRow key={feature}>

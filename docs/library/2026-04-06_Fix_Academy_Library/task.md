@@ -1,0 +1,10 @@
+- [x] Read `docs/library/2026-04-06_Fix_Academy_Library/plan.md` to understand the goal.
+- [x] In `src/components/academy/library/document-card.tsx`:
+  - Hook up the `isBookmarkedAction`, `addBookmarkAction`, and `removeBookmarkAction`.
+  - Wrapped the Bookmark icon in a `<button>` with `e.preventDefault()` + `e.stopPropagation()` to block link navigation.
+  - Updated the local state to show a filled icon when bookmarked.
+- [x] In `src/app/(dashboard)/academy/library/[documentId]/page.tsx`:
+  - Removed `variant="outline"` from the "Share" button; replaced with explicit `bg-transparent border` classes.
+  - Implemented `handleShare` to copy `window.location.href` to clipboard.
+  - Shows a "Link copied!" toast on success.
+- [ ] Provide screenshots dynamically testing the active Bookmark and the clearly visible Share button in the final walkthrough.

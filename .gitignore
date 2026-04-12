@@ -49,3 +49,4 @@ firestore-debug.log
 .env.*
 !.env.example
 .firebase/logs/vsce-debug.log
+.firebase/logs/vsce-debug.log

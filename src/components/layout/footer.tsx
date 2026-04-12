@@ -36,11 +36,12 @@ const defaultFooterSections: FooterColumn[] = [
   },
   {
     id: '2',
-    title: 'Company',
+    title: 'Legal',
     links: [
-      { id: '2a', name: 'Our Story', href: '#' },
-      { id: '2b', name: 'Our Approach', href: '#' },
-      { id: '2c', name: 'Careers', href: '#' },
+      { id: '2a', name: 'Terms & Conditions', href: '/legal/terms' },
+      { id: '2b', name: 'Privacy Policy', href: '/legal/privacy' },
+      { id: '2c', name: 'Provider Liability', href: '/legal/provider' },
+      { id: '2d', name: 'Report Content', href: '/legal/report' },
     ],
   },
   {

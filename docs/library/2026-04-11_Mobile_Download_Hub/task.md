@@ -1,0 +1,7 @@
+- [ ] Create routing scope `/mobile-hub` and its root `layout.tsx` to ensure application isolation.
+- [ ] Implement `src/app/mobile-hub/login/page.tsx` with a premium split-screen design matching the `KR Protocol` reference.
+- [ ] Configure `page.tsx` for the `/mobile-hub` dashboard.
+- [ ] Build the "Latest APK" & "iOS" download status cards with premium visual hierarchy.
+- [ ] Build a robust changelog format/documentation view for release notes within the hub.
+- [x] Test the integration to ensure normal members are routed properly versus mobile hub access.
+- [x] (Resolved) Second component is the Investors Hub — already implemented in prior commits (`/investors` dashboard + `/admin/investors` panel).

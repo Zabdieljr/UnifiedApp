@@ -31,9 +31,7 @@ import { cn } from '@/lib/utils';
 import { format, differenceInDays } from 'date-fns';
 import Link from 'next/link';
 import {
-    SUBSCRIPTION_TIERS,
     SubscriptionTierId,
-    getTierById,
     formatPrice,
 } from '@/types/subscription';
 
@@ -73,7 +71,7 @@ const DEFAULT_USAGE: UserUsage = {
 function SubscriptionContent() {
     const searchParams = useSearchParams();
     const { user } = useUser();
-    const { subscription, currentTier, tierId, isLoading } = useSubscription();
+    const { subscription, currentTier, tierId, isLoading, upgradesEnabled } = useSubscription();
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [usageData, setUsageData] = useState<UserUsage>(DEFAULT_USAGE);
     const [billingHistory, setBillingHistory] = useState<BillingInvoice[]>([]);
@@ -166,15 +164,19 @@ function SubscriptionContent() {
 
                 <div className="flex gap-2 flex-wrap">
                     <ApplyPromoDialog userId={user?.uid || ''} />
-                    <Button variant="outline" asChild>
-                        <Link href="/pricing">View All Plans</Link>
-                    </Button>
-                    <Button asChild className="gap-2 bg-gradient-to-r from-violet-600 to-purple-600">
-                        <Link href="/subscription/checkout">
-                            <Zap className="h-4 w-4" />
-                            {tierId === 'seed' ? 'Upgrade Plan' : 'Change Plan'}
-                        </Link>
-                    </Button>
+                    {upgradesEnabled && (
+                        <>
+                            <Button variant="outline" asChild>
+                                <Link href="/pricing">View All Plans</Link>
+                            </Button>
+                            <Button asChild className="gap-2 bg-gradient-to-r from-violet-600 to-purple-600">
+                                <Link href="/subscription/checkout">
+                                    <Zap className="h-4 w-4" />
+                                    {tierId === 'seed' ? 'Upgrade Plan' : 'Change Plan'}
+                                </Link>
+                            </Button>
+                        </>
+                    )}
                 </div>
             </div>
 
@@ -286,10 +288,10 @@ function SubscriptionContent() {
                                 </p>
                                 <p className="text-sm text-muted-foreground">
                                     You've used {Math.round((usageData.creditsUsed / usageData.creditsLimit) * 100)}% of your monthly credits.
-                                    {tierId !== 'harvest' && ' Consider upgrading for more.'}
+                                    {tierId !== 'harvest' && upgradesEnabled && ' Consider upgrading for more.'}
                                 </p>
                             </div>
-                            {tierId !== 'harvest' && (
+                            {tierId !== 'harvest' && upgradesEnabled && (
                                 <Button size="sm" asChild className="gap-1 bg-amber-500 hover:bg-amber-600">
                                     <Link href="/subscription/checkout">
                                         <Zap className="h-4 w-4" />

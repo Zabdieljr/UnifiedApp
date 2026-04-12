@@ -60,6 +60,9 @@ export interface RolePermissions {
     // Admin Features
     CRM: Permission;
     Users: Permission;
+    UserAnalysis: Permission;   // User analytics & behaviour insights
+    SecurityCenter: Permission; // Security audit log & alerts
+    Engagement: Permission;     // Engagement & campaign tools
     Moderation: Permission;     // Reports & moderation queue
     Analytics: Permission;      // Dashboard analytics
     AI: Permission;             // AI features (Consultant, Feed Summary)
@@ -67,6 +70,9 @@ export interface RolePermissions {
     ChatBox: Permission;        // Global chat features
     InstantCall: Permission;    // Admin instant call feature
     Branding: Permission;       // Brand Studio customization
+    LegalStudio: Permission;    // Legal disclaimer management
+    Billing: Permission;        // Billing & user cost dashboard
+    InvestorsHub: Permission;   // Private investors dashboard
 
     // Granular community actions (sub-permissions)
     communityActions?: CommunityActions;
@@ -130,6 +136,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: fullAccess,
             CRM: fullAccess,
             Users: fullAccess,
+            UserAnalysis: fullAccess,
+            SecurityCenter: fullAccess,
+            Engagement: fullAccess,
             Moderation: fullAccess,
             Analytics: fullAccess,
             AI: fullAccess,
@@ -137,7 +146,56 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: fullAccess,
             InstantCall: fullAccess,
             Branding: fullAccess,
+            LegalStudio: fullAccess,
+            Billing: fullAccess,
+            InvestorsHub: fullAccess,
             communityActions: allCommunityActions,
+        },
+    },
+    {
+        name: 'Investor',
+        description: 'Access to the private Investors Hub dashboard, share certificates, and project status.',
+        isSystem: true,
+        permissions: {
+            Dashboard: viewOnly,
+            Settings: viewEdit,
+            Community: viewOnly,
+            Messages: viewEdit,
+            Notifications: viewOnly,
+            Bookmarks: noAccess,
+            Members: noAccess,
+            Contents: noAccess,
+            Topics: noAccess,
+            Media: noAccess,
+            LiveStreaming: noAccess,
+            VideoCalls: noAccess,
+            Rooms: noAccess,
+            Academy: noAccess,
+            Library: noAccess,
+            Shop: noAccess,
+            Credits: noAccess,
+            'Moon Phase': noAccess,
+            Pests: noAccess,
+            'Pest ID': noAccess,
+            Consultations: noAccess,
+            Advisors: noAccess,
+            Sponsors: noAccess,
+            CRM: noAccess,
+            Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
+            Moderation: noAccess,
+            Analytics: noAccess,
+            AI: noAccess,
+            MyPlan: viewEdit,
+            ChatBox: noAccess,
+            InstantCall: noAccess,
+            Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: viewOnly,
+            communityActions: noCommunityActions,
         },
     },
     {
@@ -170,6 +228,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: viewEdit,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: viewEdit,
             Analytics: viewOnly,
             AI: viewOnly,
@@ -177,6 +238,9 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -210,6 +274,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: fullAccess,
             Analytics: noAccess,
             AI: viewOnly,
@@ -217,6 +284,9 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -250,6 +320,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: noAccess,
             AI: viewOnly,
@@ -257,6 +330,9 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -290,6 +366,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: noAccess,
             AI: viewOnly,
@@ -297,6 +376,9 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: noAccess,
             communityActions: allCommunityActions,
         },
     },
@@ -330,6 +412,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: fullAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: viewOnly,
             AI: noAccess,
@@ -337,6 +422,9 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: viewEdit,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: noAccess,
             communityActions: {
                 post: false, comment: false, reply: false, react: true,
                 viewProfiles: true, bookmark: true, follow: false, message: false, report: false,
@@ -373,6 +461,9 @@ export const DEFAULT_ROLES: Role[] = [
             Sponsors: noAccess,
             CRM: noAccess,
             Users: noAccess,
+            UserAnalysis: noAccess,
+            SecurityCenter: noAccess,
+            Engagement: noAccess,
             Moderation: noAccess,
             Analytics: noAccess,
             AI: noAccess,
@@ -380,7 +471,61 @@ export const DEFAULT_ROLES: Role[] = [
             ChatBox: noAccess,
             InstantCall: noAccess,
             Branding: noAccess,
+            LegalStudio: noAccess,
+            Billing: noAccess,
+            InvestorsHub: noAccess,
             communityActions: noCommunityActions,
         },
     },
+];
+
+// Centralized ordered list of all feature permission keys (excludes communityActions).
+// Used by role UI components to ensure every feature is always rendered as a row,
+// even when a Firestore role document is missing newly-added keys.
+export const FEATURES_LIST: (keyof Omit<RolePermissions, 'communityActions'>)[] = [
+    // Core
+    'Dashboard',
+    'Settings',
+    // Community & Social
+    'Community',
+    'Messages',
+    'Notifications',
+    'Bookmarks',
+    'Members',
+    // Content Management
+    'Contents',
+    'Topics',
+    'Media',
+    // Live Features
+    'LiveStreaming',
+    'VideoCalls',
+    'Rooms',
+    // Learning & Commerce
+    'MyPlan',
+    'ChatBox',
+    'Academy',
+    'Library',
+    'Shop',
+    'Credits',
+    // Agricultural
+    'Moon Phase',
+    'Pests',
+    'Pest ID',
+    'Consultations',
+    'Advisors',
+    'Sponsors',
+    // Admin
+    'CRM',
+    'Users',
+    'UserAnalysis',
+    'SecurityCenter',
+    'Engagement',
+    'Moderation',
+    'Analytics',
+    'AI',
+    'InstantCall',
+    'Branding',
+    'LegalStudio',
+    'Billing',
+    'InvestorsHub',
 ];

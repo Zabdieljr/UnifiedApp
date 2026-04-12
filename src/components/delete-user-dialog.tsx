@@ -55,8 +55,8 @@ export function DeleteUserDialog({ uid, userName }: DeleteUserDialogProps) {
     <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
       <AlertDialogTrigger asChild>
         <div className='relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none transition-colors focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 w-full'>
-            <Trash2 className="h-4 w-4" />
-            Delete
+          <Trash2 className="h-4 w-4" />
+          Delete
         </div>
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -75,7 +75,7 @@ export function DeleteUserDialog({ uid, userName }: DeleteUserDialogProps) {
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
+          <AlertDialogAction onClick={(e) => { e.preventDefault(); handleDelete(); }} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
             {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Delete
           </AlertDialogAction>

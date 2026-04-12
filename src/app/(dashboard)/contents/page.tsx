@@ -120,7 +120,7 @@ export default function ContentsPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <FilePenLine className="h-8 w-8" />
-                <CardTitle className="text-2xl">CONTENTS</CardTitle>
+                <CardTitle className="text-2xl">CONTENT</CardTitle>
               </div>
               <div className='flex items-center gap-2'>
                 <Button size="sm" variant="outline" asChild>

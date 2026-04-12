@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -18,11 +18,11 @@ import {
     Crown,
     Zap,
     Gift,
+    Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-    SUBSCRIPTION_TIERS,
     SubscriptionTier,
     SubscriptionTierId,
     BillingCycle,
@@ -30,6 +30,8 @@ import {
     formatPrice,
 } from '@/types/subscription';
 import { useToast } from '@/hooks/use-toast';
+import { useSubscription } from '@/context/subscription-context';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 
 interface UpgradeModalProps {
     open: boolean;
@@ -49,14 +51,39 @@ export function UpgradeModal({
     onUpgrade,
 }: UpgradeModalProps) {
     const { toast } = useToast();
+    const { upgradesEnabled } = useSubscription();
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
     const [selectedTier, setSelectedTier] = useState<SubscriptionTierId>(requiredTier || 'bloom');
     const [isProcessing, setIsProcessing] = useState(false);
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    // Don't render modal if upgrades are disabled
+    if (!upgradesEnabled) {
+        return null;
+    }
+
+    // Fetch plans from Firestore
+    useEffect(() => {
+        async function fetchPlans() {
+            try {
+                const fetchedPlans = await getPlansAction();
+                setPlans(fetchedPlans.filter(p => p.isActive));
+            } catch (error) {
+                console.error('Failed to fetch plans:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        if (open) {
+            fetchPlans();
+        }
+    }, [open]);
 
     // Filter to show only upgrade options
-    const upgradeTiers = SUBSCRIPTION_TIERS.filter(t => {
+    const upgradeTiers = plans.filter(t => {
         const tierOrder: SubscriptionTierId[] = ['seed', 'sprout', 'bloom', 'harvest'];
-        return tierOrder.indexOf(t.id) > tierOrder.indexOf(currentTier);
+        return tierOrder.indexOf(t.id as SubscriptionTierId) > tierOrder.indexOf(currentTier);
     });
 
 
@@ -81,7 +108,7 @@ export function UpgradeModal({
         }
     };
 
-    const selectedTierData = SUBSCRIPTION_TIERS.find(t => t.id === selectedTier);
+    const selectedTierData = plans.find(t => t.id === selectedTier);
     const price = selectedTierData
         ? billingCycle === 'yearly'
             ? selectedTierData.yearlyPrice / 12
@@ -135,71 +162,83 @@ export function UpgradeModal({
 
                 {/* Plan selection */}
                 <div className="p-6">
-                    <div className="grid gap-3">
-                        {upgradeTiers.map((tier) => {
-                            const isSelected = selectedTier === tier.id;
-                            const tierPrice = billingCycle === 'yearly' ? tier.yearlyPrice / 12 : tier.monthlyPrice;
-                            const savings = calculateSavingsPercentage(tier);
-
-                            return (
-                                <motion.button
-                                    key={tier.id}
-                                    onClick={() => setSelectedTier(tier.id)}
-                                    className={cn(
-                                        "w-full p-4 rounded-xl border-2 flex items-center gap-4 transition-all text-left",
-                                        isSelected
-                                            ? "border-violet-500 bg-violet-500/5"
-                                            : "border-muted hover:border-muted-foreground/30"
-                                    )}
-                                    whileHover={{ scale: 1.01 }}
-                                    whileTap={{ scale: 0.99 }}
-                                >
-                                    <span className="text-3xl">{tier.icon}</span>
-
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <span className="font-semibold">{tier.name}</span>
-                                            {tier.recommended && (
-                                                <Badge className="bg-violet-500/10 text-violet-600 border-violet-500/20 text-xs">
-                                                    <Sparkles className="h-3 w-3 mr-1" />
-                                                    Best Value
-                                                </Badge>
-                                            )}
-                                        </div>
-                                        <p className="text-sm text-muted-foreground">{tier.tagline}</p>
-                                    </div>
-
-                                    <div className="text-right">
-                                        <p className="font-bold">${tierPrice.toFixed(2)}/mo</p>
-                                        {billingCycle === 'yearly' && savings > 0 && (
-                                            <p className="text-xs text-green-600">Save {savings}%</p>
-                                        )}
-                                    </div>
-
-                                    <div className={cn(
-                                        "h-6 w-6 rounded-full border-2 flex items-center justify-center",
-                                        isSelected ? "border-violet-500 bg-violet-500" : "border-muted"
-                                    )}>
-                                        {isSelected && <Check className="h-4 w-4 text-white" />}
-                                    </div>
-                                </motion.button>
-                            );
-                        })}
-                    </div>
-
-                    {/* Features preview */}
-                    {selectedTierData && (
-                        <div className="mt-6 p-4 rounded-xl bg-muted/50">
-                            <p className="text-sm font-medium mb-3">What you'll get with {selectedTierData.name}:</p>
-                            <div className="grid grid-cols-2 gap-2">
-                                {selectedTierData.features.filter(f => f.included).slice(0, 6).map((feature, i) => (
-                                    <div key={i} className="flex items-center gap-2 text-sm">
-                                        <Check className="h-4 w-4 text-green-600" />
-                                        <span>{feature.name}</span>
-                                    </div>
-                                ))}
-                            </div>
+                    {isLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                         </div>
+                    ) : upgradeTiers.length === 0 ? (
+                        <div className="text-center py-8 text-muted-foreground">
+                            No upgrade options available.
+                        </div>
+                    ) : (
+                        <>
+                            <div className="grid gap-3">
+                                {upgradeTiers.map((tier) => {
+                                    const isSelected = selectedTier === tier.id;
+                                    const tierPrice = billingCycle === 'yearly' ? tier.yearlyPrice / 12 : tier.monthlyPrice;
+                                    const savings = calculateSavingsPercentage(tier as SubscriptionTier);
+
+                                    return (
+                                        <motion.button
+                                            key={tier.id}
+                                            onClick={() => setSelectedTier(tier.id as SubscriptionTierId)}
+                                            className={cn(
+                                                "w-full p-4 rounded-xl border-2 flex items-center gap-4 transition-all text-left",
+                                                isSelected
+                                                    ? "border-violet-500 bg-violet-500/5"
+                                                    : "border-muted hover:border-muted-foreground/30"
+                                            )}
+                                            whileHover={{ scale: 1.01 }}
+                                            whileTap={{ scale: 0.99 }}
+                                        >
+                                            <span className="text-3xl">{tier.icon}</span>
+
+                                            <div className="flex-1">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-semibold">{tier.name}</span>
+                                                    {tier.recommended && (
+                                                        <Badge className="bg-violet-500/10 text-violet-600 border-violet-500/20 text-xs">
+                                                            <Sparkles className="h-3 w-3 mr-1" />
+                                                            Best Value
+                                                        </Badge>
+                                                    )}
+                                                </div>
+                                                <p className="text-sm text-muted-foreground">{tier.tagline}</p>
+                                            </div>
+
+                                            <div className="text-right">
+                                                <p className="font-bold">${tierPrice.toFixed(2)}/mo</p>
+                                                {billingCycle === 'yearly' && savings > 0 && (
+                                                    <p className="text-xs text-green-600">Save {savings}%</p>
+                                                )}
+                                            </div>
+
+                                            <div className={cn(
+                                                "h-6 w-6 rounded-full border-2 flex items-center justify-center",
+                                                isSelected ? "border-violet-500 bg-violet-500" : "border-muted"
+                                            )}>
+                                                {isSelected && <Check className="h-4 w-4 text-white" />}
+                                            </div>
+                                        </motion.button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Features preview */}
+                            {selectedTierData && (
+                                <div className="mt-6 p-4 rounded-xl bg-muted/50">
+                                    <p className="text-sm font-medium mb-3">What you'll get with {selectedTierData.name}:</p>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        {selectedTierData.features.filter(f => f.included).slice(0, 6).map((feature, i) => (
+                                            <div key={i} className="flex items-center gap-2 text-sm">
+                                                <Check className="h-4 w-4 text-green-600" />
+                                                <span>{feature.name}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
 

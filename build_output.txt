@@ -1,0 +1,163 @@
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+   Γû▓ Next.js 16.0.8 (Turbopack)
+   - Environments: .env
+
+   Creating an optimized production build ...
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+ Γ£ô Compiled successfully in 54s
+   Running TypeScript ...
+   Collecting page data using 11 workers ...
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+   Generating static pages using 11 workers (0/87) ...
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+[AdminInit] Enforcing Application Default Credentials (ADC).
+Error fetching topic categories: Error: The default Firebase app does not exist. Make sure you call initializeApp() before using any of the Firebase services.
+    at j (C:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\.next\server\chunks\ssr\_3743450f._.js:1:9716)
+    at p (C:\Users\zabga\.gemini\antigravity\scratch\UnifiedApp\.next\server\chunks\ssr\_3743450f._.js:1:15752) {
+  errorInfo: [Object],
+  codePrefix: 'app'
+}
+   Generating static pages using 11 workers (21/87) 
+[AdminInit] Enforcing Application Default Credentials (ADC).
+[AdminInit] Enforcing Application Default Credentials (ADC).
+   Generating static pages using 11 workers (43/87) 
+Error during storage diagnostics: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+[AdminInit] Enforcing Application Default Credentials (ADC).
+Error fetching pest types: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+   Generating static pages using 11 workers (65/87) 
+Critical Error fetching users from Firestore: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+Error fetching pest types: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+[getReportsAction] Error: Error: Could not load the default credentials. Browse to https://cloud.google.com/docs/authentication/getting-started for more information.
+    at ignore-listed frames
+ Γ£ô Generating static pages using 11 workers (87/87) in 22.2s
+   Finalizing page optimization ...
+
+Route (app)
+Γöî Γùï /
+Γö£ Γùï /_not-found
+Γö£ Γùï /academy
+Γö£ ╞Æ /academy/[courseId]
+Γö£ ╞Æ /academy/[courseId]/checkout
+Γö£ ╞Æ /academy/[courseId]/details
+Γö£ Γùï /academy/library
+Γö£ ╞Æ /academy/library/[documentId]
+Γö£ Γùï /academy/library/studio
+Γö£ ╞Æ /academy/library/studio/edit/[documentId]
+Γö£ Γùï /academy/my-learning
+Γö£ Γùï /academy/studio
+Γö£ Γùï /academy/studio/create
+Γö£ ╞Æ /academy/studio/edit/[courseId]
+Γö£ ╞Æ /academy/studio/preview/[courseId]
+Γö£ Γùï /admin/billing
+Γö£ Γùï /admin/legal
+Γö£ Γùï /admin/support
+Γö£ Γùï /advisors
+Γö£ Γùï /ai-consultant
+Γö£ Γùï /ai-summary
+Γö£ Γùï /analytics
+Γö£ ╞Æ /api/debug-roles
+Γö£ ╞Æ /api/library/pdf-proxy
+Γö£ ╞Æ /api/library/purchase
+Γö£ ╞Æ /api/users/search
+Γö£ ╞Æ /api/webhooks/nmi
+Γö£ ╞Æ /api/webhooks/stripe
+Γö£ Γùï /bookmarks
+Γö£ Γùï /community
+Γö£ Γùï /community/reports
+Γö£ Γùï /consultant/availability
+Γö£ Γùï /consultations
+Γö£ Γùï /consultations/create
+Γö£ Γùï /contents
+Γö£ Γùï /contents/categories
+Γö£ Γùï /contents/create
+Γö£ Γùï /contents/types
+Γö£ Γùï /creator
+Γö£ Γùï /credits
+Γö£ Γùï /crm
+Γö£ ╞Æ /crm/[userId]
+Γö£ Γùï /dashboard
+Γö£ Γùï /expert-availability
+Γö£ Γùï /expert-dashboard
+Γö£ ╞Æ /legal/[slug]
+Γö£ ╞Æ /library
+Γö£ Γùï /live
+Γö£ ╞Æ /live/[streamId]
+Γö£ Γùï /live/studio
+Γö£ Γùï /media
+Γö£ Γùï /members
+Γö£ Γùï /messages
+Γö£ Γùï /moon-phase
+Γö£ Γùï /notifications
+Γö£ Γùï /onboarding
+Γö£ Γùï /orders
+Γö£ Γùï /pest-identification
+Γö£ Γùï /pests
+Γö£ Γùï /pests/content
+Γö£ Γùï /pests/create
+Γö£ Γùï /pests/types
+Γö£ Γùï /pricing
+Γö£ ╞Æ /profile/[userId]
+Γö£ Γùï /register
+Γö£ Γùï /rooms
+Γö£ ╞Æ /rooms/[roomId]
+Γö£ Γùï /settings
+Γö£ Γùï /settings/branding
+Γö£ Γùï /shop
+Γö£ Γùï /shop/admin
+Γö£ Γùï /shop/admin/content
+Γö£ Γùï /shop/admin/content/testimonials
+Γö£ Γùï /shop/admin/orders
+Γö£ ╞Æ /shop/admin/orders/[id]
+Γö£ Γùï /shop/admin/roles
+Γö£ Γùï /shop/admin/shop
+Γö£ Γùï /shop/admin/shop/categories
+Γö£ Γùï /shop/admin/shop/discounts
+Γö£ Γùï /shop/admin/studio
+Γö£ Γùï /shop/cart
+Γö£ Γùï /shop/checkout
+Γö£ ╞Æ /shop/order-confirmation/[id]
+Γö£ ╞Æ /shop/products/[id]
+Γö£ Γùï /shop/profile
+Γö£ Γùï /shop/search
+Γö£ Γùï /shop/shop
+Γö£ Γùï /sponsors
+Γö£ Γùï /subscription
+Γö£ Γùï /subscription/checkout
+Γö£ Γùï /subscription/studio
+Γö£ Γùï /subscription/studio/settings
+Γö£ Γùï /test-call
+Γö£ Γùï /topics
+Γö£ ╞Æ /topics/[topicId]
+Γö£ Γùï /topics/categories
+Γö£ Γùï /users
+Γö£ ╞Æ /users/[id]
+Γö£ Γùï /users/analysis
+Γö£ Γùï /users/engagement
+Γö£ Γùï /users/roles
+Γö£ Γùï /users/security
+Γö£ Γùï /video-consultations
+Γö£ ╞Æ /video-consultations/[id]
+Γö£ ╞Æ /video-consultations/history/[id]
+Γöö Γùï /video-consultations/packages
+
+
+Γùï  (Static)   prerendered as static content
+╞Æ  (Dynamic)  server-rendered on demand
+

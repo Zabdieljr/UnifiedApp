@@ -118,14 +118,14 @@ export default function Chatbot() {
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
       <SheetTrigger asChild>
         <Button
-          className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg"
+          className="fixed bottom-6 left-6 h-14 w-14 rounded-full shadow-lg"
           size="icon"
           aria-label="Open Chat"
         >
           <Bot className="h-7 w-7" />
         </Button>
       </SheetTrigger>
-      <SheetContent className="flex flex-col">
+      <SheetContent side="left" className="flex flex-col">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <Bot className="h-6 w-6 text-primary" />

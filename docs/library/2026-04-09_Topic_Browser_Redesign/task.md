@@ -1,0 +1,7 @@
+- `[x]` Update `src/components/community/topic-browser.tsx` to handle topics overflow.
+  - `[x]` Limit the visibly rendered `childrenOfCurrent` to a max of 4 chips.
+  - `[x]` Introduce Shadcn UI `DropdownMenu` components for the overflow.
+  - `[x]` Implement the "+X More" trigger button in place of the remaining chips.
+  - `[x]` Render the remaining topics as `DropdownMenuItem` selection choices inside the dropdown menu content.
+  - `[x]` Ensure topic selection logic (`handleTopicSelect`) continues correctly from within the Dropdown items.
+- `[ ]` Verify UI presentation is properly sized and functional.

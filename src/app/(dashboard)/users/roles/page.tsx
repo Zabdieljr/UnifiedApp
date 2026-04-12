@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getRolesAction, saveRolesAction, seedRolesAction, Role, RolePermissions } from '@/app/actions/role-actions';
-import { DEFAULT_ROLES, CommunityActions } from '@/app/actions/role-constants';
+import { DEFAULT_ROLES, CommunityActions, FEATURES_LIST } from '@/app/actions/role-constants';
 import { CreateRoleDialog } from '@/components/create-role-dialog';
 
 type PermissionKey = keyof RolePermissions;
@@ -226,11 +226,8 @@ export default function RolesPage() {
                                                 </TableRow>
                                             </TableHeader>
                                             <TableBody>
-                                                {Object.keys(role.permissions)
-                                                    .filter(key => key !== 'communityActions')
-                                                    .map(key => {
-                                                        const permKey = key as PermissionKey;
-                                                        const perm = role.permissions[permKey] as { view: boolean; edit: boolean; delete: boolean } | undefined;
+                                                {FEATURES_LIST.map(permKey => {
+                                                        const perm = (role.permissions[permKey] as { view: boolean; edit: boolean; delete: boolean } | undefined) ?? { view: false, edit: false, delete: false };
                                                         return (
                                                             <TableRow key={permKey}>
                                                                 <TableCell className='font-medium'>{permKey}</TableCell>

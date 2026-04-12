@@ -9,6 +9,7 @@ import { Lock, Sparkles, ArrowRight, Crown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
     SubscriptionTierId,
+    SubscriptionTier,
     getTierById,
     canAccessFeature,
 } from '@/types/subscription';
@@ -26,11 +27,14 @@ interface FeatureGateProps {
     showPreview?: boolean;
     /** Additional class name */
     className?: string;
+    /** Optional: pass tier data directly to avoid context dependency */
+    requiredTierData?: SubscriptionTier;
 }
 
 /**
  * FeatureGate component - locks content behind subscription tiers
- * Shows a blurred preview with upgrade CTA for users without access
+ * Shows a blurred preview with upgrade CTA for users without access.
+ * Reads tier info from Firestore via SubscriptionContext when available.
  */
 export function FeatureGate({
     userTier,
@@ -39,9 +43,11 @@ export function FeatureGate({
     featureName = 'this feature',
     showPreview = true,
     className,
+    requiredTierData,
 }: FeatureGateProps) {
     const hasAccess = canAccessFeature(userTier, requiredTier);
-    const requiredPlan = getTierById(requiredTier);
+    // Use passed tier data > hardcoded constant fallback
+    const requiredPlan = requiredTierData || getTierById(requiredTier);
 
     if (hasAccess) {
         return <>{children}</>;
@@ -129,10 +135,11 @@ export function useFeatureAccess(
 }
 
 /**
- * Simple lock badge for indicating premium features
+ * Simple lock badge for indicating premium features.
+ * Falls back to hardcoded constants if tier data not provided.
  */
-export function PremiumBadge({ tier }: { tier?: SubscriptionTierId }) {
-    const plan = tier ? getTierById(tier) : null;
+export function PremiumBadge({ tier, tierData }: { tier?: SubscriptionTierId; tierData?: SubscriptionTier }) {
+    const plan = tierData || (tier ? getTierById(tier) : null);
 
     return (
         <Badge

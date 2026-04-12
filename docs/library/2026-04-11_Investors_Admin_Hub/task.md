@@ -1,0 +1,7 @@
+- [x] Implement the `admin/investors` route and access guards (requires 'admin' role).
+- [x] Build the Accounting & Ledger tab for adding/editing investor payments and share ownership.
+- [x] Build the Project Status editor tab to update global progress metrics.
+- [x] Build the Investment Rules & Terms CMS editor.
+- [x] Modify the main Users interface (`/users`) to include an "Assign Investor Role" single-click function for specific clients.
+- [x] Create the necessary Firestore schemas and initial seeding logic (`investors` user data, `settings/investors_hub` global data).
+- [x] Validate end-to-end data flow from the new Admin interface down to the Investor frontend application.

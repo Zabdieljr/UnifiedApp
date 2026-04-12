@@ -41,7 +41,8 @@ service cloud.firestore {
         'displayName', 'photoURL', 'bio', 'location', 'website', 'phone',
         'onboardingComplete', 'notificationSettings', 'privacySettings',
         'following', 'followers', 'followingCount', 'followersCount',
-        'lastSeen', 'timezone', 'language'
+        'lastSeen', 'timezone', 'language',
+        'city', 'country', 'socialLinks', 'shippingAddresses'
       ];
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedFields);
     }
@@ -127,6 +128,15 @@ service cloud.firestore {
       match /favorites/{productId} {
         // Users can only read and write their own favorites
         allow read, write: if request.auth.uid == userId;
+      }
+
+      // Rules for consents sub-collection (legal disclaimer agreements)
+      // IMMUTABLE AUDIT TRAIL: Users can read their own and create new ones.
+      // No updates or deletes allowed — consent records are permanent.
+      match /consents/{consentId} {
+        allow read: if request.auth.uid == userId || isAdmin();
+        allow create: if request.auth.uid == userId;
+        allow update, delete: if false;
       }
     }
 
@@ -504,6 +514,31 @@ service cloud.firestore {
     match /consultation_reminders/{reminderId} {
       allow read: if isAdmin();
       allow write: if isAdmin();
+    }
+
+    // Legal disclaimers (TOS, Privacy, etc.)
+    // Public read: needed for login/register pages and footer links
+    // Admin write: only admins can create/edit legal documents
+    match /disclaimers/{disclaimerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Collection group rule for admin audit: query consents across all users
+    match /{path=**}/consents/{consentId} {
+      allow read: if isAdmin();
+    }
+
+    // ============================================
+    // Content Reports (Trust & Safety)
+    // ============================================
+    match /reports/{reportId} {
+      // Any authenticated user can submit a report
+      allow create: if request.auth != null;
+      // Only admins can read, update, or list reports
+      allow read, update: if isAdmin();
+      // Reports cannot be deleted
+      allow delete: if false;
     }
 
     // Default catch-all for any other collections not explicitly defined.

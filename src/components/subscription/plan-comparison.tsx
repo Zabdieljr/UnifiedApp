@@ -1,10 +1,13 @@
 'use client';
 
-import { SUBSCRIPTION_TIERS, SubscriptionTierId, formatPrice } from '@/types/subscription';
+import { useState, useEffect } from 'react';
+import { SubscriptionTierId, formatPrice } from '@/types/subscription';
+import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
+import { useSubscription } from '@/context/subscription-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, ArrowRight, Sparkles } from 'lucide-react';
+import { Check, X, ArrowRight, Sparkles, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -14,7 +17,42 @@ interface PlanComparisonProps {
 }
 
 export function PlanComparison({ currentTierId }: PlanComparisonProps) {
-    const currentTierIndex = SUBSCRIPTION_TIERS.findIndex(t => t.id === currentTierId);
+    const { upgradesEnabled } = useSubscription();
+    const [plans, setPlans] = useState<PlanRecord[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchPlans() {
+            try {
+                const fetchedPlans = await getPlansAction();
+                setPlans(fetchedPlans.filter(p => p.isActive));
+            } catch (error) {
+                console.error('Failed to fetch plans:', error);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        fetchPlans();
+    }, []);
+
+    const currentTierIndex = plans.findIndex(t => t.id === currentTierId);
+
+    // Hide entire component when upgrades are disabled
+    if (!upgradesEnabled) {
+        return null;
+    }
+
+    if (isLoading) {
+        return (
+            <Card>
+                <CardContent className="flex items-center justify-center py-12">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </CardContent>
+            </Card>
+        );
+    }
+
+    const paidPlans = plans.filter(t => t.monthlyPrice > 0);
 
     return (
         <Card>
@@ -27,9 +65,9 @@ export function PlanComparison({ currentTierId }: PlanComparisonProps) {
             </CardHeader>
             <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {SUBSCRIPTION_TIERS.filter(t => t.id !== 'seed').map((tier, index) => {
+                    {paidPlans.map((tier, index) => {
                         const isCurrent = tier.id === currentTierId;
-                        const isDowngrade = SUBSCRIPTION_TIERS.findIndex(t => t.id === tier.id) < currentTierIndex;
+                        const isDowngrade = plans.findIndex(t => t.id === tier.id) < currentTierIndex;
 
                         return (
                             <motion.div
