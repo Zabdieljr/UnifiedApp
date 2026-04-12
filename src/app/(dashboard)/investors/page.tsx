@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useUser } from '@/firebase';
 import { motion, animate } from 'framer-motion';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
@@ -27,6 +27,8 @@ import {
     AlertTriangle,
     ChevronDown,
     Pin,
+    Download,
+    ExternalLink,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, differenceInMonths } from 'date-fns';
@@ -36,6 +38,7 @@ import {
     getHubSettingsAction,
     getBroadcastsAction,
     type InvestorProfile,
+    type HubSettings,
     type ProjectPhase,
     type InvestmentTerm,
     type InvestorPayment,
@@ -257,42 +260,115 @@ function HorizonCard({ profile }: { profile: InvestorProfile }) {
 
 // ─── Components ───────────────────────────────────────────────────────────────
 
-// Shared parchment background used on both faces
-function CertificateShell({ children, className, style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
+// Parchment design constants
+const PARCHMENT_BG = 'linear-gradient(160deg, #f5e6c0 0%, #ead9a0 40%, #f0e2bc 70%, #e8d498 100%)';
+const BORDER_CLR = '#7a5a1a';
+const TEXT_DARK = '#2c1810';
+const TEXT_MID = '#5a3a10';
+const CERT_FONT = 'Georgia, "Times New Roman", serif';
+
+// Tulip SVG matching the physical certificate emblem
+function TulipEmblem({ size = 64 }: { size?: number }) {
     return (
-        <div className={cn('relative rounded-2xl overflow-hidden border border-amber-200/30 shadow-2xl shadow-amber-900/20', className)} style={style}>
-            <div
-                className="absolute inset-0"
-                style={{ background: 'linear-gradient(135deg, #1a1200 0%, #2a1f00 30%, #1e1600 60%, #110d00 100%)' }}
-            />
-            <div className="absolute inset-2 border border-amber-600/20 rounded-xl pointer-events-none" />
-            <div className="absolute inset-3 border border-amber-600/10 rounded-xl pointer-events-none" />
-            {['top-4 left-4', 'top-4 right-4', 'bottom-4 left-4', 'bottom-4 right-4'].map((pos, i) => (
-                <div key={i} className={`absolute ${pos} w-8 h-8 pointer-events-none`}>
-                    <svg viewBox="0 0 32 32" className="w-full h-full text-amber-600/40">
-                        <path d="M 0 16 Q 8 8 16 0 Q 8 8 0 16 Z" fill="currentColor" />
-                        <path d="M 32 16 Q 24 8 16 0 Q 24 8 32 16 Z" fill="currentColor" />
-                        <path d="M 0 16 Q 8 24 16 32 Q 8 24 0 16 Z" fill="currentColor" />
-                        <path d="M 32 16 Q 24 24 16 32 Q 24 24 32 16 Z" fill="currentColor" />
-                    </svg>
-                </div>
-            ))}
-            <div className="relative">{children}</div>
+        <svg width={size} height={Math.round(size * 1.15)} viewBox="0 0 60 70" aria-hidden>
+            <ellipse cx="30" cy="20" rx="13" ry="16" fill={BORDER_CLR} opacity="0.9" />
+            <ellipse cx="18" cy="25" rx="9" ry="13" fill={BORDER_CLR} opacity="0.65" />
+            <ellipse cx="42" cy="25" rx="9" ry="13" fill={BORDER_CLR} opacity="0.65" />
+            <rect x="28.5" y="37" width="3" height="24" fill={BORDER_CLR} opacity="0.75" rx="1.5" />
+            <path d="M 30 52 Q 14 46 12 30 Q 20 44 30 52" fill={BORDER_CLR} opacity="0.5" />
+            <path d="M 30 52 Q 46 46 48 30 Q 40 44 30 52" fill={BORDER_CLR} opacity="0.5" />
+        </svg>
+    );
+}
+
+// Ornate divider line
+function CertDivider() {
+    return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '8px 0' }}>
+            <div style={{ flex: 1, height: '1px', background: BORDER_CLR, opacity: 0.6 }} />
+            <div style={{ color: BORDER_CLR, fontSize: '11px', opacity: 0.8 }}>❖</div>
+            <div style={{ flex: 1, height: '1px', background: BORDER_CLR, opacity: 0.6 }} />
         </div>
     );
 }
 
-function ShareCertificate({ profile, terms }: { profile: InvestorProfile; terms: InvestmentTerm[] }) {
+function ShareCertificate({
+    profile,
+    terms,
+    settings,
+}: {
+    profile: InvestorProfile;
+    terms: InvestmentTerm[];
+    settings: Partial<HubSettings>;
+}) {
     const [isFlipped, setIsFlipped] = useState(false);
-    const totalValue = profile.sharesOwned * profile.shareValueCOP;
+    const certRef = useRef<HTMLDivElement>(null);
+
+    // Hub-level defaults
+    const companyName  = settings.companyName  || 'Premium Select Naturals S.A.S.';
+    const companyNIT   = settings.companyNIT   || '';
+    const companyTag   = settings.companyTagline || 'Sociedad por Acciones Simplificada';
+    const bodyText     = settings.certificateBodyText ||
+        'Este título certifica la participación accionaria de su titular en el proyecto, de conformidad con el acuerdo constitutivo y los estatutos de la empresa, sujeto a los términos y condiciones del contrato de inversión vigente.';
+    const repName  = settings.representativeName  || '';
+    const repTitle = settings.representativeTitle || 'Representante Legal';
+    const repCC    = settings.representativeCC    || '';
+    const secName  = settings.secretaryName  || '';
+    const secCC    = settings.secretaryCC    || '';
+
+    const handlePrint = useCallback(() => {
+        const el = certRef.current;
+        if (!el) return;
+        const win = window.open('', '', 'width=820,height=1120');
+        if (!win) return;
+        win.document.write(`<!DOCTYPE html><html><head>
+            <meta charset="utf-8">
+            <title>Título de Acción — ${profile.investorName}</title>
+            <style>
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                @media print { @page { margin: 10mm; } }
+            </style>
+        </head><body>${el.outerHTML}</body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => { win.print(); }, 500);
+    }, [profile.investorName]);
+
+    // Shared inline style for the parchment frame
+    const frameStyle: React.CSSProperties = {
+        background: PARCHMENT_BG,
+        fontFamily: CERT_FONT,
+        boxShadow: '0 8px 40px rgba(122,90,26,0.25)',
+    };
 
     return (
         <div className="space-y-2">
-            {/* Flip hint */}
-            <div className="flex justify-end">
+            {/* Controls row */}
+            <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                    <button
+                        onClick={handlePrint}
+                        className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground border border-border rounded-md px-3 py-1.5 transition-colors"
+                    >
+                        <Download className="h-3 w-3" />
+                        Export PDF
+                    </button>
+                    {profile.notarizedDocumentURL && (
+                        <a
+                            href={profile.notarizedDocumentURL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 text-xs text-amber-600 hover:text-amber-500 border border-amber-500/30 rounded-md px-3 py-1.5 transition-colors"
+                        >
+                            <ExternalLink className="h-3 w-3" />
+                            Notarized Document
+                        </a>
+                    )}
+                </div>
                 <button
                     onClick={() => setIsFlipped(f => !f)}
-                    className="flex items-center gap-1.5 text-amber-600/50 hover:text-amber-500/80 text-xs transition-colors"
+                    className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
                     <RotateCcw className="h-3 w-3" />
                     {isFlipped ? 'View certificate' : 'View terms'}
@@ -306,115 +382,164 @@ function ShareCertificate({ profile, terms }: { profile: InvestorProfile; terms:
                     animate={{ rotateY: isFlipped ? 180 : 0 }}
                     transition={{ duration: 0.65, ease: [0.645, 0.045, 0.355, 1.0] }}
                 >
-                    {/* ── FRONT ── */}
-                    <CertificateShell style={{ backfaceVisibility: 'hidden' } as React.CSSProperties}>
-                        <div className="px-10 py-10 text-center space-y-5">
-                            {/* Seal */}
-                            <div className="flex justify-center mb-2">
-                                <div className="relative">
-                                    <div className="h-16 w-16 rounded-full border-2 border-amber-500/60 bg-amber-900/30 flex items-center justify-center shadow-lg shadow-amber-500/10">
-                                        <TrendingUp className="h-7 w-7 text-amber-400" />
+                    {/* ── FRONT — parchment document ── */}
+                    <div ref={certRef} style={{ ...frameStyle, backfaceVisibility: 'hidden' }}>
+                        {/* Outer border */}
+                        <div style={{ padding: '10px' }}>
+                            <div style={{ border: `6px solid ${BORDER_CLR}`, padding: '3px' }}>
+                                <div style={{ border: `2px solid ${BORDER_CLR}`, padding: '18px 22px', position: 'relative' }}>
+                                    {/* Corner ornaments */}
+                                    {(['8px 0 0 8px', '8px 8px 0 0', '0 0 8px 8px', '0 8px 8px 0'] as const).map((br, i) => (
+                                        <div key={i} style={{
+                                            position: 'absolute',
+                                            [i < 2 ? 'top' : 'bottom']: '5px',
+                                            [i % 2 === 0 ? 'left' : 'right']: '5px',
+                                            color: BORDER_CLR, fontSize: '16px', lineHeight: 1, opacity: 0.85,
+                                        }}>✦</div>
+                                    ))}
+
+                                    {/* Consecutive — top right */}
+                                    <div style={{ textAlign: 'right', fontSize: '10px', color: TEXT_MID, marginBottom: '10px', fontStyle: 'italic' }}>
+                                        CONSECUTIVO: Nº&nbsp;<strong>{profile.certificateNumber}</strong>
                                     </div>
-                                    <div className="absolute -inset-1 rounded-full border border-amber-600/20" />
-                                </div>
-                            </div>
 
-                            {/* Header */}
-                            <div>
-                                <p className="text-amber-500/70 text-[10px] uppercase tracking-[0.3em] font-medium mb-1">
-                                    Premium Select Naturals S.A.S.
-                                </p>
-                                <h2 className="text-2xl font-bold text-amber-300 tracking-wide">SHARE CERTIFICATE</h2>
-                                <div className="flex items-center justify-center gap-3 mt-2">
-                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
-                                    <p className="text-amber-600/60 text-[10px] uppercase tracking-widest">Private Equity</p>
-                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
-                                </div>
-                            </div>
-
-                            <p className="text-amber-200/50 text-xs max-w-md mx-auto leading-relaxed">This certifies that</p>
-
-                            {/* Investor name */}
-                            <div>
-                                <p className="text-3xl font-bold text-amber-200 tracking-wider" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>
-                                    {profile.investorName}
-                                </p>
-                                <div className="mx-auto mt-2 h-px w-48 bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
-                            </div>
-
-                            <p className="text-amber-200/50 text-xs max-w-sm mx-auto leading-relaxed">is the registered holder of</p>
-
-                            {/* Share count */}
-                            <div className="inline-flex flex-col items-center gap-1 bg-amber-900/20 border border-amber-600/20 rounded-xl px-8 py-4">
-                                <span className="text-5xl font-bold text-amber-300">{profile.sharesOwned}</span>
-                                <span className="text-amber-500/70 text-xs uppercase tracking-widest">
-                                    {profile.sharesOwned === 1 ? 'Fully Paid Share' : 'Fully Paid Shares'}
-                                </span>
-                                <span className="text-amber-200/40 text-xs mt-1">{formatCOP(totalValue)} total value</span>
-                            </div>
-
-                            {/* Meta */}
-                            <div className="grid grid-cols-3 gap-4 pt-4">
-                                {[
-                                    { label: 'Certificate No.', value: profile.certificateNumber },
-                                    { label: 'Issued', value: format(new Date(profile.investmentStartDate), 'MMM yyyy') },
-                                    { label: 'Per Share', value: formatCOP(profile.shareValueCOP) },
-                                ].map(({ label, value }) => (
-                                    <div key={label} className="text-center">
-                                        <p className="text-amber-600/50 text-[9px] uppercase tracking-widest mb-0.5">{label}</p>
-                                        <p className="text-amber-300/80 text-xs font-semibold">{value}</p>
+                                    {/* Emblem */}
+                                    <div style={{ textAlign: 'center', marginBottom: '6px' }}>
+                                        <TulipEmblem size={56} />
                                     </div>
-                                ))}
-                            </div>
 
-                            {/* Footer */}
-                            <div className="pt-4 border-t border-amber-600/15">
-                                <p className="text-amber-600/40 text-[9px] uppercase tracking-widest">
-                                    Registered in the corporate book · Republic of Colombia
-                                </p>
-                            </div>
-                        </div>
-                    </CertificateShell>
-
-                    {/* ── BACK ── */}
-                    <CertificateShell
-                        className="absolute inset-0"
-                        style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' } as React.CSSProperties}
-                    >
-                        <div className="px-10 py-10 space-y-5">
-                            {/* Header */}
-                            <div className="text-center space-y-1">
-                                <p className="text-amber-500/70 text-[10px] uppercase tracking-[0.3em] font-medium">
-                                    Premium Select Naturals S.A.S.
-                                </p>
-                                <h2 className="text-xl font-bold text-amber-300 tracking-wide">TERMS & CONDITIONS</h2>
-                                <div className="flex items-center justify-center gap-3">
-                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
-                                    <Shield className="h-3 w-3 text-amber-600/50" />
-                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
-                                </div>
-                            </div>
-
-                            {/* Terms list */}
-                            <div className="space-y-3">
-                                {terms.map((term, i) => (
-                                    <div key={term.id} className="border-b border-amber-600/10 pb-3 last:border-0 last:pb-0">
-                                        <p className="text-amber-400/80 text-[10px] font-bold uppercase tracking-wider mb-0.5">
-                                            {i + 1}. {term.title}
+                                    {/* Title */}
+                                    <div style={{ textAlign: 'center', marginBottom: '2px' }}>
+                                        <p style={{ fontSize: '10px', color: TEXT_MID, letterSpacing: '0.25em', textTransform: 'uppercase', marginBottom: '3px' }}>
+                                            Título de
                                         </p>
-                                        <p className="text-amber-200/40 text-[11px] leading-relaxed">{term.body}</p>
+                                        <h1 style={{ fontSize: '20px', fontWeight: 'bold', color: TEXT_DARK, textTransform: 'uppercase', letterSpacing: '0.1em', margin: 0 }}>
+                                            Acción Participativa
+                                        </h1>
                                     </div>
-                                ))}
-                            </div>
 
-                            {/* Footer */}
-                            <div className="pt-3 border-t border-amber-600/15 text-center">
-                                <p className="text-amber-600/40 text-[9px] uppercase tracking-widest">
-                                    Cert. {profile.certificateNumber} · Confidential · Governed by signed NDA
-                                </p>
+                                    <CertDivider />
+
+                                    {/* Company */}
+                                    <div style={{ textAlign: 'center', marginBottom: '6px' }}>
+                                        <h2 style={{ fontSize: '18px', fontWeight: 'bold', color: TEXT_DARK, letterSpacing: '0.05em', margin: '0 0 3px 0' }}>
+                                            {companyName}
+                                        </h2>
+                                        {companyNIT && (
+                                            <p style={{ fontSize: '11px', color: TEXT_MID, margin: '0 0 2px 0' }}>
+                                                NIT - {companyNIT}
+                                            </p>
+                                        )}
+                                        <p style={{ fontSize: '10px', color: TEXT_MID, fontStyle: 'italic', margin: 0 }}>
+                                            {companyTag}
+                                        </p>
+                                    </div>
+
+                                    {/* Value / Quantity / Date box */}
+                                    <div style={{ border: `2px solid ${BORDER_CLR}`, padding: '10px 14px', margin: '10px 0', textAlign: 'center', background: 'rgba(122,90,26,0.05)' }}>
+                                        <p style={{ fontSize: '13px', fontWeight: 'bold', color: TEXT_DARK, margin: '0 0 4px 0' }}>
+                                            VALOR NOMINAL:&nbsp;{formatCOP(profile.shareValueCOP)} COP
+                                        </p>
+                                        <p style={{ fontSize: '11px', color: TEXT_MID, margin: '0 0 3px 0' }}>
+                                            CANTIDAD:&nbsp;{profile.sharesOwned}&nbsp;
+                                            ({profile.sharesOwned === 1 ? 'Una acción' : 'Acciones'})
+                                        </p>
+                                        <p style={{ fontSize: '11px', color: TEXT_MID, margin: 0 }}>
+                                            FECHA DE EMISIÓN:&nbsp;
+                                            {format(new Date(profile.investmentStartDate), 'dd / MM / yyyy')}
+                                        </p>
+                                    </div>
+
+                                    {/* Body paragraph */}
+                                    <p style={{ fontSize: '10px', color: TEXT_DARK, textAlign: 'justify', lineHeight: '1.65', margin: '8px 0' }}>
+                                        {bodyText}
+                                    </p>
+
+                                    {/* Titular y Comprador */}
+                                    <div style={{ border: `2px solid ${BORDER_CLR}`, padding: '10px 14px', margin: '10px 0', textAlign: 'center', background: 'rgba(122,90,26,0.05)' }}>
+                                        <p style={{ fontSize: '12px', fontWeight: 'bold', color: TEXT_DARK, textTransform: 'uppercase', letterSpacing: '0.04em', margin: '0 0 4px 0' }}>
+                                            TITULAR Y COMPRADOR:&nbsp;{profile.investorName}
+                                        </p>
+                                        {profile.buyerNIT && (
+                                            <p style={{ fontSize: '11px', color: TEXT_MID, margin: 0 }}>
+                                                NIT:&nbsp;{profile.buyerNIT}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Signatures */}
+                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginTop: '14px' }}>
+                                        {[
+                                            { name: repName, title: repTitle, cc: repCC },
+                                            { name: secName, title: 'Secretaria de la Empresa', cc: secCC },
+                                        ].map(({ name, title, cc }, i) => (
+                                            <div key={i} style={{ textAlign: 'center' }}>
+                                                <p style={{ fontSize: '15px', fontStyle: 'italic', color: TEXT_DARK, minHeight: '24px', fontFamily: 'cursive, Georgia, serif' }}>
+                                                    {name}
+                                                </p>
+                                                <div style={{ borderBottom: `1px solid ${BORDER_CLR}`, marginBottom: '5px' }} />
+                                                {name && <p style={{ fontSize: '9px', color: TEXT_MID, textTransform: 'uppercase', letterSpacing: '0.04em', margin: '2px 0 1px' }}>{name}</p>}
+                                                <p style={{ fontSize: '9px', color: TEXT_MID, margin: '1px 0' }}>{title}</p>
+                                                {cc && <p style={{ fontSize: '8px', color: TEXT_MID, margin: 0 }}>C.C.&nbsp;{cc}</p>}
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Footer */}
+                                    <CertDivider />
+                                    <p style={{ textAlign: 'center', fontSize: '8px', color: TEXT_MID, letterSpacing: '0.12em', textTransform: 'uppercase' }}>
+                                        Registrado en el libro corporativo · República de Colombia
+                                    </p>
+                                </div>
                             </div>
                         </div>
-                    </CertificateShell>
+                    </div>
+
+                    {/* ── BACK — terms ── */}
+                    <div style={{
+                        ...frameStyle,
+                        position: 'absolute', inset: 0,
+                        backfaceVisibility: 'hidden',
+                        transform: 'rotateY(180deg)',
+                        overflowY: 'auto',
+                    }}>
+                        <div style={{ padding: '10px' }}>
+                            <div style={{ border: `6px solid ${BORDER_CLR}`, padding: '3px' }}>
+                                <div style={{ border: `2px solid ${BORDER_CLR}`, padding: '18px 22px' }}>
+                                    {/* Header */}
+                                    <div style={{ textAlign: 'center', marginBottom: '12px' }}>
+                                        <p style={{ fontSize: '10px', color: TEXT_MID, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '4px' }}>
+                                            {companyName}
+                                        </p>
+                                        <h2 style={{ fontSize: '15px', fontWeight: 'bold', color: TEXT_DARK, textTransform: 'uppercase', letterSpacing: '0.1em', margin: 0 }}>
+                                            Derechos y Obligaciones del Accionista
+                                        </h2>
+                                        <CertDivider />
+                                    </div>
+
+                                    {/* Terms */}
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                        {terms.map((term, i) => (
+                                            <div key={term.id} style={{ borderBottom: `1px solid rgba(122,90,26,0.2)`, paddingBottom: '10px' }}>
+                                                <p style={{ fontSize: '10px', fontWeight: 'bold', color: TEXT_DARK, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '3px' }}>
+                                                    {i + 1}.&nbsp;{term.title}
+                                                </p>
+                                                <p style={{ fontSize: '10px', color: TEXT_MID, lineHeight: '1.6', textAlign: 'justify' }}>
+                                                    {term.body}
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Footer */}
+                                    <CertDivider />
+                                    <p style={{ textAlign: 'center', fontSize: '8px', color: TEXT_MID, letterSpacing: '0.1em' }}>
+                                        Este documento es confidencial. La divulgación no autorizada está prohibida bajo el NDA firmado.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </motion.div>
             </div>
         </div>
@@ -608,6 +733,7 @@ function InvestorsContent() {
     const [phases, setPhases] = useState<ProjectPhase[]>(DEFAULT_PHASES);
     const [terms, setTerms] = useState<InvestmentTerm[]>(DEFAULT_TERMS);
     const [broadcasts, setBroadcasts] = useState<InvestorBroadcast[]>([]);
+    const [hubSettings, setHubSettings] = useState<Partial<HubSettings>>({});
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
@@ -625,11 +751,10 @@ function InvestorsContent() {
                 : { ...DEMO_PROFILE, investorName: user.displayName || 'Valued Investor' }
             );
 
-            if (settingsRes.settings?.projectPhases?.length) {
-                setPhases(settingsRes.settings.projectPhases);
-            }
-            if (settingsRes.settings?.terms?.length) {
-                setTerms(settingsRes.settings.terms);
+            if (settingsRes.settings) {
+                setHubSettings(settingsRes.settings);
+                if (settingsRes.settings.projectPhases?.length) setPhases(settingsRes.settings.projectPhases);
+                if (settingsRes.settings.terms?.length) setTerms(settingsRes.settings.terms);
             }
             if (broadcastsRes.broadcasts) {
                 setBroadcasts(broadcastsRes.broadcasts);
@@ -734,7 +859,7 @@ function InvestorsContent() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.25 }}
                 >
-                    <ShareCertificate profile={profile} terms={terms} />
+                    <ShareCertificate profile={profile} terms={terms} settings={hubSettings} />
                 </motion.div>
             </section>
 

@@ -56,8 +56,10 @@ import {
     saveBroadcastAction,
     deleteBroadcastAction,
     saveHubCapAction,
+    saveCertificateSettingsAction,
     type InvestorUser,
     type InvestorProfile,
+    type HubSettings,
     type InvestorPayment,
     type ProjectPhase,
     type InvestmentTerm,
@@ -138,7 +140,7 @@ function AccountingTab() {
     const [showForm, setShowForm] = useState(false);
 
     // Certificate metadata editor state
-    const [certMeta, setCertMeta] = useState<Pick<InvestorProfile, 'investorName' | 'shareValueCOP' | 'investmentStartDate' | 'certificateNumber'> | null>(null);
+    const [certMeta, setCertMeta] = useState<Pick<InvestorProfile, 'investorName' | 'shareValueCOP' | 'investmentStartDate' | 'certificateNumber' | 'buyerNIT' | 'notarizedDocumentURL'> | null>(null);
     const [isSavingMeta, setIsSavingMeta] = useState(false);
 
     // New/edit payment form state
@@ -167,6 +169,8 @@ function AccountingTab() {
                     shareValueCOP: res.profile.shareValueCOP,
                     investmentStartDate: res.profile.investmentStartDate,
                     certificateNumber: res.profile.certificateNumber,
+                    buyerNIT: res.profile.buyerNIT ?? '',
+                    notarizedDocumentURL: res.profile.notarizedDocumentURL ?? '',
                 });
             }
             setIsLoading(false);
@@ -333,6 +337,22 @@ function AccountingTab() {
                                             type="date"
                                             value={certMeta.investmentStartDate}
                                             onChange={e => setCertMeta(m => m ? { ...m, investmentStartDate: e.target.value } : m)}
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Buyer / Titular NIT</Label>
+                                        <Input
+                                            value={certMeta.buyerNIT ?? ''}
+                                            onChange={e => setCertMeta(m => m ? { ...m, buyerNIT: e.target.value } : m)}
+                                            placeholder="e.g. 900.434.446-7"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5 sm:col-span-2">
+                                        <Label className="text-xs">Notarized Document URL</Label>
+                                        <Input
+                                            value={certMeta.notarizedDocumentURL ?? ''}
+                                            onChange={e => setCertMeta(m => m ? { ...m, notarizedDocumentURL: e.target.value } : m)}
+                                            placeholder="Google Drive / Dropbox link to the signed PDF"
                                         />
                                     </div>
                                 </div>
@@ -1021,6 +1041,125 @@ function CapTableTab() {
     );
 }
 
+// ─── Certificate Settings Tab ─────────────────────────────────────────────────
+
+function CertificateSettingsTab() {
+    const { toast } = useToast();
+    const [isSaving, setIsSaving] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [settings, setSettings] = useState<Pick<HubSettings,
+        'companyName' | 'companyNIT' | 'companyTagline' | 'certificateBodyText' |
+        'representativeName' | 'representativeTitle' | 'representativeCC' |
+        'secretaryName' | 'secretaryCC'
+    >>({
+        companyName: '', companyNIT: '', companyTagline: '',
+        certificateBodyText: '', representativeName: '', representativeTitle: 'Representante Legal',
+        representativeCC: '', secretaryName: '', secretaryCC: '',
+    });
+
+    useEffect(() => {
+        getHubSettingsAction().then(res => {
+            if (res.settings) {
+                setSettings({
+                    companyName:         res.settings.companyName         ?? '',
+                    companyNIT:          res.settings.companyNIT          ?? '',
+                    companyTagline:      res.settings.companyTagline      ?? '',
+                    certificateBodyText: res.settings.certificateBodyText ?? '',
+                    representativeName:  res.settings.representativeName  ?? '',
+                    representativeTitle: res.settings.representativeTitle ?? 'Representante Legal',
+                    representativeCC:    res.settings.representativeCC    ?? '',
+                    secretaryName:       res.settings.secretaryName       ?? '',
+                    secretaryCC:         res.settings.secretaryCC         ?? '',
+                });
+            }
+            setIsLoading(false);
+        });
+    }, []);
+
+    const field = (label: string, key: keyof typeof settings, placeholder?: string, textarea?: boolean) => (
+        <div className="space-y-1.5">
+            <Label className="text-xs">{label}</Label>
+            {textarea ? (
+                <Textarea
+                    value={settings[key] ?? ''}
+                    onChange={e => setSettings(s => ({ ...s, [key]: e.target.value }))}
+                    placeholder={placeholder}
+                    rows={4}
+                    className="text-xs"
+                />
+            ) : (
+                <Input
+                    value={settings[key] ?? ''}
+                    onChange={e => setSettings(s => ({ ...s, [key]: e.target.value }))}
+                    placeholder={placeholder}
+                    className="text-xs"
+                />
+            )}
+        </div>
+    );
+
+    const handleSave = async () => {
+        setIsSaving(true);
+        const res = await saveCertificateSettingsAction(settings);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: 'Certificate settings saved' });
+        }
+        setIsSaving(false);
+    };
+
+    if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    return (
+        <div className="space-y-6">
+            {/* Company info */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                        <CardTitle className="text-sm flex items-center gap-2">
+                            <FileText className="h-4 w-4" />
+                            Issuing Company
+                        </CardTitle>
+                        <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                            {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                            Save All
+                        </Button>
+                    </div>
+                    <CardDescription>These values appear on every investor's share certificate.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid sm:grid-cols-2 gap-4">
+                    {field('Company Name', 'companyName', 'e.g. Premium Select Naturals S.A.S.')}
+                    {field('NIT', 'companyNIT', 'e.g. 901995475-2')}
+                    {field('Legal Entity Description', 'companyTagline', 'Sociedad por Acciones Simplificada de BIC')}
+                    <div className="sm:col-span-2">
+                        {field('Certificate Body Text', 'certificateBodyText',
+                            'Este título certifica la participación accionaria…', true)}
+                    </div>
+                </CardContent>
+            </Card>
+
+            {/* Signatories */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                        <Settings2 className="h-4 w-4" />
+                        Authorized Signatories
+                    </CardTitle>
+                    <CardDescription>Names and IDs shown in the signature section of the certificate.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid sm:grid-cols-2 gap-4">
+                    {field('Representative Name', 'representativeName', 'Eduardo Alexander Jaimes Arévalo')}
+                    {field('Representative Title', 'representativeTitle', 'Representante Legal')}
+                    {field('Representative C.C.', 'representativeCC', '7316522')}
+                    {field('Secretary Name', 'secretaryName', 'María Margarita Becerra')}
+                    {field('Secretary C.C.', 'secretaryCC', '52884689')}
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function AdminInvestorsPage() {
@@ -1039,13 +1178,14 @@ export default function AdminInvestorsPage() {
                 </div>
 
                 <Tabs defaultValue="accounting">
-                    <TabsList className="grid grid-cols-6 w-full max-w-2xl">
+                    <TabsList className="grid grid-cols-7 w-full max-w-3xl">
                         <TabsTrigger value="accounting">Accounting</TabsTrigger>
                         <TabsTrigger value="status">Project Status</TabsTrigger>
                         <TabsTrigger value="terms">Terms CMS</TabsTrigger>
                         <TabsTrigger value="roles">Role Access</TabsTrigger>
                         <TabsTrigger value="broadcasts">Broadcasts</TabsTrigger>
                         <TabsTrigger value="captable">Cap Table</TabsTrigger>
+                        <TabsTrigger value="certificate">Certificate</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="accounting" className="mt-6">
@@ -1065,6 +1205,9 @@ export default function AdminInvestorsPage() {
                     </TabsContent>
                     <TabsContent value="captable" className="mt-6">
                         <CapTableTab />
+                    </TabsContent>
+                    <TabsContent value="certificate" className="mt-6">
+                        <CertificateSettingsTab />
                     </TabsContent>
                 </Tabs>
             </div>
