@@ -25,7 +25,9 @@ export async function getRolesAction(): Promise<{ roles?: Role[]; error?: string
     }
 
     try {
-        const rolesSnapshot = await adminDb.collection('roles').orderBy('name').get();
+        // Fetch ALL documents without orderBy — avoids Firestore silently excluding
+        // documents that are missing the 'name' field (orderBy drops them entirely)
+        const rolesSnapshot = await adminDb.collection('roles').get();
 
         if (rolesSnapshot.empty) {
             // Seed with default roles if none exist
@@ -47,10 +49,48 @@ export async function getRolesAction(): Promise<{ roles?: Role[]; error?: string
 
             return serializeRole({
                 id: doc.id,
+                // If the document is missing the 'name' field, fall back to the doc ID
+                name: data.name ?? doc.id,
                 ...data,
                 permissions: mergedPermissions,
             });
         });
+
+        // Repair any docs that are missing the 'name' field (the doc.id fallback above
+        // recovered the display, but the Firestore document itself still needs fixing)
+        const docsNeedingNameRepair = rolesSnapshot.docs.filter(doc => !doc.data().name);
+        // Upsert any system roles from DEFAULT_ROLES that are missing from Firestore
+        // (handles roles added to DEFAULT_ROLES after the initial seed)
+        const existingNames = new Set(rolesSnapshot.docs.map(doc => doc.data().name ?? doc.id));
+        const missingSystemRoles = DEFAULT_ROLES.filter(r => r.isSystem && !existingNames.has(r.name));
+
+        if (docsNeedingNameRepair.length > 0 || missingSystemRoles.length > 0) {
+            const batch = adminDb.batch();
+
+            // Repair missing name fields
+            for (const doc of docsNeedingNameRepair) {
+                batch.update(doc.ref, { name: doc.id });
+            }
+
+            // Write missing system roles
+            for (const role of missingSystemRoles) {
+                const ref = adminDb.collection('roles').doc(role.name);
+                batch.set(ref, {
+                    name: role.name,
+                    description: role.description,
+                    permissions: role.permissions,
+                    isSystem: true,
+                    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+                    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+                });
+            }
+
+            await batch.commit();
+            roles.push(...missingSystemRoles.map(r => ({ ...r, id: r.name })));
+        }
+
+        // Sort alphabetically so the dropdown is consistent
+        roles.sort((a, b) => a.name.localeCompare(b.name));
 
         return { roles };
     } catch (error: any) {

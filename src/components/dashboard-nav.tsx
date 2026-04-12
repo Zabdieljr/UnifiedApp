@@ -139,6 +139,10 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
     if (link.href === '/pricing' && link.label === 'Upgrade' && !upgradesEnabled) {
       return false;
     }
+    // Investors don't have a subscription plan — hide billing nav items
+    if (userRole === 'Investor' && (link.href === '/pricing' || link.href === '/subscription')) {
+      return false;
+    }
     if (link.alwaysShow) return true;
     if (!hasPermission(link.permission, 'view')) return false;
     if (deletePermissionRequired.includes(link.href)) {
