@@ -29,6 +29,9 @@ import {
     Pin,
     Download,
     ExternalLink,
+    Smartphone,
+    Package,
+    ScrollText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format, differenceInMonths } from 'date-fns';
@@ -37,12 +40,14 @@ import {
     getInvestorProfileAction,
     getHubSettingsAction,
     getBroadcastsAction,
+    getAppReleasesAction,
     type InvestorProfile,
     type HubSettings,
     type ProjectPhase,
     type InvestmentTerm,
     type InvestorPayment,
     type InvestorBroadcast,
+    type AppRelease,
 } from '@/app/actions/investor-actions';
 
 // ─── Static fallbacks ─────────────────────────────────────────────────────────
@@ -546,6 +551,194 @@ function ShareCertificate({
     );
 }
 
+// ─── Feature 5: App Downloads ─────────────────────────────────────────────────
+
+const PLATFORM_LABEL: Record<AppRelease['platform'], string> = {
+    android: 'Android',
+    ios: 'iOS',
+    both: 'Android & iOS',
+};
+
+const PLATFORM_COLOR: Record<AppRelease['platform'], string> = {
+    android: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/25',
+    ios: 'bg-sky-500/15 text-sky-500 border-sky-500/25',
+    both: 'bg-violet-500/15 text-violet-400 border-violet-500/25',
+};
+
+function AppDownloads({ releases }: { releases: AppRelease[] }) {
+    const [expandedId, setExpandedId] = useState<string | null>(null);
+
+    if (releases.length === 0) return null;
+
+    const latest = releases.find(r => r.isLatest) ?? releases[0];
+    const history = releases.filter(r => r.id !== latest.id);
+
+    return (
+        <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.12 }}
+        >
+            <div className="flex items-center gap-2 mb-4">
+                <Smartphone className="h-4 w-4 text-muted-foreground" />
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">App Downloads</h2>
+            </div>
+
+            {/* ── Latest Release Hero ── */}
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-950/70 via-indigo-900/50 to-violet-950/30 border border-violet-500/20 p-6 mb-4">
+                {/* Glow blobs */}
+                <div className="absolute top-0 right-0 w-72 h-72 bg-violet-500/8 rounded-full blur-3xl pointer-events-none" />
+                <div className="absolute -bottom-8 -left-8 w-48 h-48 bg-indigo-500/6 rounded-full blur-2xl pointer-events-none" />
+
+                <div className="relative flex flex-col sm:flex-row gap-5">
+                    {/* App icon */}
+                    <div className="relative flex-shrink-0">
+                        <div className="h-16 w-16 rounded-2xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
+                            <Smartphone className="h-8 w-8 text-white" />
+                        </div>
+                        <div className="absolute -bottom-1 -right-1 h-5 w-5 rounded-full bg-emerald-500 border-2 border-background flex items-center justify-center">
+                            <div className="h-1.5 w-1.5 rounded-full bg-white" />
+                        </div>
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-3 flex-wrap">
+                            <div>
+                                <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                                    <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 text-[10px]">
+                                        Latest Release
+                                    </Badge>
+                                    <Badge className={cn('text-[10px] border', PLATFORM_COLOR[latest.platform])}>
+                                        {PLATFORM_LABEL[latest.platform]}
+                                    </Badge>
+                                </div>
+                                <div className="flex items-baseline gap-2">
+                                    <span className="font-mono text-3xl font-bold text-white leading-none">v{latest.version}</span>
+                                    {latest.buildNumber && (
+                                        <span className="text-xs text-violet-300/50 font-mono">build {latest.buildNumber}</span>
+                                    )}
+                                </div>
+                                <p className="text-xs text-violet-300/50 mt-1">
+                                    Released {format(new Date(latest.releaseDate), 'MMMM d, yyyy')}
+                                </p>
+                            </div>
+                            {latest.downloadURL && (
+                                <a
+                                    href={latest.downloadURL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-black font-semibold text-sm rounded-xl px-4 py-2.5 transition-colors shadow-lg shadow-amber-500/20 flex-shrink-0"
+                                >
+                                    <Download className="h-4 w-4" />
+                                    Download APK
+                                </a>
+                            )}
+                        </div>
+
+                        <p className="text-sm text-violet-100/70 mt-3 leading-relaxed">{latest.summary}</p>
+
+                        {/* Changelog collapsible */}
+                        {latest.changelog && (
+                            <div className="mt-3">
+                                <button
+                                    onClick={() => setExpandedId(expandedId === latest.id ? null : latest.id)}
+                                    className="flex items-center gap-1.5 text-xs text-violet-300/60 hover:text-violet-200 transition-colors"
+                                >
+                                    <ScrollText className="h-3 w-3" />
+                                    {expandedId === latest.id ? 'Hide changelog' : 'View changelog'}
+                                    <ChevronDown className={cn('h-3 w-3 transition-transform', expandedId === latest.id && 'rotate-180')} />
+                                </button>
+                                {expandedId === latest.id && (
+                                    <motion.div
+                                        initial={{ opacity: 0, height: 0 }}
+                                        animate={{ opacity: 1, height: 'auto' }}
+                                        className="mt-2 text-xs text-violet-200/60 leading-relaxed whitespace-pre-line bg-violet-950/50 rounded-xl p-3 border border-violet-500/10"
+                                    >
+                                        {latest.changelog}
+                                    </motion.div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            </div>
+
+            {/* ── Release History ── */}
+            {history.length > 0 && (
+                <div className="space-y-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground mb-3 px-1">
+                        Release History
+                    </p>
+                    {history.map((release, i) => (
+                        <motion.div
+                            key={release.id}
+                            className="rounded-xl border bg-card overflow-hidden"
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ delay: 0.08 + i * 0.06 }}
+                        >
+                            <div className="flex items-center gap-4 px-4 py-3">
+                                <div className="h-9 w-9 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
+                                    <Package className="h-4 w-4 text-muted-foreground" />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="font-mono text-sm font-bold">v{release.version}</span>
+                                        {release.buildNumber && (
+                                            <span className="text-[10px] text-muted-foreground font-mono">b{release.buildNumber}</span>
+                                        )}
+                                        <Badge className={cn('text-[10px] border', PLATFORM_COLOR[release.platform])}>
+                                            {PLATFORM_LABEL[release.platform]}
+                                        </Badge>
+                                        <span className="text-[10px] text-muted-foreground ml-auto whitespace-nowrap">
+                                            {format(new Date(release.releaseDate), 'MMM d, yyyy')}
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-0.5 truncate">{release.summary}</p>
+                                </div>
+                                <div className="flex items-center gap-3 flex-shrink-0">
+                                    {release.changelog && (
+                                        <button
+                                            onClick={() => setExpandedId(expandedId === release.id ? null : release.id)}
+                                            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                            title="View changelog"
+                                        >
+                                            <ScrollText className="h-3.5 w-3.5" />
+                                            <ChevronDown className={cn('h-3 w-3 transition-transform', expandedId === release.id && 'rotate-180')} />
+                                        </button>
+                                    )}
+                                    {release.downloadURL && (
+                                        <a
+                                            href={release.downloadURL}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            title="Download"
+                                            className="text-amber-500 hover:text-amber-400 transition-colors"
+                                        >
+                                            <Download className="h-3.5 w-3.5" />
+                                        </a>
+                                    )}
+                                </div>
+                            </div>
+                            {expandedId === release.id && release.changelog && (
+                                <motion.div
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    className="px-4 pb-3 pt-3 border-t bg-muted/20"
+                                >
+                                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">
+                                        {release.changelog}
+                                    </p>
+                                </motion.div>
+                            )}
+                        </motion.div>
+                    ))}
+                </div>
+            )}
+        </motion.section>
+    );
+}
+
 function StatusIcon({ status }: { status: 'complete' | 'active' | 'upcoming' }) {
     if (status === 'complete') return <CheckCircle2 className="h-5 w-5 text-emerald-500 flex-shrink-0" />;
     if (status === 'active') return (
@@ -733,6 +926,7 @@ function InvestorsContent() {
     const [phases, setPhases] = useState<ProjectPhase[]>(DEFAULT_PHASES);
     const [terms, setTerms] = useState<InvestmentTerm[]>(DEFAULT_TERMS);
     const [broadcasts, setBroadcasts] = useState<InvestorBroadcast[]>([]);
+    const [appReleases, setAppReleases] = useState<AppRelease[]>([]);
     const [hubSettings, setHubSettings] = useState<Partial<HubSettings>>({});
     const [isLoading, setIsLoading] = useState(true);
 
@@ -740,10 +934,11 @@ function InvestorsContent() {
         if (!user) return;
 
         const fetchAll = async () => {
-            const [profileRes, settingsRes, broadcastsRes] = await Promise.all([
+            const [profileRes, settingsRes, broadcastsRes, releasesRes] = await Promise.all([
                 getInvestorProfileAction(user.uid),
                 getHubSettingsAction(),
                 getBroadcastsAction(),
+                getAppReleasesAction(),
             ]);
 
             setProfile(profileRes.profile
@@ -758,6 +953,9 @@ function InvestorsContent() {
             }
             if (broadcastsRes.broadcasts) {
                 setBroadcasts(broadcastsRes.broadcasts);
+            }
+            if (releasesRes.releases) {
+                setAppReleases(releasesRes.releases);
             }
 
             setIsLoading(false);
@@ -950,6 +1148,11 @@ function InvestorsContent() {
                     ))}
                 </div>
             </section>
+
+            {/* App Downloads */}
+            {appReleases.length > 0 && (
+                <AppDownloads releases={appReleases} />
+            )}
 
             {/* Investment Terms */}
             <section>

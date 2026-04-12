@@ -40,6 +40,9 @@ import {
     Pin,
     PieChart as PieChartIcon,
     Settings2,
+    Smartphone,
+    Package,
+    ScrollText,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
@@ -57,6 +60,9 @@ import {
     deleteBroadcastAction,
     saveHubCapAction,
     saveCertificateSettingsAction,
+    getAppReleasesAction,
+    saveAppReleaseAction,
+    deleteAppReleaseAction,
     type InvestorUser,
     type InvestorProfile,
     type HubSettings,
@@ -64,6 +70,7 @@ import {
     type ProjectPhase,
     type InvestmentTerm,
     type InvestorBroadcast,
+    type AppRelease,
 } from '@/app/actions/investor-actions';
 import { assignRoleAction } from '@/app/actions/role-actions';
 
@@ -1041,6 +1048,316 @@ function CapTableTab() {
     );
 }
 
+// ─── App Releases Tab ─────────────────────────────────────────────────────────
+
+const EMPTY_RELEASE: Omit<AppRelease, 'id'> = {
+    version: '',
+    buildNumber: '',
+    platform: 'android',
+    releaseDate: new Date().toISOString().split('T')[0],
+    summary: '',
+    changelog: '',
+    downloadURL: '',
+    isLatest: false,
+};
+
+function AppReleasesTab() {
+    const { toast } = useToast();
+    const [releases, setReleases] = useState<AppRelease[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+    const [editing, setEditing] = useState<(Omit<AppRelease, 'id'> & { id?: string }) | null>(null);
+    const [expandedId, setExpandedId] = useState<string | null>(null);
+
+    const loadReleases = useCallback(async () => {
+        const res = await getAppReleasesAction();
+        if (res.releases) setReleases(res.releases);
+        setIsLoading(false);
+    }, []);
+
+    useEffect(() => { loadReleases(); }, [loadReleases]);
+
+    const handleSave = async () => {
+        if (!editing) return;
+        if (!editing.version.trim()) {
+            toast({ variant: 'destructive', title: 'Version is required' });
+            return;
+        }
+        setIsSaving(true);
+        const res = await saveAppReleaseAction(editing);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: editing.id ? 'Release updated' : 'Release published' });
+            setEditing(null);
+            await loadReleases();
+        }
+        setIsSaving(false);
+    };
+
+    const handleDelete = async (id: string) => {
+        const res = await deleteAppReleaseAction(id);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: 'Release deleted' });
+            setReleases(r => r.filter(x => x.id !== id));
+        }
+    };
+
+    const platformColor: Record<AppRelease['platform'], string> = {
+        android: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/25',
+        ios: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/25',
+        both: 'bg-violet-500/15 text-violet-600 dark:text-violet-400 border-violet-500/25',
+    };
+
+    const platformLabel: Record<AppRelease['platform'], string> = {
+        android: 'Android',
+        ios: 'iOS',
+        both: 'Android & iOS',
+    };
+
+    if (isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+    return (
+        <div className="space-y-6">
+            {/* Form card */}
+            <AnimatePresence>
+                {editing && (
+                    <motion.div
+                        key="form"
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -8 }}
+                    >
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <div className="flex items-center justify-between">
+                                    <div>
+                                        <CardTitle className="text-base flex items-center gap-2">
+                                            <Package className="h-4 w-4 text-violet-500" />
+                                            {editing.id ? 'Edit Release' : 'New Release'}
+                                        </CardTitle>
+                                        <CardDescription className="text-xs mt-0.5">
+                                            {editing.id ? `Editing v${editing.version}` : 'Publish a new app release to investors'}
+                                        </CardDescription>
+                                    </div>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditing(null)}>
+                                        <X className="h-3.5 w-3.5" />
+                                    </Button>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="grid sm:grid-cols-3 gap-3">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Version *</Label>
+                                        <Input
+                                            value={editing.version}
+                                            onChange={e => setEditing(s => s && ({ ...s, version: e.target.value }))}
+                                            placeholder="e.g. 2.4.1"
+                                            className="text-xs font-mono"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Build Number</Label>
+                                        <Input
+                                            value={editing.buildNumber ?? ''}
+                                            onChange={e => setEditing(s => s && ({ ...s, buildNumber: e.target.value }))}
+                                            placeholder="e.g. 241"
+                                            className="text-xs font-mono"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Platform</Label>
+                                        <Select
+                                            value={editing.platform}
+                                            onValueChange={v => setEditing(s => s && ({ ...s, platform: v as AppRelease['platform'] }))}
+                                        >
+                                            <SelectTrigger className="text-xs"><SelectValue /></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="android">Android</SelectItem>
+                                                <SelectItem value="ios">iOS</SelectItem>
+                                                <SelectItem value="both">Android & iOS</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                                <div className="grid sm:grid-cols-2 gap-3">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Release Date</Label>
+                                        <Input
+                                            type="date"
+                                            value={editing.releaseDate}
+                                            onChange={e => setEditing(s => s && ({ ...s, releaseDate: e.target.value }))}
+                                            className="text-xs"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Download URL</Label>
+                                        <Input
+                                            value={editing.downloadURL ?? ''}
+                                            onChange={e => setEditing(s => s && ({ ...s, downloadURL: e.target.value }))}
+                                            placeholder="https://..."
+                                            className="text-xs"
+                                        />
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">Summary (What&apos;s New)</Label>
+                                    <Input
+                                        value={editing.summary}
+                                        onChange={e => setEditing(s => s && ({ ...s, summary: e.target.value }))}
+                                        placeholder="Short description shown to investors"
+                                        className="text-xs"
+                                    />
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs">Full Changelog</Label>
+                                    <Textarea
+                                        value={editing.changelog}
+                                        onChange={e => setEditing(s => s && ({ ...s, changelog: e.target.value }))}
+                                        placeholder={'• Bug fixes and performance improvements\n• New feature added\n• Crash on launch fixed'}
+                                        rows={5}
+                                        className="text-xs font-mono"
+                                    />
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <input
+                                        type="checkbox"
+                                        id="isLatest"
+                                        checked={editing.isLatest}
+                                        onChange={e => setEditing(s => s && ({ ...s, isLatest: e.target.checked }))}
+                                        className="rounded border-border"
+                                    />
+                                    <Label htmlFor="isLatest" className="text-xs cursor-pointer">
+                                        Mark as latest release{' '}
+                                        <span className="text-muted-foreground">(replaces the current &quot;Latest&quot; badge)</span>
+                                    </Label>
+                                </div>
+                                <div className="flex justify-end gap-2 pt-2 border-t">
+                                    <Button variant="outline" size="sm" onClick={() => setEditing(null)}>Cancel</Button>
+                                    <Button size="sm" onClick={handleSave} disabled={isSaving}>
+                                        {isSaving
+                                            ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                                            : <Save className="h-3.5 w-3.5 mr-1.5" />
+                                        }
+                                        {editing.id ? 'Save Changes' : 'Publish Release'}
+                                    </Button>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            {/* Releases list */}
+            <Card>
+                <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <CardTitle className="text-base flex items-center gap-2">
+                                <Smartphone className="h-4 w-4 text-violet-500" />
+                                App Releases
+                            </CardTitle>
+                            <CardDescription className="text-xs mt-0.5">
+                                {releases.length} release{releases.length !== 1 ? 's' : ''} published
+                            </CardDescription>
+                        </div>
+                        <Button size="sm" onClick={() => setEditing({ ...EMPTY_RELEASE })} disabled={!!editing}>
+                            <Plus className="h-3.5 w-3.5 mr-1.5" />
+                            Add Release
+                        </Button>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    {releases.length === 0 ? (
+                        <div className="text-center py-10 text-muted-foreground text-sm">
+                            No releases yet. Click &quot;Add Release&quot; to publish the first one.
+                        </div>
+                    ) : (
+                        <div className="space-y-3">
+                            {releases.map((release, i) => (
+                                <motion.div
+                                    key={release.id}
+                                    initial={{ opacity: 0, y: 6 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ delay: i * 0.05 }}
+                                    className="rounded-xl border overflow-hidden"
+                                >
+                                    <div className="flex items-center gap-4 px-4 py-3 bg-card">
+                                        <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-violet-500/20 to-indigo-500/10 flex items-center justify-center flex-shrink-0">
+                                            <Package className="h-5 w-5 text-violet-500" />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="font-mono text-sm font-bold">v{release.version}</span>
+                                                {release.buildNumber && (
+                                                    <span className="text-[10px] text-muted-foreground font-mono">b{release.buildNumber}</span>
+                                                )}
+                                                <Badge className={cn('text-[10px] border', platformColor[release.platform])}>
+                                                    {platformLabel[release.platform]}
+                                                </Badge>
+                                                {release.isLatest && (
+                                                    <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 text-[10px]">
+                                                        Latest
+                                                    </Badge>
+                                                )}
+                                                <span className="text-[10px] text-muted-foreground ml-auto whitespace-nowrap">
+                                                    {format(new Date(release.releaseDate), 'MMM d, yyyy')}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-muted-foreground mt-0.5 truncate">{release.summary}</p>
+                                        </div>
+                                        <div className="flex items-center gap-1 flex-shrink-0">
+                                            {release.changelog && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-7 w-7"
+                                                    title="View changelog"
+                                                    onClick={() => setExpandedId(expandedId === release.id ? null : release.id)}
+                                                >
+                                                    <ScrollText className="h-3.5 w-3.5" />
+                                                </Button>
+                                            )}
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-7 w-7"
+                                                title="Edit"
+                                                onClick={() => setEditing({ ...release })}
+                                            >
+                                                <Pencil className="h-3.5 w-3.5" />
+                                            </Button>
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-7 w-7 text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                                                title="Delete"
+                                                onClick={() => handleDelete(release.id)}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    {expandedId === release.id && release.changelog && (
+                                        <div className="px-4 py-3 border-t bg-muted/20">
+                                            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Changelog</p>
+                                            <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-line">
+                                                {release.changelog}
+                                            </p>
+                                        </div>
+                                    )}
+                                </motion.div>
+                            ))}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+        </div>
+    );
+}
+
 // ─── Certificate Settings Tab ─────────────────────────────────────────────────
 
 function CertificateSettingsTab() {
@@ -1178,7 +1495,7 @@ export default function AdminInvestorsPage() {
                 </div>
 
                 <Tabs defaultValue="accounting">
-                    <TabsList className="grid grid-cols-7 w-full max-w-3xl">
+                    <TabsList className="grid grid-cols-8 w-full max-w-4xl">
                         <TabsTrigger value="accounting">Accounting</TabsTrigger>
                         <TabsTrigger value="status">Project Status</TabsTrigger>
                         <TabsTrigger value="terms">Terms CMS</TabsTrigger>
@@ -1186,6 +1503,7 @@ export default function AdminInvestorsPage() {
                         <TabsTrigger value="broadcasts">Broadcasts</TabsTrigger>
                         <TabsTrigger value="captable">Cap Table</TabsTrigger>
                         <TabsTrigger value="certificate">Certificate</TabsTrigger>
+                        <TabsTrigger value="releases">App Releases</TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="accounting" className="mt-6">
@@ -1208,6 +1526,9 @@ export default function AdminInvestorsPage() {
                     </TabsContent>
                     <TabsContent value="certificate" className="mt-6">
                         <CertificateSettingsTab />
+                    </TabsContent>
+                    <TabsContent value="releases" className="mt-6">
+                        <AppReleasesTab />
                     </TabsContent>
                 </Tabs>
             </div>
