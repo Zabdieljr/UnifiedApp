@@ -126,6 +126,10 @@ function AccountingTab() {
     const [editingPayment, setEditingPayment] = useState<InvestorPayment | null>(null);
     const [showForm, setShowForm] = useState(false);
 
+    // Certificate metadata editor state
+    const [certMeta, setCertMeta] = useState<Pick<InvestorProfile, 'investorName' | 'shareValueCOP' | 'investmentStartDate' | 'certificateNumber'> | null>(null);
+    const [isSavingMeta, setIsSavingMeta] = useState(false);
+
     // New/edit payment form state
     const [form, setForm] = useState<Omit<InvestorPayment, 'id'>>({
         date: new Date().toISOString().split('T')[0],
@@ -142,13 +146,36 @@ function AccountingTab() {
     }, []);
 
     useEffect(() => {
-        if (!selectedId) { setProfile(null); return; }
+        if (!selectedId) { setProfile(null); setCertMeta(null); return; }
         setIsLoading(true);
         getInvestorProfileAction(selectedId).then(res => {
-            if (res.profile) setProfile(res.profile);
+            if (res.profile) {
+                setProfile(res.profile);
+                setCertMeta({
+                    investorName: res.profile.investorName,
+                    shareValueCOP: res.profile.shareValueCOP,
+                    investmentStartDate: res.profile.investmentStartDate,
+                    certificateNumber: res.profile.certificateNumber,
+                });
+            }
             setIsLoading(false);
         });
     }, [selectedId]);
+
+    const handleSaveMeta = async () => {
+        if (!selectedId || !certMeta) return;
+        setIsSavingMeta(true);
+        const res = await updateInvestorMetaAction(selectedId, certMeta);
+        if (res.error) {
+            toast({ variant: 'destructive', title: 'Error', description: res.error });
+        } else {
+            toast({ title: 'Certificate details saved' });
+            // Refresh so shares count stays in sync
+            const profileRes = await getInvestorProfileAction(selectedId);
+            if (profileRes.profile) setProfile(profileRes.profile);
+        }
+        setIsSavingMeta(false);
+    };
 
     const openAdd = () => {
         setEditingPayment(null);
@@ -245,6 +272,62 @@ function AccountingTab() {
                             </Card>
                         ))}
                     </div>
+
+                    {/* Certificate Details */}
+                    {certMeta && (
+                        <Card>
+                            <CardHeader className="pb-3">
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="text-sm flex items-center gap-2">
+                                        <FileText className="h-4 w-4" />Certificate Details
+                                    </CardTitle>
+                                    <Button size="sm" onClick={handleSaveMeta} disabled={isSavingMeta}>
+                                        {isSavingMeta ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                                        Save
+                                    </Button>
+                                </div>
+                                <CardDescription>These values appear directly on the investor's Share Certificate.</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="grid sm:grid-cols-2 gap-4">
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Investor Name</Label>
+                                        <Input
+                                            value={certMeta.investorName}
+                                            onChange={e => setCertMeta(m => m ? { ...m, investorName: e.target.value } : m)}
+                                            placeholder="Full legal name"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Certificate Number</Label>
+                                        <Input
+                                            value={certMeta.certificateNumber}
+                                            onChange={e => setCertMeta(m => m ? { ...m, certificateNumber: e.target.value } : m)}
+                                            placeholder="e.g. PSN-2026-001"
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Share Value (COP)</Label>
+                                        <Input
+                                            type="number"
+                                            min="0"
+                                            step="50000"
+                                            value={certMeta.shareValueCOP}
+                                            onChange={e => setCertMeta(m => m ? { ...m, shareValueCOP: parseInt(e.target.value) || 0 } : m)}
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label className="text-xs">Investment Start Date</Label>
+                                        <Input
+                                            type="date"
+                                            value={certMeta.investmentStartDate}
+                                            onChange={e => setCertMeta(m => m ? { ...m, investmentStartDate: e.target.value } : m)}
+                                        />
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    )}
 
                     {/* Add payment button */}
                     <div className="flex justify-end">
