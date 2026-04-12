@@ -52,7 +52,17 @@ export interface InvestmentTerm {
 export interface HubSettings {
     projectPhases: ProjectPhase[];
     terms: InvestmentTerm[];
+    authorizedShares?: number;
     updatedAt?: string;
+}
+
+export interface InvestorBroadcast {
+    id: string;
+    title: string;
+    body: string;
+    category: 'milestone' | 'update' | 'financial' | 'alert';
+    publishedAt: string; // ISO string
+    pinned: boolean;
 }
 
 // ─── Investor User List ────────────────────────────────────────────────────────
@@ -209,6 +219,7 @@ export async function getHubSettingsAction(): Promise<{ settings?: HubSettings; 
             settings: {
                 projectPhases: data.projectPhases ?? [],
                 terms: data.terms ?? [],
+                authorizedShares: data.authorizedShares ?? undefined,
                 updatedAt: data.updatedAt?.toDate?.()?.toISOString() ?? undefined,
             },
         };
@@ -242,6 +253,91 @@ export async function saveTermsAction(
             { terms, updatedAt: FieldValue.serverTimestamp() },
             { merge: true }
         );
+        revalidatePath('/investors');
+        revalidatePath('/admin/investors');
+        return { success: true };
+    } catch (error: any) {
+        return { error: error.message };
+    }
+}
+
+// ─── Cap Table ────────────────────────────────────────────────────────────────
+
+export async function saveHubCapAction(
+    authorizedShares: number
+): Promise<{ success?: boolean; error?: string }> {
+    try {
+        await adminDb.collection('settings').doc('investors_hub').set(
+            { authorizedShares, updatedAt: FieldValue.serverTimestamp() },
+            { merge: true }
+        );
+        revalidatePath('/admin/investors');
+        return { success: true };
+    } catch (error: any) {
+        return { error: error.message };
+    }
+}
+
+// ─── Investor Broadcasts ──────────────────────────────────────────────────────
+
+export async function getBroadcastsAction(): Promise<{ broadcasts?: InvestorBroadcast[]; error?: string }> {
+    try {
+        const snap = await adminDb
+            .collection('investorBroadcasts')
+            .orderBy('publishedAt', 'desc')
+            .limit(50)
+            .get();
+
+        const broadcasts: InvestorBroadcast[] = snap.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                title: data.title,
+                body: data.body,
+                category: data.category,
+                publishedAt: data.publishedAt?.toDate?.()?.toISOString() ?? new Date().toISOString(),
+                pinned: data.pinned ?? false,
+            };
+        });
+
+        return { broadcasts };
+    } catch (error: any) {
+        console.error('getBroadcastsAction error:', error);
+        return { error: error.message };
+    }
+}
+
+export async function saveBroadcastAction(
+    broadcast: Omit<InvestorBroadcast, 'publishedAt'> & { publishedAt?: string }
+): Promise<{ success?: boolean; error?: string }> {
+    try {
+        const ref = broadcast.id
+            ? adminDb.collection('investorBroadcasts').doc(broadcast.id)
+            : adminDb.collection('investorBroadcasts').doc();
+
+        await ref.set({
+            title: broadcast.title,
+            body: broadcast.body,
+            category: broadcast.category,
+            pinned: broadcast.pinned,
+            publishedAt: broadcast.publishedAt
+                ? new Date(broadcast.publishedAt)
+                : FieldValue.serverTimestamp(),
+        }, { merge: true });
+
+        revalidatePath('/investors');
+        revalidatePath('/admin/investors');
+        return { success: true };
+    } catch (error: any) {
+        return { error: error.message };
+    }
+}
+
+export async function deleteBroadcastAction(
+    id: string
+): Promise<{ success?: boolean; error?: string }> {
+    try {
+        await adminDb.collection('investorBroadcasts').doc(id).delete();
         revalidatePath('/investors');
         revalidatePath('/admin/investors');
         return { success: true };

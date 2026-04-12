@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useUser } from '@/firebase';
-import { motion } from 'framer-motion';
+import { motion, animate } from 'framer-motion';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
@@ -19,15 +19,27 @@ import {
     Shield,
     Loader2,
     RotateCcw,
+    Target,
+    ArrowUpRight,
+    Megaphone,
+    Flag,
+    Newspaper,
+    AlertTriangle,
+    ChevronDown,
+    Pin,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
+import { format, differenceInMonths } from 'date-fns';
+import { AreaChart, Area, XAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import {
     getInvestorProfileAction,
     getHubSettingsAction,
+    getBroadcastsAction,
     type InvestorProfile,
     type ProjectPhase,
     type InvestmentTerm,
+    type InvestorPayment,
+    type InvestorBroadcast,
 } from '@/app/actions/investor-actions';
 
 // ─── Static fallbacks ─────────────────────────────────────────────────────────
@@ -71,6 +83,176 @@ function formatCOP(amount: number) {
         minimumFractionDigits: 0,
         maximumFractionDigits: 0,
     }).format(amount);
+}
+
+// ─── Feature 1: Animated Counter ─────────────────────────────────────────────
+
+function AnimatedNumber({ to, formatFn }: { to: number; formatFn: (n: number) => string }) {
+    const [display, setDisplay] = useState(formatFn(0));
+
+    useEffect(() => {
+        const controls = animate(0, to, {
+            duration: 1.4,
+            ease: [0.16, 1, 0.3, 1],
+            onUpdate: (v) => setDisplay(formatFn(Math.round(v))),
+        });
+        return () => controls.stop();
+    }, [to]);
+
+    return <>{display}</>;
+}
+
+// ─── Feature 2: Share Accumulation Sparkline ──────────────────────────────────
+
+function ShareSparkline({ payments }: { payments: InvestorPayment[] }) {
+    const confirmed = payments
+        .filter(p => p.status === 'confirmed')
+        .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    if (confirmed.length < 2) return null;
+
+    let cumulative = 0;
+    const data = confirmed.map(p => {
+        cumulative += p.shares;
+        return { date: format(new Date(p.date), 'MMM yy'), shares: cumulative };
+    });
+
+    return (
+        <motion.div
+            className="rounded-2xl border bg-card p-5"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.28 }}
+        >
+            <div className="flex items-center justify-between mb-3">
+                <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                    Share Accumulation
+                </p>
+                <p className="text-xs text-amber-500 font-semibold">{cumulative} total</p>
+            </div>
+            <div className="h-28">
+                <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={data} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                        <defs>
+                            <linearGradient id="amberGrad" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.25} />
+                                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
+                            </linearGradient>
+                        </defs>
+                        <XAxis
+                            dataKey="date"
+                            tick={{ fontSize: 9, fill: 'currentColor', opacity: 0.4 }}
+                            tickLine={false}
+                            axisLine={false}
+                        />
+                        <Tooltip
+                            contentStyle={{
+                                background: 'hsl(var(--card))',
+                                border: '1px solid hsl(var(--border))',
+                                borderRadius: '8px',
+                                fontSize: '11px',
+                            }}
+                            formatter={(v: number) => [`${v} shares`, 'Cumulative']}
+                        />
+                        <Area
+                            type="monotone"
+                            dataKey="shares"
+                            stroke="#f59e0b"
+                            strokeWidth={2}
+                            fill="url(#amberGrad)"
+                            dot={false}
+                            activeDot={{ r: 4, fill: '#f59e0b' }}
+                            isAnimationActive={true}
+                            animationDuration={1200}
+                        />
+                    </AreaChart>
+                </ResponsiveContainer>
+            </div>
+        </motion.div>
+    );
+}
+
+// ─── Feature 3: Equity Horizon Card ──────────────────────────────────────────
+
+function HorizonCard({ profile }: { profile: InvestorProfile }) {
+    const startDate = new Date(profile.investmentStartDate);
+    const now = new Date();
+    const endDate = new Date(2026, 11, 31);
+
+    const monthsInvested = Math.max(1, differenceInMonths(now, startDate));
+    const monthsTotal = Math.max(1, differenceInMonths(endDate, startDate));
+    const monthsRemaining = Math.max(0, differenceInMonths(endDate, now));
+    const pace = profile.sharesOwned / monthsInvested;
+    const projectedShares = Math.round(profile.sharesOwned + pace * monthsRemaining);
+    const projectedValue = projectedShares * profile.shareValueCOP;
+    const gainValue = projectedValue - profile.sharesOwned * profile.shareValueCOP;
+    const percentComplete = Math.min(100, Math.round((monthsInvested / monthsTotal) * 100));
+
+    return (
+        <motion.div
+            className="rounded-2xl border bg-gradient-to-br from-blue-500/5 via-card to-card p-6 space-y-4"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.36 }}
+        >
+            <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                    <div className="h-9 w-9 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                        <Target className="h-4 w-4 text-blue-500" />
+                    </div>
+                    <div>
+                        <p className="text-sm font-semibold">Equity Horizon</p>
+                        <p className="text-xs text-muted-foreground">Projected to Dec 2026 at current pace</p>
+                    </div>
+                </div>
+                <Badge className="bg-blue-500/10 text-blue-500 border border-blue-500/20 text-xs">
+                    {pace.toFixed(1)} shares / mo
+                </Badge>
+            </div>
+
+            <div className="space-y-1.5">
+                <div className="flex justify-between text-[10px] text-muted-foreground">
+                    <span>{format(startDate, 'MMM yyyy')}</span>
+                    <span>{percentComplete}% of journey</span>
+                    <span>Dec 2026</span>
+                </div>
+                <div className="h-2 bg-muted rounded-full overflow-hidden">
+                    <motion.div
+                        className="h-full bg-gradient-to-r from-blue-500 to-cyan-400 rounded-full"
+                        initial={{ width: 0 }}
+                        animate={{ width: `${percentComplete}%` }}
+                        transition={{ duration: 1.2, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+                <div className="bg-muted/30 rounded-xl p-3">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Projected Shares</p>
+                    <p className="text-2xl font-bold text-blue-500">
+                        <AnimatedNumber to={projectedShares} formatFn={n => String(n)} />
+                    </p>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                        +{projectedShares - profile.sharesOwned} more at current pace
+                    </p>
+                </div>
+                <div className="bg-muted/30 rounded-xl p-3">
+                    <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-1">Projected Value</p>
+                    <p className="text-lg font-bold text-blue-500 leading-tight">
+                        <AnimatedNumber to={projectedValue} formatFn={formatCOP} />
+                    </p>
+                    {gainValue > 0 && (
+                        <div className="flex items-center gap-1 mt-0.5">
+                            <ArrowUpRight className="h-3 w-3 text-emerald-500" />
+                            <p className="text-[10px] text-emerald-600 dark:text-emerald-400">
+                                +{formatCOP(gainValue)} growth
+                            </p>
+                        </div>
+                    )}
+                </div>
+            </div>
+        </motion.div>
+    );
 }
 
 // ─── Components ───────────────────────────────────────────────────────────────
@@ -318,6 +500,106 @@ function PhaseTrack({ track, label, color, allPhases }: { track: 'frontend' | 'm
     );
 }
 
+// ─── Feature 4: Broadcast Feed ───────────────────────────────────────────────
+
+const broadcastMeta: Record<InvestorBroadcast['category'], { icon: React.ElementType; color: string; bg: string; label: string }> = {
+    milestone: { icon: Flag,          color: 'text-emerald-500', bg: 'bg-emerald-500/10', label: 'Milestone' },
+    update:    { icon: Newspaper,     color: 'text-blue-500',    bg: 'bg-blue-500/10',    label: 'Update'    },
+    financial: { icon: TrendingUp,    color: 'text-amber-500',   bg: 'bg-amber-500/10',   label: 'Financial' },
+    alert:     { icon: AlertTriangle, color: 'text-red-500',     bg: 'bg-red-500/10',     label: 'Alert'     },
+};
+
+function timeAgo(iso: string) {
+    const diff = Date.now() - new Date(iso).getTime();
+    const d = Math.floor(diff / 86400000);
+    if (d === 0) return 'Today';
+    if (d === 1) return 'Yesterday';
+    if (d < 7) return `${d} days ago`;
+    if (d < 30) return `${Math.floor(d / 7)} weeks ago`;
+    return format(new Date(iso), 'MMM d, yyyy');
+}
+
+function BroadcastFeed({ broadcasts }: { broadcasts: InvestorBroadcast[] }) {
+    const [expanded, setExpanded] = useState(false);
+    if (broadcasts.length === 0) return null;
+
+    const pinned = broadcasts.filter(b => b.pinned);
+    const rest   = broadcasts.filter(b => !b.pinned);
+    const visible = expanded ? broadcasts : [...pinned, ...rest.slice(0, Math.max(0, 2 - pinned.length))];
+
+    return (
+        <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.08 }}
+        >
+            <div className="flex items-center gap-2 mb-3">
+                <Megaphone className="h-4 w-4 text-muted-foreground" />
+                <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                    Investor Updates
+                </h2>
+                {pinned.length > 0 && (
+                    <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                        <Pin className="h-2.5 w-2.5 mr-1" />{pinned.length} pinned
+                    </Badge>
+                )}
+            </div>
+
+            <div className="space-y-3">
+                {visible.map((b, i) => {
+                    const meta = broadcastMeta[b.category];
+                    const Icon = meta.icon;
+                    return (
+                        <motion.div
+                            key={b.id}
+                            className={cn(
+                                'flex gap-4 rounded-2xl border p-4',
+                                b.pinned ? 'bg-amber-500/5 border-amber-500/20' : 'bg-card'
+                            )}
+                            initial={{ opacity: 0, x: -8 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            transition={{ delay: 0.1 + i * 0.05 }}
+                        >
+                            <div className={cn('h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5', meta.bg)}>
+                                <Icon className={cn('h-4 w-4', meta.color)} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <div className="flex items-start justify-between gap-2">
+                                    <p className="text-sm font-semibold leading-snug">{b.title}</p>
+                                    <span className="text-[10px] text-muted-foreground whitespace-nowrap flex-shrink-0">
+                                        {timeAgo(b.publishedAt)}
+                                    </span>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{b.body}</p>
+                                <div className="flex items-center gap-2 mt-2">
+                                    <Badge className={cn('text-[10px] border', meta.bg, meta.color, 'border-current/20')}>
+                                        {meta.label}
+                                    </Badge>
+                                    {b.pinned && (
+                                        <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[10px]">
+                                            <Pin className="h-2.5 w-2.5 mr-1" />Pinned
+                                        </Badge>
+                                    )}
+                                </div>
+                            </div>
+                        </motion.div>
+                    );
+                })}
+            </div>
+
+            {broadcasts.length > visible.length && (
+                <button
+                    onClick={() => setExpanded(true)}
+                    className="mt-3 w-full flex items-center justify-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors py-2"
+                >
+                    <ChevronDown className="h-3.5 w-3.5" />
+                    Show {broadcasts.length - visible.length} more update{broadcasts.length - visible.length !== 1 ? 's' : ''}
+                </button>
+            )}
+        </motion.section>
+    );
+}
+
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 function InvestorsContent() {
@@ -325,15 +607,17 @@ function InvestorsContent() {
     const [profile, setProfile] = useState<InvestorProfile | null>(null);
     const [phases, setPhases] = useState<ProjectPhase[]>(DEFAULT_PHASES);
     const [terms, setTerms] = useState<InvestmentTerm[]>(DEFAULT_TERMS);
+    const [broadcasts, setBroadcasts] = useState<InvestorBroadcast[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         if (!user) return;
 
         const fetchAll = async () => {
-            const [profileRes, settingsRes] = await Promise.all([
+            const [profileRes, settingsRes, broadcastsRes] = await Promise.all([
                 getInvestorProfileAction(user.uid),
                 getHubSettingsAction(),
+                getBroadcastsAction(),
             ]);
 
             setProfile(profileRes.profile
@@ -346,6 +630,9 @@ function InvestorsContent() {
             }
             if (settingsRes.settings?.terms?.length) {
                 setTerms(settingsRes.settings.terms);
+            }
+            if (broadcastsRes.broadcasts) {
+                setBroadcasts(broadcastsRes.broadcasts);
             }
 
             setIsLoading(false);
@@ -400,14 +687,17 @@ function InvestorsContent() {
                 </div>
             </motion.div>
 
+            {/* Broadcasts */}
+            <BroadcastFeed broadcasts={broadcasts} />
+
             {/* Summary cards */}
             <section>
                 <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-4">Investment Summary</h2>
                 <div className="grid sm:grid-cols-3 gap-4">
                     {[
-                        { label: 'Shares Owned', value: `${profile.sharesOwned}`, sub: `${profile.sharesOwned} equity units`, icon: Award, color: 'text-amber-500', bg: 'bg-amber-500/10' },
-                        { label: 'Portfolio Value', value: formatCOP(totalValue), sub: `${formatCOP(profile.shareValueCOP)} per share`, icon: DollarSign, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-                        { label: 'Total Invested', value: formatCOP(totalInvested), sub: `Since ${format(new Date(profile.investmentStartDate), 'MMM yyyy')}`, icon: BarChart3, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+                        { label: 'Shares Owned', to: profile.sharesOwned, formatFn: (n: number) => String(n), sub: `${profile.sharesOwned} equity units`, icon: Award, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+                        { label: 'Portfolio Value', to: totalValue, formatFn: formatCOP, sub: `${formatCOP(profile.shareValueCOP)} per share`, icon: DollarSign, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+                        { label: 'Total Invested', to: totalInvested, formatFn: formatCOP, sub: `Since ${format(new Date(profile.investmentStartDate), 'MMM yyyy')}`, icon: BarChart3, color: 'text-blue-500', bg: 'bg-blue-500/10' },
                     ].map((item, i) => (
                         <motion.div
                             key={item.label}
@@ -421,11 +711,18 @@ function InvestorsContent() {
                             </div>
                             <div>
                                 <p className="text-xs text-muted-foreground">{item.label}</p>
-                                <p className="text-xl font-bold mt-0.5">{item.value}</p>
+                                <p className="text-xl font-bold mt-0.5 tabular-nums">
+                                    <AnimatedNumber to={item.to} formatFn={item.formatFn} />
+                                </p>
                                 <p className="text-xs text-muted-foreground">{item.sub}</p>
                             </div>
                         </motion.div>
                     ))}
+                </div>
+
+                {/* Equity Horizon */}
+                <div className="mt-4">
+                    <HorizonCard profile={profile} />
                 </div>
             </section>
 
@@ -440,6 +737,13 @@ function InvestorsContent() {
                     <ShareCertificate profile={profile} terms={terms} />
                 </motion.div>
             </section>
+
+            {/* Share Accumulation Sparkline */}
+            {profile.payments.length >= 2 && (
+                <section>
+                    <ShareSparkline payments={profile.payments} />
+                </section>
+            )}
 
             {/* Payment History */}
             <section>
