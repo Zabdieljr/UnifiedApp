@@ -1,0 +1,21 @@
+- [x] **Schema & Actions**
+  - [x] Add 9 new fields to `HubSettings` interface (company, reps)
+  - [x] Add `buyerNIT` + `notarizedDocumentURL` to `InvestorProfile`
+  - [x] Update `getHubSettingsAction` to return all new fields
+  - [x] Add `saveCertificateSettingsAction`
+  - [x] Update `updateInvestorMetaAction` signature for new profile fields
+
+- [x] **Certificate Redesign (investors/page.tsx)**
+  - [x] Replace dark amber `CertificateShell` with cream parchment shell
+  - [x] Redesign front face to match physical document layout
+  - [x] Add tulip SVG emblem
+  - [x] Add PDF export (`window.print()` via new window with inline styles)
+  - [x] Add "Download Notarized Document" link (conditional on URL)
+  - [x] Pass `hubSettings` from `InvestorsContent` to `ShareCertificate`
+  - [x] Redesign back face (parchment style, terms list in Spanish)
+
+- [x] **Admin Panel (admin/investors/page.tsx)**
+  - [x] Add `buyerNIT` + `notarizedDocumentURL` fields to Certificate Details card
+  - [x] Import `saveCertificateSettingsAction` and `HubSettings`
+  - [x] Build `CertificateSettingsTab` with all 9 global cert fields
+  - [x] Add 7th tab: `grid-cols-7`, "Certificate" trigger + content
