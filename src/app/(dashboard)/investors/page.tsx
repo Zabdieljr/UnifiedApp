@@ -18,6 +18,7 @@ import {
     BarChart3,
     Shield,
     Loader2,
+    RotateCcw,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -74,23 +75,16 @@ function formatCOP(amount: number) {
 
 // ─── Components ───────────────────────────────────────────────────────────────
 
-function ShareCertificate({ profile }: { profile: InvestorProfile }) {
-    const totalValue = profile.sharesOwned * profile.shareValueCOP;
-
+// Shared parchment background used on both faces
+function CertificateShell({ children, className, style }: { children: React.ReactNode; className?: string; style?: React.CSSProperties }) {
     return (
-        <div className="relative rounded-2xl overflow-hidden border border-amber-200/30 shadow-2xl shadow-amber-900/20">
-            {/* Parchment background */}
+        <div className={cn('relative rounded-2xl overflow-hidden border border-amber-200/30 shadow-2xl shadow-amber-900/20', className)} style={style}>
             <div
                 className="absolute inset-0"
-                style={{
-                    background: 'linear-gradient(135deg, #1a1200 0%, #2a1f00 30%, #1e1600 60%, #110d00 100%)',
-                }}
+                style={{ background: 'linear-gradient(135deg, #1a1200 0%, #2a1f00 30%, #1e1600 60%, #110d00 100%)' }}
             />
-            {/* Gold border pattern */}
             <div className="absolute inset-2 border border-amber-600/20 rounded-xl pointer-events-none" />
             <div className="absolute inset-3 border border-amber-600/10 rounded-xl pointer-events-none" />
-
-            {/* Corner ornaments */}
             {['top-4 left-4', 'top-4 right-4', 'bottom-4 left-4', 'bottom-4 right-4'].map((pos, i) => (
                 <div key={i} className={`absolute ${pos} w-8 h-8 pointer-events-none`}>
                     <svg viewBox="0 0 32 32" className="w-full h-full text-amber-600/40">
@@ -101,82 +95,145 @@ function ShareCertificate({ profile }: { profile: InvestorProfile }) {
                     </svg>
                 </div>
             ))}
+            <div className="relative">{children}</div>
+        </div>
+    );
+}
 
-            <div className="relative px-10 py-10 text-center space-y-5">
-                {/* Seal */}
-                <div className="flex justify-center mb-2">
-                    <div className="relative">
-                        <div className="h-16 w-16 rounded-full border-2 border-amber-500/60 bg-amber-900/30 flex items-center justify-center shadow-lg shadow-amber-500/10">
-                            <TrendingUp className="h-7 w-7 text-amber-400" />
+function ShareCertificate({ profile, terms }: { profile: InvestorProfile; terms: InvestmentTerm[] }) {
+    const [isFlipped, setIsFlipped] = useState(false);
+    const totalValue = profile.sharesOwned * profile.shareValueCOP;
+
+    return (
+        <div className="space-y-2">
+            {/* Flip hint */}
+            <div className="flex justify-end">
+                <button
+                    onClick={() => setIsFlipped(f => !f)}
+                    className="flex items-center gap-1.5 text-amber-600/50 hover:text-amber-500/80 text-xs transition-colors"
+                >
+                    <RotateCcw className="h-3 w-3" />
+                    {isFlipped ? 'View certificate' : 'View terms'}
+                </button>
+            </div>
+
+            {/* 3-D flip container */}
+            <div style={{ perspective: '1400px' }}>
+                <motion.div
+                    style={{ transformStyle: 'preserve-3d', position: 'relative' }}
+                    animate={{ rotateY: isFlipped ? 180 : 0 }}
+                    transition={{ duration: 0.65, ease: [0.645, 0.045, 0.355, 1.0] }}
+                >
+                    {/* ── FRONT ── */}
+                    <CertificateShell style={{ backfaceVisibility: 'hidden' } as React.CSSProperties}>
+                        <div className="px-10 py-10 text-center space-y-5">
+                            {/* Seal */}
+                            <div className="flex justify-center mb-2">
+                                <div className="relative">
+                                    <div className="h-16 w-16 rounded-full border-2 border-amber-500/60 bg-amber-900/30 flex items-center justify-center shadow-lg shadow-amber-500/10">
+                                        <TrendingUp className="h-7 w-7 text-amber-400" />
+                                    </div>
+                                    <div className="absolute -inset-1 rounded-full border border-amber-600/20" />
+                                </div>
+                            </div>
+
+                            {/* Header */}
+                            <div>
+                                <p className="text-amber-500/70 text-[10px] uppercase tracking-[0.3em] font-medium mb-1">
+                                    Premium Select Naturals S.A.S.
+                                </p>
+                                <h2 className="text-2xl font-bold text-amber-300 tracking-wide">SHARE CERTIFICATE</h2>
+                                <div className="flex items-center justify-center gap-3 mt-2">
+                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
+                                    <p className="text-amber-600/60 text-[10px] uppercase tracking-widest">Private Equity</p>
+                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
+                                </div>
+                            </div>
+
+                            <p className="text-amber-200/50 text-xs max-w-md mx-auto leading-relaxed">This certifies that</p>
+
+                            {/* Investor name */}
+                            <div>
+                                <p className="text-3xl font-bold text-amber-200 tracking-wider" style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}>
+                                    {profile.investorName}
+                                </p>
+                                <div className="mx-auto mt-2 h-px w-48 bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
+                            </div>
+
+                            <p className="text-amber-200/50 text-xs max-w-sm mx-auto leading-relaxed">is the registered holder of</p>
+
+                            {/* Share count */}
+                            <div className="inline-flex flex-col items-center gap-1 bg-amber-900/20 border border-amber-600/20 rounded-xl px-8 py-4">
+                                <span className="text-5xl font-bold text-amber-300">{profile.sharesOwned}</span>
+                                <span className="text-amber-500/70 text-xs uppercase tracking-widest">
+                                    {profile.sharesOwned === 1 ? 'Fully Paid Share' : 'Fully Paid Shares'}
+                                </span>
+                                <span className="text-amber-200/40 text-xs mt-1">{formatCOP(totalValue)} total value</span>
+                            </div>
+
+                            {/* Meta */}
+                            <div className="grid grid-cols-3 gap-4 pt-4">
+                                {[
+                                    { label: 'Certificate No.', value: profile.certificateNumber },
+                                    { label: 'Issued', value: format(new Date(profile.investmentStartDate), 'MMM yyyy') },
+                                    { label: 'Per Share', value: formatCOP(profile.shareValueCOP) },
+                                ].map(({ label, value }) => (
+                                    <div key={label} className="text-center">
+                                        <p className="text-amber-600/50 text-[9px] uppercase tracking-widest mb-0.5">{label}</p>
+                                        <p className="text-amber-300/80 text-xs font-semibold">{value}</p>
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Footer */}
+                            <div className="pt-4 border-t border-amber-600/15">
+                                <p className="text-amber-600/40 text-[9px] uppercase tracking-widest">
+                                    Registered in the corporate book · Republic of Colombia
+                                </p>
+                            </div>
                         </div>
-                        <div className="absolute -inset-1 rounded-full border border-amber-600/20" />
-                    </div>
-                </div>
+                    </CertificateShell>
 
-                {/* Header */}
-                <div>
-                    <p className="text-amber-500/70 text-[10px] uppercase tracking-[0.3em] font-medium mb-1">
-                        Premium Select Naturals S.A.S.
-                    </p>
-                    <h2 className="text-2xl font-bold text-amber-300 tracking-wide">
-                        SHARE CERTIFICATE
-                    </h2>
-                    <div className="flex items-center justify-center gap-3 mt-2">
-                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
-                        <p className="text-amber-600/60 text-[10px] uppercase tracking-widest">Private Equity</p>
-                        <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
-                    </div>
-                </div>
-
-                {/* Certify text */}
-                <p className="text-amber-200/50 text-xs max-w-md mx-auto leading-relaxed">
-                    This certifies that
-                </p>
-
-                {/* Investor name */}
-                <div>
-                    <p
-                        className="text-3xl font-bold text-amber-200 tracking-wider"
-                        style={{ fontFamily: 'Georgia, serif', fontStyle: 'italic' }}
+                    {/* ── BACK ── */}
+                    <CertificateShell
+                        className="absolute inset-0"
+                        style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' } as React.CSSProperties}
                     >
-                        {profile.investorName}
-                    </p>
-                    <div className="mx-auto mt-2 h-px w-48 bg-gradient-to-r from-transparent via-amber-500/50 to-transparent" />
-                </div>
+                        <div className="px-10 py-10 space-y-5">
+                            {/* Header */}
+                            <div className="text-center space-y-1">
+                                <p className="text-amber-500/70 text-[10px] uppercase tracking-[0.3em] font-medium">
+                                    Premium Select Naturals S.A.S.
+                                </p>
+                                <h2 className="text-xl font-bold text-amber-300 tracking-wide">TERMS & CONDITIONS</h2>
+                                <div className="flex items-center justify-center gap-3">
+                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
+                                    <Shield className="h-3 w-3 text-amber-600/50" />
+                                    <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-600/50 to-transparent" />
+                                </div>
+                            </div>
 
-                <p className="text-amber-200/50 text-xs max-w-sm mx-auto leading-relaxed">
-                    is the registered holder of
-                </p>
+                            {/* Terms list */}
+                            <div className="space-y-3">
+                                {terms.map((term, i) => (
+                                    <div key={term.id} className="border-b border-amber-600/10 pb-3 last:border-0 last:pb-0">
+                                        <p className="text-amber-400/80 text-[10px] font-bold uppercase tracking-wider mb-0.5">
+                                            {i + 1}. {term.title}
+                                        </p>
+                                        <p className="text-amber-200/40 text-[11px] leading-relaxed">{term.body}</p>
+                                    </div>
+                                ))}
+                            </div>
 
-                {/* Share count */}
-                <div className="inline-flex flex-col items-center gap-1 bg-amber-900/20 border border-amber-600/20 rounded-xl px-8 py-4">
-                    <span className="text-5xl font-bold text-amber-300">{profile.sharesOwned}</span>
-                    <span className="text-amber-500/70 text-xs uppercase tracking-widest">
-                        {profile.sharesOwned === 1 ? 'Fully Paid Share' : 'Fully Paid Shares'}
-                    </span>
-                    <span className="text-amber-200/40 text-xs mt-1">{formatCOP(totalValue)} total value</span>
-                </div>
-
-                {/* Meta */}
-                <div className="grid grid-cols-3 gap-4 pt-4">
-                    {[
-                        { label: 'Certificate No.', value: profile.certificateNumber },
-                        { label: 'Issued', value: format(new Date(profile.investmentStartDate), 'MMM yyyy') },
-                        { label: 'Per Share', value: formatCOP(profile.shareValueCOP) },
-                    ].map(({ label, value }) => (
-                        <div key={label} className="text-center">
-                            <p className="text-amber-600/50 text-[9px] uppercase tracking-widest mb-0.5">{label}</p>
-                            <p className="text-amber-300/80 text-xs font-semibold">{value}</p>
+                            {/* Footer */}
+                            <div className="pt-3 border-t border-amber-600/15 text-center">
+                                <p className="text-amber-600/40 text-[9px] uppercase tracking-widest">
+                                    Cert. {profile.certificateNumber} · Confidential · Governed by signed NDA
+                                </p>
+                            </div>
                         </div>
-                    ))}
-                </div>
-
-                {/* Footer */}
-                <div className="pt-4 border-t border-amber-600/15">
-                    <p className="text-amber-600/40 text-[9px] uppercase tracking-widest">
-                        Registered in the corporate book · Republic of Colombia
-                    </p>
-                </div>
+                    </CertificateShell>
+                </motion.div>
             </div>
         </div>
     );
@@ -380,7 +437,7 @@ function InvestorsContent() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.25 }}
                 >
-                    <ShareCertificate profile={profile} />
+                    <ShareCertificate profile={profile} terms={terms} />
                 </motion.div>
             </section>
 

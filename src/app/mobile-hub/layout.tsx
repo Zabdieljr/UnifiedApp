@@ -3,7 +3,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useUser } from '@/firebase';
 import { Loader2, Smartphone } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -11,12 +11,19 @@ import { motion } from 'framer-motion';
 export default function MobileHubLayout({ children }: { children: React.ReactNode }) {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
+    const pathname = usePathname();
+    const isLoginPage = pathname === '/mobile-hub/login';
 
     useEffect(() => {
-        if (!isUserLoading && !user) {
+        if (!isUserLoading && !user && !isLoginPage) {
             router.replace('/mobile-hub/login');
         }
-    }, [isUserLoading, user, router]);
+    }, [isUserLoading, user, router, isLoginPage]);
+
+    // Let the login page render immediately — it manages its own auth state
+    if (isLoginPage) {
+        return <div className="min-h-screen bg-[#080B14]">{children}</div>;
+    }
 
     if (isUserLoading) {
         return (

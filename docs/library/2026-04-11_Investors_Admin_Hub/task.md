@@ -4,4 +4,4 @@
 - [x] Build the Investment Rules & Terms CMS editor.
 - [x] Modify the main Users interface (`/users`) to include an "Assign Investor Role" single-click function for specific clients.
 - [x] Create the necessary Firestore schemas and initial seeding logic (`investors` user data, `settings/investors_hub` global data).
-- [ ] Validate end-to-end data flow from the new Admin interface down to the Investor frontend application.
+- [x] Validate end-to-end data flow from the new Admin interface down to the Investor frontend application.
