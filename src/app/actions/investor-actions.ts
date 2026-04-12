@@ -317,6 +317,100 @@ export async function saveCertificateSettingsAction(
     }
 }
 
+// ─── App Releases ─────────────────────────────────────────────────────────────
+
+export interface AppRelease {
+    id: string;
+    version: string;         // "2.4.1"
+    buildNumber?: string;    // "241"
+    platform: 'android' | 'ios' | 'both';
+    releaseDate: string;     // ISO date string "YYYY-MM-DD"
+    summary: string;         // Short "What's new" description
+    changelog: string;       // Full release notes (multiline)
+    downloadURL?: string;    // APK / IPA download link
+    isLatest: boolean;
+}
+
+export async function getAppReleasesAction(): Promise<{ releases?: AppRelease[]; error?: string }> {
+    try {
+        const snap = await adminDb
+            .collection('appReleases')
+            .orderBy('releaseDate', 'desc')
+            .limit(20)
+            .get();
+
+        const releases: AppRelease[] = snap.docs.map(doc => {
+            const d = doc.data();
+            return {
+                id: doc.id,
+                version: d.version ?? '',
+                buildNumber: d.buildNumber,
+                platform: d.platform ?? 'android',
+                releaseDate: d.releaseDate ?? new Date().toISOString().split('T')[0],
+                summary: d.summary ?? '',
+                changelog: d.changelog ?? '',
+                downloadURL: d.downloadURL,
+                isLatest: d.isLatest ?? false,
+            };
+        });
+
+        return { releases };
+    } catch (error: any) {
+        console.error('getAppReleasesAction error:', error);
+        return { error: error.message };
+    }
+}
+
+export async function saveAppReleaseAction(
+    release: Omit<AppRelease, 'id'> & { id?: string }
+): Promise<{ success?: boolean; error?: string }> {
+    try {
+        const ref = release.id
+            ? adminDb.collection('appReleases').doc(release.id)
+            : adminDb.collection('appReleases').doc();
+
+        const payload = {
+            version: release.version,
+            buildNumber: release.buildNumber ?? null,
+            platform: release.platform,
+            releaseDate: release.releaseDate,
+            summary: release.summary,
+            changelog: release.changelog,
+            downloadURL: release.downloadURL ?? null,
+            isLatest: release.isLatest,
+            updatedAt: FieldValue.serverTimestamp(),
+        };
+
+        // If marking as latest, unset isLatest on all other docs first
+        if (release.isLatest) {
+            const batch = adminDb.batch();
+            const prevLatest = await adminDb.collection('appReleases').where('isLatest', '==', true).get();
+            prevLatest.docs.forEach(d => { if (d.id !== ref.id) batch.update(d.ref, { isLatest: false }); });
+            batch.set(ref, payload, { merge: true });
+            await batch.commit();
+        } else {
+            await ref.set(payload, { merge: true });
+        }
+
+        revalidatePath('/investors');
+        revalidatePath('/admin/investors');
+        return { success: true };
+    } catch (error: any) {
+        return { error: error.message };
+    }
+}
+
+export async function deleteAppReleaseAction(id: string): Promise<{ success?: boolean; error?: string }> {
+    try {
+        await adminDb.collection('appReleases').doc(id).delete();
+        revalidatePath('/investors');
+        revalidatePath('/admin/investors');
+        return { success: true };
+    } catch (error: any) {
+        return { error: error.message };
+    }
+}
+
 // ─── Investor Broadcasts ──────────────────────────────────────────────────────
 
 export async function getBroadcastsAction(): Promise<{ broadcasts?: InvestorBroadcast[]; error?: string }> {
