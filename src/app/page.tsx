@@ -561,6 +561,21 @@ export default function LoginPage() {
               Register
             </Link>
           </p>
+
+          {/* Discover Hub entrance */}
+          <div className={cn("mt-4 pt-4 border-t text-center", isSplit ? "border-border" : "border-gray-200")}>
+            <Link
+              href="/discover"
+              className={cn(
+                "inline-flex items-center gap-1.5 text-xs transition-colors",
+                isSplit ? "text-muted-foreground hover:text-foreground" : "text-gray-400 hover:text-gray-700"
+              )}
+            >
+              <Sparkles className="h-3 w-3" />
+              Explore the platform without logging in
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
         </motion.div>
       </div>
     </div>
