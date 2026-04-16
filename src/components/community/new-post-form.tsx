@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Form, FormControl, FormField, FormItem, FormMessage, FormLabel } from '@/components/ui/form';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Loader2, AlertTriangle, PlusCircle, Image as ImageIcon, X, Paperclip, Mic, Smile, Video, ListChecks, CheckCircle, UploadCloud } from 'lucide-react';
+import { Loader2, AlertTriangle, PlusCircle, X, Smile, CheckCircle, UploadCloud, Link as LinkIcon } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { getAllTopicsWithSubtopicsAction, createPostAction, incrementPostReshareCountAction } from '@/app/actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
@@ -38,6 +39,8 @@ const formSchema = z.object({
   topicId: z.string({ required_error: 'Please select a topic for your post.' }).min(1, 'A topic is required.'),
   embedUrl: z.string().url("Please enter a valid URL.").optional().or(z.literal('')),
   resharedFromId: z.string().optional(),
+  callToActionText: z.string().optional(),
+  callToActionUrl: z.string().url("Please enter a valid URL.").optional().or(z.literal('')),
 });
 
 const emojis = ['😀', '😂', '😍', '🤔', '😢', '😡', '👍', '👎', '❤️', '🎉', '🙏', '💯'];
@@ -75,6 +78,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
   const { user, isUserLoading } = useUser();
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showLinkFields, setShowLinkFields] = useState(false);
   const { toast } = useToast();
 
   const [topicTree, setTopicTree] = useState<(Topic & { subTopics?: SubTopicWithChildren[] })[]>([]);
@@ -108,6 +112,8 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
       topicId: initialTopicId || '',
       embedUrl: '',
       resharedFromId: resharedFromId || '',
+      callToActionText: '',
+      callToActionUrl: '',
     },
   });
 
@@ -233,6 +239,10 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
       if (values.resharedFromId) {
         formData.append('resharedFromId', values.resharedFromId);
       }
+      if (values.callToActionText && values.callToActionUrl) {
+        formData.append('callToActionText', values.callToActionText);
+        formData.append('callToActionUrl', values.callToActionUrl);
+      }
 
       uploads.filter(u => u.status === 'complete' && u.url).forEach(u => {
         // const mediaFile = new File([u.file], u.file.name, { type: u.file.type });
@@ -258,6 +268,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
         form.reset();
         setUploads([]);
         setSelectionPath([]);
+        setShowLinkFields(false);
         onPostSubmit?.();
       }
     } catch (e: any) {
@@ -401,6 +412,35 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
           )}
 
 
+          {showLinkFields && (
+            <div className="space-y-2 rounded-md border border-dashed p-3">
+              <FormField
+                control={form.control}
+                name="callToActionUrl"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input {...field} placeholder="https://example.com" type="url" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="callToActionText"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input {...field} placeholder="Button text (e.g. Learn More)" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          )}
+
           <div className="flex justify-between items-center">
             <div className='flex items-center gap-1'>
               <AttachMediaDialog onAttach={handleMediaAttach}>
@@ -433,15 +473,44 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                   </div>
                 </PopoverContent>
               </Popover>
+              <Separator orientation="vertical" className="h-6" />
+              <Button
+                size="sm"
+                variant={showLinkFields ? 'secondary' : 'ghost'}
+                type="button"
+                title="Add Link Button"
+                onClick={() => setShowLinkFields(v => !v)}
+              >
+                <LinkIcon className="h-5 w-5 text-muted-foreground mr-2" />
+                Link
+              </Button>
             </div>
-            <Button type="submit" disabled={isSubmitting || uploads.some(u => u.status === 'uploading')}>
-              {isSubmitting ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <PlusCircle className="mr-2 h-4 w-4" />
-              )}
-              Post
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  if (form.getValues('content')) {
+                    if (!window.confirm('Discard this post?')) return;
+                  }
+                  form.reset();
+                  setUploads([]);
+                  setSelectionPath([]);
+                  setShowLinkFields(false);
+                  onPostSubmit?.();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={isSubmitting || uploads.some(u => u.status === 'uploading')}>
+                {isSubmitting ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                )}
+                Post
+              </Button>
+            </div>
           </div>
         </form>
       </Form>

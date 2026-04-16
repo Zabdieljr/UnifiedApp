@@ -56,6 +56,7 @@ export interface Post {
   communityId: string;
   views?: number;
   reshareCount?: number;
+  callToAction?: { text: string; url: string };
 }
 
 interface PostCardProps {
@@ -411,6 +412,20 @@ export function PostCard({ post, priority = false }: PostCardProps) {
       </CardHeader>
       <CardContent className="px-4 pb-0 space-y-4">
         <p className="whitespace-pre-wrap text-sm">{post.content}</p>
+
+        {post.callToAction && (
+          <a
+            href={post.callToAction.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block"
+          >
+            <Button variant="outline" size="sm" className="gap-2">
+              <LinkIcon className="h-4 w-4" />
+              {post.callToAction.text}
+            </Button>
+          </a>
+        )}
 
         {post.media && post.media.length > 0 && (
           <Carousel className="w-full">
