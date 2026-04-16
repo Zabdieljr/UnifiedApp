@@ -1592,6 +1592,8 @@ export async function createPostAction(formData: FormData) {
     const mediaUrls = formData.getAll('mediaUrls[]');
     const mediaTypes = formData.getAll('mediaTypes[]');
     const resharedFromId = formData.get('resharedFromId') as string;
+    const callToActionText = formData.get('callToActionText') as string | null;
+    const callToActionUrl = formData.get('callToActionUrl') as string | null;
 
 
     if (!idToken || !content || !topicId) {
@@ -1657,6 +1659,7 @@ export async function createPostAction(formData: FormData) {
             reshareCount: 0,
             createdAt: admin.firestore.FieldValue.serverTimestamp() as any,
             media,
+            ...(callToActionText && callToActionUrl ? { callToAction: { text: callToActionText, url: callToActionUrl } } : {}),
         };
 
         const newPostRef = await adminDb.collection('posts').add(postData);
