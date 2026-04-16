@@ -6,7 +6,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Heart, MessageCircle, MoreHorizontal, Smile, ThumbsUp, Heart as HeartIcon, Laugh, Angry, ThumbsDown, Sparkles, Paperclip, FileText, Edit, Trash2, Share2, Link as LinkIcon, Eye, Repeat, ShieldAlert } from 'lucide-react';
+import { Heart, MessageCircle, MoreHorizontal, Smile, ThumbsUp, Heart as HeartIcon, Laugh, Angry, ThumbsDown, Sparkles, Paperclip, FileText, Edit, Trash2, Share2, Link as LinkIcon, Eye, Repeat, ShieldAlert, ChevronLeft, ChevronRight, X as XIcon, ImageIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +23,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useState, useOptimistic, useEffect, startTransition } from 'react';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/carousel';
+import { Dialog, DialogContent, DialogClose } from '@/components/ui/dialog';
+import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/components/ui/hover-card';
 import { EditPostDialog } from './edit-post-dialog';
 import { DeletePostDialog } from './delete-post-dialog';
 import { Separator } from '../ui/separator';
@@ -95,6 +97,16 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   const [isLiking, setIsLiking] = useState(false);
   const [isReacting, setIsReacting] = useState(false);
   const [showComments, setShowComments] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const imageItems = post.media?.filter(m => m.type === 'image') ?? [];
+  const openLightbox = (url: string) => {
+    const idx = imageItems.findIndex(m => m.url === url);
+    if (idx !== -1) setLightboxIndex(idx);
+  };
+  const closeLightbox = () => setLightboxIndex(null);
+  const lightboxPrev = () => setLightboxIndex(i => (i !== null && i > 0 ? i - 1 : i));
+  const lightboxNext = () => setLightboxIndex(i => (i !== null && i < imageItems.length - 1 ? i + 1 : i));
 
   useEffect(() => {
     // This is a simple implementation. For production, you might want to avoid
@@ -272,7 +284,12 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     switch (mediaItem.type) {
       case 'image':
         return (
-          <div className="relative h-48 w-full max-w-sm overflow-hidden rounded-lg border bg-muted/20">
+          <button
+            type="button"
+            aria-label="View image full size"
+            onClick={() => openLightbox(mediaItem.url)}
+            className="relative h-48 w-full max-w-sm overflow-hidden rounded-lg border bg-muted/20 block cursor-zoom-in"
+          >
             <Image
               src={mediaItem.url}
               alt="Post image"
@@ -282,7 +299,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
               sizes="(max-width: 640px) 100vw, 384px"
               priority={priority}
             />
-          </div>
+          </button>
         );
       case 'video':
         return (
@@ -411,7 +428,59 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         )}
       </CardHeader>
       <CardContent className="px-4 pb-0 space-y-4">
-        <p className="whitespace-pre-wrap text-sm">{post.content}</p>
+        {/* Top media indicator */}
+        {post.media && post.media.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap" aria-label="Attached media">
+            <span className="text-xs text-muted-foreground flex items-center gap-1">
+              <Paperclip className="h-3 w-3" />
+              Media:
+            </span>
+            {post.media.map((item, idx) => (
+              item.type === 'image' ? (
+                <HoverCard key={idx} openDelay={200} closeDelay={100}>
+                  <HoverCardTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={`Preview image ${idx + 1}`}
+                      onClick={() => openLightbox(item.url)}
+                      className="relative h-8 w-8 rounded overflow-hidden border border-muted-foreground/20 flex-shrink-0 cursor-zoom-in"
+                    >
+                      <Image src={item.url} alt={`Thumbnail ${idx + 1}`} fill sizes="32px" className="object-cover" />
+                    </button>
+                  </HoverCardTrigger>
+                  <HoverCardContent className="w-48 p-1" side="top">
+                    <div className="relative h-36 w-full overflow-hidden rounded">
+                      <Image src={item.url} alt="Preview" fill sizes="192px" className="object-contain" />
+                    </div>
+                  </HoverCardContent>
+                </HoverCard>
+              ) : item.type === 'pdf' ? (
+                <a
+                  key={idx}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Open PDF"
+                  className="h-8 w-8 rounded border border-muted-foreground/20 flex items-center justify-center flex-shrink-0 hover:bg-muted"
+                >
+                  <FileText className="h-4 w-4 text-destructive" />
+                </a>
+              ) : (
+                <div key={idx} className="h-8 w-8 rounded border border-muted-foreground/20 flex items-center justify-center flex-shrink-0">
+                  <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                </div>
+              )
+            ))}
+          </div>
+        )}
+
+        {post.content.length > 1000 ? (
+          <div className="max-h-[300px] overflow-y-auto scrollbar-thin pr-1">
+            <p className="whitespace-pre-wrap text-sm">{post.content}</p>
+          </div>
+        ) : (
+          <p className="whitespace-pre-wrap text-sm">{post.content}</p>
+        )}
 
         {post.callToAction && (
           <a
@@ -572,6 +641,76 @@ export function PostCard({ post, priority = false }: PostCardProps) {
           </>
         )}
       </CardFooter>
+
+      {/* Image Lightbox */}
+      <Dialog open={lightboxIndex !== null} onOpenChange={open => !open && closeLightbox()}>
+        <DialogContent className="max-w-3xl p-0 overflow-hidden rounded-2xl border border-border/50 bg-background/95 backdrop-blur-sm">
+          <div className="relative flex items-center justify-center min-h-[400px] max-h-[80vh] bg-black/5">
+            {lightboxIndex !== null && imageItems[lightboxIndex] && (
+              <div className="relative w-full h-full flex items-center justify-center p-4">
+                <div className="relative w-full max-h-[70vh] aspect-video">
+                  <Image
+                    src={imageItems[lightboxIndex].url}
+                    alt={`Image ${lightboxIndex + 1} of ${imageItems.length}`}
+                    fill
+                    className="object-contain rounded-lg"
+                    sizes="(max-width: 768px) 100vw, 768px"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Close button */}
+            <DialogClose asChild>
+              <button
+                type="button"
+                aria-label="Close image viewer"
+                className="absolute top-3 right-3 z-10 h-8 w-8 rounded-full bg-background/80 border border-border/50 flex items-center justify-center hover:bg-background transition-colors"
+              >
+                <XIcon className="h-4 w-4" />
+              </button>
+            </DialogClose>
+
+            {/* Prev / Next navigation */}
+            {imageItems.length > 1 && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Previous image"
+                  onClick={lightboxPrev}
+                  disabled={lightboxIndex === 0}
+                  className="absolute left-3 z-10 h-9 w-9 rounded-full bg-background/80 border border-border/50 flex items-center justify-center hover:bg-background transition-colors disabled:opacity-30"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next image"
+                  onClick={lightboxNext}
+                  disabled={lightboxIndex === imageItems.length - 1}
+                  className="absolute right-12 z-10 h-9 w-9 rounded-full bg-background/80 border border-border/50 flex items-center justify-center hover:bg-background transition-colors disabled:opacity-30"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                  {imageItems.map((_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      aria-label={`Go to image ${i + 1}`}
+                      onClick={() => setLightboxIndex(i)}
+                      className={cn(
+                        "h-1.5 rounded-full transition-all duration-200",
+                        i === lightboxIndex ? "w-4 bg-primary" : "w-1.5 bg-muted-foreground/40"
+                      )}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

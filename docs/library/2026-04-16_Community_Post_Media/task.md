@@ -1,0 +1,33 @@
+- `[x]` **Setup & Preparation**
+  - `[x]` Review User approvals for the `plan.md` decisions.
+  - `[ ]` Ensure local development environment is running.
+- `[x]` **1. Spotlight Toggle Implementation**
+  - `[x]` Open `src/app/(dashboard)/community/page.tsx`
+  - `[x]` Add state `[showSpotlights, setShowSpotlights]` with local storage persistence.
+  - `[x]` Add a stylish UI Toggle or Button to switch `showSpotlights` in the header or toolbar.
+  - `[x]` Conditionally render the `FeaturedAcademySpotlight` and `ShopSpotlight` based on the state.
+- `[x]` **2. Post Creation Character Limit**
+  - `[x]` Open `src/components/community/new-post-form.tsx`
+  - `[x]` Modify `formSchema` constraint `content: z.string().max(1000)` to `max(2000)`.
+  - `[x]` Update any hardcoded `1000` text placeholders if they exist.
+- `[x]` **3. Post Card Scroll Implementation**
+  - `[x]` Open `src/components/community/post-card.tsx`
+  - `[x]` Locate the `<p>` tag rendering `post.content`.
+  - `[x]` Add a conditional wrapper or class depending on `post.content.length > 1000`.
+  - `[x]` Apply `max-h-[300px] overflow-y-auto scrollbar-thin` classes.
+- `[x]` **4. Top Media Thumbnails Indicator**
+  - `[x]` Inside `post-card.tsx`, add a check below the header for `post.media && post.media.length > 0`.
+  - `[x]` Create a row labeled "Media".
+  - `[x]` Map over `post.media` and create small thumbnail icons (e.g., 24x24px).
+  - `[x]` Wrap thumbnails in a `HoverCard` or `Popover` showing a larger preview on hover.
+- `[x]` **5. Image Lightbox Modal**
+  - `[x]` In `post-card.tsx`, modify `renderMedia` for `type === 'image'`.
+  - `[x]` Wrap the image in a Shadcn `Dialog`.
+  - `[x]` Design the `DialogContent` to be a generous size but not full screen.
+  - `[x]` Add close controls and elegant borders styling.
+- `[ ]` **Verification**
+  - `[ ]` Test creating a 1500 character post.
+  - `[ ]` Test scrolling the long post.
+  - `[ ]` Test Spotlight Toggle persistence.
+  - `[ ]` Test hovering over the top media indicator.
+  - `[ ]` Test opening the Image Lightbox.
