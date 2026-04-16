@@ -35,7 +35,7 @@ interface UploadProgress {
 }
 
 const formSchema = z.object({
-  content: z.string().min(1, 'Post content cannot be empty.').max(1000, 'Post cannot exceed 1000 characters.'),
+  content: z.string().min(1, 'Post content cannot be empty.').max(2000, 'Post cannot exceed 2000 characters.'),
   topicId: z.string({ required_error: 'Please select a topic for your post.' }).min(1, 'A topic is required.'),
   embedUrl: z.string().url("Please enter a valid URL.").optional().or(z.literal('')),
   resharedFromId: z.string().optional(),

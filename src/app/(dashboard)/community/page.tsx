@@ -18,7 +18,9 @@ import {
   PenLine,
   Heart,
   LayoutGrid,
-  LayoutList
+  LayoutList,
+  EyeOff,
+  Eye as EyeIcon
 } from 'lucide-react';
 import { TopicBrowser } from '@/components/community/topic-browser';
 import { TrendingSidebar } from '@/components/community/trending-sidebar';
@@ -83,6 +85,20 @@ export default function CommunityPage() {
   const [viewMode, setViewMode] = useState<'card' | 'compact'>('card');
   const [stats, setStats] = useState<CommunityStats>({ totalPosts: 0, totalUsers: 0, todayPosts: 0 });
   const [showNewPostForm, setShowNewPostForm] = useState(false);
+  const [showSpotlights, setShowSpotlights] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('community_show_spotlights') !== 'false';
+    }
+    return true;
+  });
+
+  const toggleSpotlights = () => {
+    setShowSpotlights(prev => {
+      const next = !prev;
+      localStorage.setItem('community_show_spotlights', String(next));
+      return next;
+    });
+  };
 
   // Check subscription features OR role permissions
   // Users can post if their plan allows it OR their role explicitly allows it
@@ -285,9 +301,28 @@ export default function CommunityPage() {
         </div>
 
         {/* Spotlights Row - Academy on Left, Shop on Right */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <FeaturedAcademySpotlight maxCourses={5} />
-          <ShopSpotlight maxProducts={5} />
+        <div>
+          <div className="flex items-center justify-end mb-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={toggleSpotlights}
+              className="text-xs text-muted-foreground gap-1.5"
+            >
+              {showSpotlights ? (
+                <><EyeOff className="h-3.5 w-3.5" />Hide Spotlights</>
+              ) : (
+                <><EyeIcon className="h-3.5 w-3.5" />Show Spotlights</>
+              )}
+            </Button>
+          </div>
+          <div className={cn(
+            "grid grid-cols-1 lg:grid-cols-2 gap-6 transition-all duration-500 overflow-hidden",
+            showSpotlights ? "max-h-[600px] opacity-100" : "max-h-0 opacity-0 pointer-events-none"
+          )}>
+            <FeaturedAcademySpotlight maxCourses={5} />
+            <ShopSpotlight maxProducts={5} />
+          </div>
         </div>
 
         {/* Search and View Toggle */}
