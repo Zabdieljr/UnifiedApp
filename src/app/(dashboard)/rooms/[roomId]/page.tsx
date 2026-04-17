@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
+import { onSnapshot, doc, collection, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
 import {
     LiveRoom,
     RoomParticipant,
@@ -199,6 +200,7 @@ export default function RoomPage() {
     const params = useParams();
     const roomId = params.roomId as string;
     const { user } = useUser();
+    const firestore = useFirestore();
     const { toast } = useToast();
 
     const [room, setRoom] = useState<LiveRoom | null>(null);
@@ -230,64 +232,106 @@ export default function RoomPage() {
     // Track if we've joined
     const hasJoined = useRef(false);
 
-    // Load room data from backend
+    // Join room once, then subscribe to real-time updates
     useEffect(() => {
-        const loadRoom = async () => {
-            setIsLoading(true);
+        if (!roomId || !user?.uid || !firestore) return;
 
-            try {
-                // Fetch room data from Firestore
-                const roomData = await getRoomByIdAction(roomId);
-
-                if (!roomData) {
-                    setRoom(null);
-                    setIsLoading(false);
-                    return;
-                }
-
-                // Auto-join the room if user is logged in and hasn't joined yet
-                if (user?.uid && !hasJoined.current) {
-                    hasJoined.current = true;
-                    await joinRoomAction(roomId, user.uid);
-                    // Refetch to get updated participant list
-                    const updatedRoom = await getRoomByIdAction(roomId);
-                    if (updatedRoom) {
-                        setRoom(updatedRoom);
-                    } else {
-                        setRoom(roomData);
-                    }
-                } else {
-                    setRoom(roomData);
-                }
-
-                // Fetch chat messages
-                const chatData = await getRoomChatAction(roomId);
-                setChatMessages(chatData);
-
-                // Extract hand raises from listeners
-                const currentRoom = roomData;
-                const raises = (currentRoom.listeners || [])
-                    .filter((l: RoomParticipant) => l.hasRaisedHand)
-                    .map((l: RoomParticipant) => ({
-                        userId: l.userId,
-                        displayName: l.displayName,
-                        photoURL: l.photoURL,
-                        raisedAt: l.handRaisedAt || new Date(),
-                    }));
-                setHandRaises(raises);
-            } catch (error) {
-                console.error('Error loading room:', error);
-                toast({
-                    title: 'Error loading room',
-                    description: 'Please try again',
-                    variant: 'destructive',
-                });
-            }
-
-            setIsLoading(false);
+        // Helper to convert Firestore client-SDK Timestamps to Date
+        const ts = (v: any): Date | undefined => {
+            if (!v) return undefined;
+            if (typeof v.toDate === 'function') return v.toDate();
+            if (v instanceof Date) return v;
+            return undefined;
         };
-        loadRoom();
-    }, [roomId, user?.uid, toast]);
+
+        // Join the room (once)
+        const doJoin = async () => {
+            if (hasJoined.current) return;
+            hasJoined.current = true;
+            setIsLoading(true);
+            try {
+                await joinRoomAction(roomId, user.uid!);
+            } catch (e) {
+                console.error('[RoomPage] joinRoomAction error:', e);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        doJoin();
+
+        // Real-time room document subscription
+        const roomRef = doc(firestore, 'rooms', roomId);
+        const unsubRoom = onSnapshot(roomRef, (snap) => {
+            if (!snap.exists()) {
+                setRoom(null);
+                return;
+            }
+            const d = snap.data();
+            const convertedRoom: LiveRoom = {
+                id: snap.id,
+                ...d,
+                startedAt: ts(d.startedAt),
+                endedAt: ts(d.endedAt),
+                scheduledFor: ts(d.scheduledFor),
+                createdAt: ts(d.createdAt),
+                speakers: (d.speakers || []).map((s: any) => ({
+                    ...s,
+                    joinedAt: ts(s.joinedAt) || new Date(),
+                    handRaisedAt: ts(s.handRaisedAt),
+                })),
+                listeners: (d.listeners || []).map((l: any) => ({
+                    ...l,
+                    joinedAt: ts(l.joinedAt) || new Date(),
+                    handRaisedAt: ts(l.handRaisedAt),
+                })),
+                joinRequests: (d.joinRequests || []).map((r: any) => ({
+                    ...r,
+                    requestedAt: ts(r.requestedAt) || new Date(),
+                })),
+            } as LiveRoom;
+            setRoom(convertedRoom);
+
+            // Sync hand raises from listeners
+            const raises = (convertedRoom.listeners || [])
+                .filter((l: RoomParticipant) => l.hasRaisedHand)
+                .map((l: RoomParticipant) => ({
+                    userId: l.userId,
+                    displayName: l.displayName,
+                    photoURL: l.photoURL,
+                    raisedAt: l.handRaisedAt || new Date(),
+                }));
+            setHandRaises(raises);
+        }, (error) => {
+            console.error('[RoomPage] Room snapshot error:', error);
+            toast({ title: 'Connection error', description: 'Could not load room data.', variant: 'destructive' });
+        });
+
+        // Real-time chat subscription
+        const chatQuery = query(
+            collection(firestore, 'rooms', roomId, 'chat'),
+            orderBy('timestamp', 'asc'),
+            firestoreLimit(100)
+        );
+        const unsubChat = onSnapshot(chatQuery, (snap) => {
+            const messages: ChatMessage[] = snap.docs.map(docSnap => {
+                const d = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    userId: d.userId,
+                    displayName: d.displayName,
+                    photoURL: d.photoURL,
+                    content: d.content,
+                    timestamp: ts(d.timestamp) || new Date(),
+                };
+            });
+            setChatMessages(messages);
+        });
+
+        return () => {
+            unsubRoom();
+            unsubChat();
+        };
+    }, [roomId, user?.uid, firestore, toast]);
 
     // Simulate speaking animation
     useEffect(() => {
@@ -351,6 +395,15 @@ export default function RoomPage() {
         });
     }, [roomId, toast]);
 
+    const handleShare = useCallback(() => {
+        const url = `${window.location.origin}/rooms/${roomId}`;
+        navigator.clipboard.writeText(url).then(() => {
+            toast({ title: 'Room link copied!', description: 'Share it to invite others.', duration: 2000 });
+        }).catch(() => {
+            toast({ title: 'Could not copy link', variant: 'destructive' });
+        });
+    }, [roomId, toast]);
+
     const handleLeaveRoom = useCallback(async () => {
         if (user?.uid) {
             await leaveRoomAction(roomId, user.uid);
@@ -367,25 +420,8 @@ export default function RoomPage() {
 
         const result = await promoteToSpeakerAction(roomId, targetUserId, user.uid);
         if (result.success) {
-            toast({
-                title: 'Promoted to speaker',
-                description: 'User is now a speaker',
-            });
-            // Refetch room to update UI
-            const updatedRoom = await getRoomByIdAction(roomId);
-            if (updatedRoom) {
-                setRoom(updatedRoom);
-                // Update hand raises
-                const raises = (updatedRoom.listeners || [])
-                    .filter((l: RoomParticipant) => l.hasRaisedHand)
-                    .map((l: RoomParticipant) => ({
-                        userId: l.userId,
-                        displayName: l.displayName,
-                        photoURL: l.photoURL,
-                        raisedAt: l.handRaisedAt || new Date(),
-                    }));
-                setHandRaises(raises);
-            }
+            toast({ title: 'Promoted to speaker', description: 'User is now a speaker' });
+            // onSnapshot handles the UI update automatically
         } else {
             toast({
                 title: 'Error',
@@ -400,13 +436,8 @@ export default function RoomPage() {
 
         const result = await demoteToListenerAction(roomId, targetUserId, user.uid);
         if (result.success) {
-            toast({
-                title: 'Demoted to listener',
-                description: 'User is now a listener',
-            });
-            // Refetch room to update UI
-            const updatedRoom = await getRoomByIdAction(roomId);
-            if (updatedRoom) setRoom(updatedRoom);
+            toast({ title: 'Demoted to listener', description: 'User is now a listener' });
+            // onSnapshot handles the UI update automatically
         } else {
             toast({
                 title: 'Error',
@@ -421,13 +452,8 @@ export default function RoomPage() {
 
         const result = await muteParticipantAction(roomId, targetUserId, user.uid, mute);
         if (result.success) {
-            toast({
-                title: mute ? 'Participant muted' : 'Participant unmuted',
-                duration: 2000,
-            });
-            // Refetch room to update UI
-            const updatedRoom = await getRoomByIdAction(roomId);
-            if (updatedRoom) setRoom(updatedRoom);
+            toast({ title: mute ? 'Participant muted' : 'Participant unmuted', duration: 2000 });
+            // onSnapshot handles the UI update automatically
         } else {
             toast({
                 title: 'Error',
@@ -470,25 +496,9 @@ export default function RoomPage() {
         if (result.success) {
             toast({
                 title: ban ? 'User banned' : 'User removed',
-                description: ban
-                    ? 'User has been removed and banned from the room'
-                    : 'User has been removed from the room',
+                description: ban ? 'User has been removed and banned from the room' : 'User has been removed from the room',
             });
-            // Refetch room to update UI
-            const updatedRoom = await getRoomByIdAction(roomId);
-            if (updatedRoom) {
-                setRoom(updatedRoom);
-                // Update hand raises
-                const raises = (updatedRoom.listeners || [])
-                    .filter((l: RoomParticipant) => l.hasRaisedHand)
-                    .map((l: RoomParticipant) => ({
-                        userId: l.userId,
-                        displayName: l.displayName,
-                        photoURL: l.photoURL,
-                        raisedAt: l.handRaisedAt || new Date(),
-                    }));
-                setHandRaises(raises);
-            }
+            // onSnapshot handles the UI update automatically
         } else {
             toast({
                 title: 'Error',
@@ -504,14 +514,8 @@ export default function RoomPage() {
 
         const result = await inviteUserToRoomAction(roomId, user.uid, inviteeId);
         if (result.success) {
-            toast({
-                title: 'Invitation sent',
-                description: 'User can now join this room',
-                duration: 2000,
-            });
-            // Refetch room to update invitedUsers list
-            const updatedRoom = await getRoomByIdAction(roomId);
-            if (updatedRoom) setRoom(updatedRoom);
+            toast({ title: 'Invitation sent', description: 'User can now join this room', duration: 2000 });
+            // onSnapshot handles the UI update automatically
         } else {
             toast({
                 title: 'Error',
@@ -523,28 +527,12 @@ export default function RoomPage() {
 
     const handleSendMessage = useCallback(async (content: string) => {
         if (!user?.uid) return;
-
-        // Optimistic update
-        const tempMsg: ChatMessage = {
-            id: `temp-${Date.now()}`,
-            userId: currentUserId,
-            displayName: user?.displayName || 'You',
-            photoURL: user?.photoURL || undefined,
-            content,
-            timestamp: new Date(),
-        };
-        setChatMessages(prev => [...prev, tempMsg]);
-
+        // onSnapshot delivers the message to all clients (including sender) in real-time
         const result = await sendRoomChatAction(roomId, user.uid, content);
         if (!result.success) {
-            // Remove optimistic message on error
-            setChatMessages(prev => prev.filter(m => m.id !== tempMsg.id));
-            toast({
-                title: 'Error sending message',
-                variant: 'destructive',
-            });
+            toast({ title: 'Error sending message', variant: 'destructive' });
         }
-    }, [currentUserId, roomId, user?.uid, user?.displayName, user?.photoURL, toast]);
+    }, [roomId, user?.uid, toast]);
 
     if (isLoading) {
         return (
@@ -625,6 +613,7 @@ export default function RoomPage() {
                     onReaction={handleReaction}
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
+                    onShare={handleShare}
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
                 />

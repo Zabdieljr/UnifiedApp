@@ -21,6 +21,7 @@ import {
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { formatDistanceToNow } from 'date-fns';
+import { getProfileUrl } from '@/lib/user-id-encoder';
 import type { Post } from './post-card';
 import { useActiveUsers } from '@/hooks/use-active-users';
 import { LiveRoom } from '@/types/rooms';
@@ -232,7 +233,7 @@ export function TrendingSidebar() {
                             {activeUsers.map((user) => (
                                 <Link
                                     key={user.id}
-                                    href={`/profile/${user.id}`}
+                                    href={getProfileUrl(user.id)}
                                     className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-muted/50 text-sm hover:bg-muted transition-colors"
                                 >
                                     <div className="relative">

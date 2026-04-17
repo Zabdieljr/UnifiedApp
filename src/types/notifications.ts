@@ -24,7 +24,8 @@ export type NotificationType =
     | 'system'           // System announcement
     | 'course_update'    // Course you're enrolled in updated
     | 'course_complete'  // Course completed
-    | 'badge_earned';    // New badge earned
+    | 'badge_earned'    // New badge earned
+    | 'room_invite';    // Invited to a live room
 
 export type NotificationPriority = 'low' | 'medium' | 'high' | 'urgent';
 
@@ -106,6 +107,7 @@ export const NOTIFICATION_CONFIG: Record<NotificationType, {
     course_update: { icon: '📚', color: '#8B5CF6', defaultTitle: 'Course Updated' },
     course_complete: { icon: '🎓', color: '#10B981', defaultTitle: 'Course Complete!' },
     badge_earned: { icon: '🎖️', color: '#F59E0B', defaultTitle: 'Badge Earned!' },
+    room_invite: { icon: '🎙️', color: '#10B981', defaultTitle: 'Room Invite' },
 };
 
 // ============================================
