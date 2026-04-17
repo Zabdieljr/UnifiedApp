@@ -541,6 +541,21 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Support Requests (Contact Us form submissions)
+    // Anyone authenticated can create (submit the form).
+    // Only admins can read and manage requests.
+    match /support_requests/{requestId} {
+      allow create: if request.auth != null;
+      allow read, update, delete: if isAdmin();
+
+      // Admin replies to support requests
+      match /replies/{replyId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin();
+        allow update, delete: if false; // Replies are immutable once sent
+      }
+    }
+
     // Default catch-all for any other collections not explicitly defined.
     // By default, only admins can read or write to unspecified collections.
     match /{path=**}/documents/{document} {
