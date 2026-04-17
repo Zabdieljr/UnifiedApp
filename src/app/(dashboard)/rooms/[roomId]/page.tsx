@@ -139,6 +139,12 @@ function ChatPanel({
     onSendMessage: (content: string) => void;
 }) {
     const [newMessage, setNewMessage] = useState('');
+    const bottomRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll to bottom whenever messages change
+    useEffect(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages]);
 
     const handleSend = () => {
         if (!newMessage.trim()) return;
@@ -147,9 +153,14 @@ function ChatPanel({
     };
 
     return (
-        <div className="flex flex-col h-full">
-            <ScrollArea className="flex-1 p-4">
+        <div className="flex flex-col" style={{ height: 'calc(100vh - 80px)' }}>
+            <div className="flex-1 overflow-y-auto p-4">
                 <div className="space-y-3">
+                    {messages.length === 0 && (
+                        <p className="text-center text-xs text-muted-foreground py-8">
+                            No messages yet. Say something!
+                        </p>
+                    )}
                     <AnimatePresence initial={false}>
                         {messages.map((msg) => (
                             <motion.div
@@ -174,11 +185,12 @@ function ChatPanel({
                             </motion.div>
                         ))}
                     </AnimatePresence>
+                    <div ref={bottomRef} />
                 </div>
-            </ScrollArea>
+            </div>
 
             {/* Message input */}
-            <div className="p-4 border-t">
+            <div className="p-4 border-t shrink-0">
                 <div className="flex gap-2">
                     <Input
                         placeholder="Say something..."
@@ -344,6 +356,8 @@ export default function RoomPage() {
                 };
             });
             setChatMessages(messages);
+        }, (error) => {
+            console.error('[RoomPage] Chat snapshot error:', error);
         });
 
         return () => {

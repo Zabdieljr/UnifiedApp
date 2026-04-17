@@ -398,7 +398,7 @@ export async function sendRoomChatAction(
             displayName,
             photoURL,
             content: content.trim(),
-            timestamp: new Date(),
+            timestamp: FieldValue.serverTimestamp(),
         };
 
         await messageRef.set(message);
