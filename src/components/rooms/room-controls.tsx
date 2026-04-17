@@ -32,6 +32,7 @@ interface RoomControlsProps {
     onReaction: (emoji: string) => void;
     onToggleParticipants: () => void;
     onToggleChat: () => void;
+    onShare?: () => void;
     participantCount: number;
     messageCount?: number;
 }
@@ -114,6 +115,7 @@ export function RoomControls({
     onReaction,
     onToggleParticipants,
     onToggleChat,
+    onShare,
     participantCount,
     messageCount = 0,
 }: RoomControlsProps) {
@@ -311,12 +313,13 @@ export function RoomControls({
                                 <Button
                                     variant="ghost"
                                     size="icon"
+                                    onClick={onShare}
                                     className="h-10 w-10 rounded-xl"
                                 >
                                     <Share2 className="h-5 w-5" />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Share Room</TooltipContent>
+                            <TooltipContent>Copy Room Link</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
 

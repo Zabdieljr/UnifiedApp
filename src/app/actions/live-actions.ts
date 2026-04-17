@@ -5,6 +5,7 @@ import { LiveStream } from '@/types/live';
 import { LiveRoom, CreateRoomData, ROOM_MAX_PARTICIPANTS, ModerationReason, ModerationLogEntry, JoinRequest } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
+import { createNotificationAction } from '@/app/actions/notification-actions';
 
 // ============================================
 // Live Stream Actions
@@ -893,6 +894,22 @@ export async function inviteUserToRoomAction(
 
         await roomRef.update({
             invitedUsers: FieldValue.arrayUnion(inviteeId),
+        });
+
+        // Fetch host display name for the notification
+        const hostDoc = await adminDb.collection('users').doc(hostId).get();
+        const hostName = hostDoc.data()?.displayName || hostDoc.data()?.name || 'Someone';
+
+        // Notify the invitee in real-time
+        await createNotificationAction({
+            userId: inviteeId,
+            type: 'room_invite',
+            priority: 'high',
+            title: '🎙️ Room Invite',
+            message: `${hostName} invited you to join "${roomData.title}"`,
+            actionUrl: `/rooms/${roomId}`,
+            actorId: hostId,
+            actorName: hostName,
         });
 
         revalidatePath(`/rooms/${roomId}`);

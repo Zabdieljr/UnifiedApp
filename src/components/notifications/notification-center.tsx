@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
     Notification,
     NotificationType,
@@ -32,14 +32,15 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
 
-import { useUser } from '@/firebase';
+import { useUser, useFirestore } from '@/firebase';
+import { onSnapshot, collection, query, where, orderBy, limit } from 'firebase/firestore';
 import {
-    getNotificationsAction,
     markNotificationReadAction,
     markAllNotificationsReadAction,
     archiveNotificationAction
 } from '@/app/actions/notification-actions';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 // Single notification item
 interface NotificationItemProps {
@@ -156,36 +157,75 @@ function NotificationItem({ notification, onMarkRead, onArchive, onClose }: Noti
 // Notification center popover
 export function NotificationCenter() {
     const { user } = useUser();
+    const firestore = useFirestore();
     const { toast } = useToast();
+    const router = useRouter();
     const [notifications, setNotifications] = useState<Notification[]>([]);
     const [isOpen, setIsOpen] = useState(false);
     const [activeTab, setActiveTab] = useState('all');
     const [isLoading, setIsLoading] = useState(true);
 
-    const fetchNotifications = async () => {
-        if (!user) return;
-        setIsLoading(true);
-        const result = await getNotificationsAction(user.uid);
-        if (result.notifications) {
-            // Map the server docs to the Notification interface if needed
-            // The types match closely, so we just cast or use as is
-            setNotifications(result.notifications as unknown as Notification[]);
-        }
-        setIsLoading(false);
-    };
+    // Track whether the initial snapshot has loaded so we don't toast on page load
+    const initialLoadDoneRef = useRef(false);
 
+    // Real-time subscription to notifications
     useEffect(() => {
-        if (isOpen && user) {
-            fetchNotifications();
-        }
-    }, [isOpen, user]);
+        if (!user || !firestore) return;
 
-    // Initial fetch
-    useEffect(() => {
-        if (user) {
-            fetchNotifications();
-        }
-    }, [user]);
+        initialLoadDoneRef.current = false;
+
+        const notifQuery = query(
+            collection(firestore, 'users', user.uid, 'notifications'),
+            where('isArchived', '==', false),
+            orderBy('timestamp', 'desc'),
+            limit(50)
+        );
+
+        const unsub = onSnapshot(notifQuery, (snap) => {
+            const isFirstLoad = !initialLoadDoneRef.current;
+            initialLoadDoneRef.current = true;
+
+            // Show toast for new urgent notifications after initial load
+            if (!isFirstLoad) {
+                snap.docChanges().forEach(change => {
+                    if (change.type === 'added') {
+                        const d = change.doc.data();
+                        if (!d.isRead && (d.priority === 'urgent' || d.priority === 'high')) {
+                            toast({
+                                title: d.title,
+                                description: d.message,
+                                duration: d.priority === 'urgent' ? 10000 : 5000,
+                                action: d.actionUrl ? (
+                                    <button
+                                        onClick={() => router.push(d.actionUrl)}
+                                        className="rounded bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                                    >
+                                        {d.priority === 'urgent' ? 'Join Now' : 'View'}
+                                    </button>
+                                ) : undefined,
+                            });
+                        }
+                    }
+                });
+            }
+
+            const notifs: Notification[] = snap.docs.map(docSnap => {
+                const d = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    ...d,
+                    timestamp: d.timestamp?.toDate?.() ?? new Date(),
+                } as Notification;
+            });
+            setNotifications(notifs);
+            setIsLoading(false);
+        }, (error) => {
+            console.error('[NotificationCenter] snapshot error:', error);
+            setIsLoading(false);
+        });
+
+        return () => unsub();
+    }, [user, firestore, toast, router]);
 
     const unreadCount = getUnreadCount(notifications);
 

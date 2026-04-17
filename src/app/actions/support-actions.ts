@@ -135,6 +135,48 @@ export async function updateSupportRequestStatusAction(
 }
 
 /**
+ * Add a reply to a support request (admin only).
+ */
+export async function addSupportReplyAction(
+    requestId: string,
+    adminId: string,
+    adminName: string,
+    content: string
+) {
+    try {
+        if (!requestId || !content.trim()) {
+            return { error: 'Request ID and content are required.' };
+        }
+
+        const replyRef = adminDb
+            .collection('support_requests')
+            .doc(requestId)
+            .collection('replies')
+            .doc();
+
+        await replyRef.set({
+            id: replyRef.id,
+            adminId,
+            adminName,
+            content: content.trim(),
+            timestamp: FieldValue.serverTimestamp(),
+        });
+
+        await adminDb.collection('support_requests').doc(requestId).update({
+            updatedAt: FieldValue.serverTimestamp(),
+            lastReplyAt: FieldValue.serverTimestamp(),
+            lastReplyBy: adminName,
+            status: 'in_progress',
+        });
+
+        return { success: true };
+    } catch (error: any) {
+        console.error('[addSupportReplyAction] Error:', error);
+        return { error: error.message || 'Failed to add reply.' };
+    }
+}
+
+/**
  * Record a guided tour start event for analytics.
  */
 export async function recordGuidedTourStartAction(userId?: string) {
