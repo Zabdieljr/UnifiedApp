@@ -398,7 +398,7 @@ export async function sendRoomChatAction(
             displayName,
             photoURL,
             content: content.trim(),
-            timestamp: new Date(),
+            timestamp: FieldValue.serverTimestamp(),
         };
 
         await messageRef.set(message);
@@ -507,9 +507,9 @@ export async function promoteToSpeakerAction(
 
         const roomData = roomDoc.data()!;
 
-        // Verify requester is host
-        if (roomData.hostId !== hostId) {
-            return { success: false, error: 'Only the host can promote speakers' };
+        // Verify requester is host or moderator
+        if (!isAuthorizedModerator(roomData, hostId)) {
+            return { success: false, error: 'Only the host or a moderator can promote speakers' };
         }
 
         // Find listener to promote
@@ -564,9 +564,9 @@ export async function demoteToListenerAction(
 
         const roomData = roomDoc.data()!;
 
-        // Verify requester is host
-        if (roomData.hostId !== hostId) {
-            return { success: false, error: 'Only the host can demote speakers' };
+        // Verify requester is host or moderator
+        if (!isAuthorizedModerator(roomData, hostId)) {
+            return { success: false, error: 'Only the host or a moderator can demote speakers' };
         }
 
         // Find speaker to demote (can't demote the host)
@@ -665,7 +665,124 @@ export async function sendReactionAction(
 }
 
 // ============================================
-// Host Moderation Actions
+// Moderator Helper
+// ============================================
+
+/** Returns true if callerId is the host or an assigned moderator (coHost) */
+function isAuthorizedModerator(roomData: FirebaseFirestore.DocumentData, callerId: string): boolean {
+    return roomData.hostId === callerId || (roomData.coHosts ?? []).includes(callerId);
+}
+
+// ============================================
+// Moderator Assignment Actions
+// ============================================
+
+export async function assignModeratorAction(
+    roomId: string,
+    hostId: string,
+    targetUserId: string
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !hostId || !targetUserId) {
+        return { success: false, error: 'Room ID, Host ID, and Target User ID required' };
+    }
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+
+        if (roomData.hostId !== hostId) {
+            return { success: false, error: 'Only the host can assign moderators' };
+        }
+
+        if (targetUserId === hostId) {
+            return { success: false, error: 'The host is already the room owner' };
+        }
+
+        const isSpeaker = (roomData.speakers ?? []).some((s: any) => s.userId === targetUserId);
+        if (!isSpeaker) {
+            return { success: false, error: 'User must be a speaker to become a moderator' };
+        }
+
+        const targetDoc = await adminDb.collection('users').doc(targetUserId).get();
+        const targetName = targetDoc.data()?.displayName || targetDoc.data()?.name || 'Unknown';
+        const hostDoc = await adminDb.collection('users').doc(hostId).get();
+        const hostName = hostDoc.data()?.displayName || hostDoc.data()?.name || 'Host';
+
+        await roomRef.update({ coHosts: FieldValue.arrayUnion(targetUserId) });
+
+        // Log the action
+        await roomRef.collection('moderationLogs').add({
+            roomId,
+            moderatorId: hostId,
+            moderatorName: hostName,
+            targetUserId,
+            targetUserName: targetName,
+            action: 'assigned_moderator',
+            reason: 'other',
+            timestamp: FieldValue.serverTimestamp(),
+        });
+
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[assignModeratorAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function removeModeratorAction(
+    roomId: string,
+    hostId: string,
+    targetUserId: string
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !hostId || !targetUserId) {
+        return { success: false, error: 'Room ID, Host ID, and Target User ID required' };
+    }
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+
+        if (roomData.hostId !== hostId) {
+            return { success: false, error: 'Only the host can remove moderators' };
+        }
+
+        const targetDoc = await adminDb.collection('users').doc(targetUserId).get();
+        const targetName = targetDoc.data()?.displayName || targetDoc.data()?.name || 'Unknown';
+        const hostDoc = await adminDb.collection('users').doc(hostId).get();
+        const hostName = hostDoc.data()?.displayName || hostDoc.data()?.name || 'Host';
+
+        await roomRef.update({ coHosts: FieldValue.arrayRemove(targetUserId) });
+
+        await roomRef.collection('moderationLogs').add({
+            roomId,
+            moderatorId: hostId,
+            moderatorName: hostName,
+            targetUserId,
+            targetUserName: targetName,
+            action: 'removed_moderator',
+            reason: 'other',
+            timestamp: FieldValue.serverTimestamp(),
+        });
+
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[removeModeratorAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+// ============================================
+// Host / Moderator Actions
 // ============================================
 
 export async function muteParticipantAction(
@@ -688,9 +805,14 @@ export async function muteParticipantAction(
 
         const roomData = roomDoc.data()!;
 
-        // Verify requester is host
-        if (roomData.hostId !== hostId) {
-            return { success: false, error: 'Only the host can mute participants' };
+        // Verify requester is host or moderator
+        if (!isAuthorizedModerator(roomData, hostId)) {
+            return { success: false, error: 'Only the host or a moderator can mute participants' };
+        }
+
+        // Moderators cannot mute the host
+        if (targetUserId === roomData.hostId && roomData.hostId !== hostId) {
+            return { success: false, error: 'Moderators cannot mute the host' };
         }
 
         // Find and update the speaker
@@ -794,9 +916,18 @@ export async function kickParticipantAction(
 
         const roomData = roomDoc.data()!;
 
-        // Verify requester is host
-        if (roomData.hostId !== hostId) {
-            return { success: false, error: 'Only the host can kick participants' };
+        // Verify requester is host or moderator
+        if (!isAuthorizedModerator(roomData, hostId)) {
+            return { success: false, error: 'Only the host or a moderator can kick participants' };
+        }
+
+        // Moderators cannot kick the host or ban anyone
+        const callerIsModerator = roomData.hostId !== hostId;
+        if (callerIsModerator) {
+            if (targetUserId === roomData.hostId) {
+                return { success: false, error: 'Moderators cannot remove the host' };
+            }
+            banFromRoom = false; // Moderators cannot ban
         }
 
         // Cannot kick yourself (the host)
@@ -1075,9 +1206,9 @@ export async function respondToJoinRequestAction(
 
         const roomData = roomDoc.data()!;
 
-        // Verify requester is host
-        if (roomData.hostId !== hostId) {
-            return { success: false, error: 'Only the host can respond to join requests' };
+        // Verify requester is host or moderator
+        if (!isAuthorizedModerator(roomData, hostId)) {
+            return { success: false, error: 'Only the host or a moderator can respond to join requests' };
         }
 
         // Find the pending request

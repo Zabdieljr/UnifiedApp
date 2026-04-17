@@ -135,7 +135,7 @@ export interface CreateRoomData {
 /**
  * Moderation action types
  */
-export type ModerationAction = 'muted' | 'demoted' | 'kicked' | 'banned';
+export type ModerationAction = 'muted' | 'demoted' | 'kicked' | 'banned' | 'assigned_moderator' | 'removed_moderator';
 
 /**
  * Moderation reason presets

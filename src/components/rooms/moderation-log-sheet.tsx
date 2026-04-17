@@ -20,6 +20,8 @@ import {
     Ban,
     Clock,
     FileText,
+    ShieldCheck,
+    ShieldOff,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -37,6 +39,8 @@ const actionIcons: Record<ModerationAction, typeof VolumeX> = {
     demoted: ArrowDown,
     kicked: UserMinus,
     banned: Ban,
+    assigned_moderator: ShieldCheck,
+    removed_moderator: ShieldOff,
 };
 
 const actionLabels: Record<ModerationAction, string> = {
@@ -44,6 +48,8 @@ const actionLabels: Record<ModerationAction, string> = {
     demoted: 'Demoted to Listener',
     kicked: 'Removed from Room',
     banned: 'Banned from Room',
+    assigned_moderator: 'Assigned as Moderator',
+    removed_moderator: 'Removed as Moderator',
 };
 
 const actionColors: Record<ModerationAction, string> = {
@@ -51,6 +57,8 @@ const actionColors: Record<ModerationAction, string> = {
     demoted: 'bg-blue-500/10 text-blue-600 border-blue-500/30',
     kicked: 'bg-orange-500/10 text-orange-600 border-orange-500/30',
     banned: 'bg-red-500/10 text-red-600 border-red-500/30',
+    assigned_moderator: 'bg-blue-500/10 text-blue-500 border-blue-500/30',
+    removed_moderator: 'bg-zinc-500/10 text-zinc-500 border-zinc-500/30',
 };
 
 export function ModerationLogSheet({

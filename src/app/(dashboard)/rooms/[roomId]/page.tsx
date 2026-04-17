@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
+import { useRoomAudio } from '@/hooks/use-room-audio';
 import { onSnapshot, doc, collection, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
 import {
     LiveRoom,
@@ -61,6 +62,8 @@ import {
     inviteUserToRoomAction,
     kickParticipantAction,
     sendReactionAction,
+    assignModeratorAction,
+    removeModeratorAction,
     RoomChatMessage,
 } from '@/app/actions/live-actions';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
@@ -138,6 +141,12 @@ function ChatPanel({
     onSendMessage: (content: string) => void;
 }) {
     const [newMessage, setNewMessage] = useState('');
+    const bottomRef = useRef<HTMLDivElement>(null);
+
+    // Auto-scroll to bottom whenever messages change
+    useEffect(() => {
+        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [messages]);
 
     const handleSend = () => {
         if (!newMessage.trim()) return;
@@ -146,9 +155,14 @@ function ChatPanel({
     };
 
     return (
-        <div className="flex flex-col h-full">
-            <ScrollArea className="flex-1 p-4">
+        <div className="flex flex-col" style={{ height: 'calc(100vh - 80px)' }}>
+            <div className="flex-1 overflow-y-auto p-4">
                 <div className="space-y-3">
+                    {messages.length === 0 && (
+                        <p className="text-center text-xs text-muted-foreground py-8">
+                            No messages yet. Say something!
+                        </p>
+                    )}
                     <AnimatePresence initial={false}>
                         {messages.map((msg) => (
                             <motion.div
@@ -173,11 +187,12 @@ function ChatPanel({
                             </motion.div>
                         ))}
                     </AnimatePresence>
+                    <div ref={bottomRef} />
                 </div>
-            </ScrollArea>
+            </div>
 
             {/* Message input */}
-            <div className="p-4 border-t">
+            <div className="p-4 border-t shrink-0">
                 <div className="flex gap-2">
                     <Input
                         placeholder="Say something..."
@@ -222,6 +237,24 @@ export default function RoomPage() {
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
     const isHost = room?.hostId === currentUserId;
+
+    // Derived participant ID lists for WebRTC
+    const speakerIds = useMemo(() => (room?.speakers ?? []).map(s => s.userId), [room?.speakers]);
+    const allParticipantIds = useMemo(() => [
+        ...(room?.speakers ?? []).map(s => s.userId),
+        ...(room?.listeners ?? []).map(l => l.userId),
+    ], [room?.speakers, room?.listeners]);
+
+    // WebRTC audio — manages peer connections, mic, and remote playback
+    useRoomAudio({
+        roomId,
+        userId: currentUserId,
+        isSpeaker,
+        speakerIds,
+        allParticipantIds,
+        isMuted: controls.isMuted,
+        isDeafened: controls.isDeafened,
+    });
 
     // Dialog states
     const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -325,6 +358,8 @@ export default function RoomPage() {
                 };
             });
             setChatMessages(messages);
+        }, (error) => {
+            console.error('[RoomPage] Chat snapshot error:', error);
         });
 
         return () => {
