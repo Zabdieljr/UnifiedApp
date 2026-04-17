@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
+import { useRoomAudio } from '@/hooks/use-room-audio';
 import { onSnapshot, doc, collection, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
 import {
     LiveRoom,
@@ -222,6 +223,24 @@ export default function RoomPage() {
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
     const isHost = room?.hostId === currentUserId;
+
+    // Derived participant ID lists for WebRTC
+    const speakerIds = useMemo(() => (room?.speakers ?? []).map(s => s.userId), [room?.speakers]);
+    const allParticipantIds = useMemo(() => [
+        ...(room?.speakers ?? []).map(s => s.userId),
+        ...(room?.listeners ?? []).map(l => l.userId),
+    ], [room?.speakers, room?.listeners]);
+
+    // WebRTC audio — manages peer connections, mic, and remote playback
+    useRoomAudio({
+        roomId,
+        userId: currentUserId,
+        isSpeaker,
+        speakerIds,
+        allParticipantIds,
+        isMuted: controls.isMuted,
+        isDeafened: controls.isDeafened,
+    });
 
     // Dialog states
     const [showInviteDialog, setShowInviteDialog] = useState(false);
