@@ -62,6 +62,8 @@ import {
     inviteUserToRoomAction,
     kickParticipantAction,
     sendReactionAction,
+    assignModeratorAction,
+    removeModeratorAction,
     RoomChatMessage,
 } from '@/app/actions/live-actions';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';

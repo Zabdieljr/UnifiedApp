@@ -25,6 +25,7 @@ interface JoinRequestsPopoverProps {
     hostId: string;
     currentUserId?: string;
     isHost: boolean;
+    isModerator?: boolean;
 }
 
 export function JoinRequestsPopover({
@@ -32,14 +33,15 @@ export function JoinRequestsPopover({
     hostId,
     currentUserId,
     isHost,
+    isModerator = false,
 }: JoinRequestsPopoverProps) {
     const [requests, setRequests] = useState<JoinRequest[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [respondingTo, setRespondingTo] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
 
-    // Only show for hosts
-    if (!isHost || currentUserId !== hostId) {
+    // Only show for hosts and moderators
+    if (!isHost && !isModerator) {
         return null;
     }
 
