@@ -46,7 +46,7 @@ export type CardEffect = 'none' | 'glow' | 'shimmer' | 'float';
 // ============================================
 
 /** Document access type */
-export type AccessType = 'free' | 'paid' | 'subscription' | 'role';
+export type AccessType = 'free' | 'paid' | 'subscription' | 'role' | 'external';
 
 /** Represents a document in the secure library */
 export interface LibraryDocument {
@@ -179,4 +179,5 @@ export const ACCESS_TYPES = [
     { value: 'paid', label: 'Paid', description: 'One-time purchase', icon: '💰' },
     { value: 'subscription', label: 'Subscription', description: 'Requires active subscription', icon: '🔄' },
     { value: 'role', label: 'Role-Based', description: 'Specific roles only', icon: '🔐' },
+    { value: 'external', label: 'External Purchase', description: 'Granted via Magic Drop (external shop buyers)', icon: '🛒' },
 ] as const;

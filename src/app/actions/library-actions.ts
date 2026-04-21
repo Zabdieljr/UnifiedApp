@@ -372,6 +372,15 @@ export async function checkDocumentAccess(
             };
         }
 
+        // External purchase — granted via Magic Drop airdrop
+        if (accessType === 'external') {
+            const entitlement = await adminDb.doc(`users/${userId}/purchases/${documentId}`).get();
+            if (entitlement.exists) {
+                return { hasAccess: true };
+            }
+            return { hasAccess: false, reason: 'Available to external buyers only' };
+        }
+
         return { hasAccess: false, reason: 'Unknown access type' };
     } catch (error: any) {
         console.error('[LibraryService] Error checking access:', error);
