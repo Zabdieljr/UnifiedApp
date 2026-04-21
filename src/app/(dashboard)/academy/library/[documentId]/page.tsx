@@ -140,6 +140,8 @@ export default function DocumentLandingPage() {
                 return <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30">🔄 Subscription</Badge>;
             case 'role':
                 return <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/30">🔐 Members Only</Badge>;
+            case 'external':
+                return <Badge className="bg-indigo-500/20 text-indigo-300 border-indigo-500/30">🛒 External Purchase</Badge>;
             default:
                 return null;
         }
@@ -300,6 +302,15 @@ export default function DocumentLandingPage() {
                                 >
                                     <DollarSign className="w-5 h-5" />
                                     Purchase for {formatPrice(document.price)}
+                                </Button>
+                            ) : document.accessType === 'external' ? (
+                                <Button
+                                    size="lg"
+                                    className="rounded-full px-8 h-14 text-lg bg-white/20 text-white backdrop-blur-sm gap-2"
+                                    disabled
+                                >
+                                    <Lock className="w-5 h-5" />
+                                    Available to external buyers
                                 </Button>
                             ) : (
                                 <Button

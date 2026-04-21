@@ -517,9 +517,16 @@ service cloud.firestore {
     // Document Library
     // ============================================
     match /library_documents/{documentId} {
-      // Any authenticated user can read documents
+      // Any authenticated user can read document metadata
       allow get, list: if request.auth != null;
       // Only admins can create, update, or delete documents
+      allow write: if isAdmin();
+    }
+
+    // Purchase entitlements written by airdrop / server actions.
+    // Users can read their own purchases; only the server (admin SDK) writes.
+    match /users/{uid}/purchases/{documentId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
       allow write: if isAdmin();
     }
 

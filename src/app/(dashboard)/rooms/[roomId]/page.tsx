@@ -237,6 +237,8 @@ export default function RoomPage() {
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
     const isHost = room?.hostId === currentUserId;
+    const isModerator = !isHost && (room?.coHosts?.includes(currentUserId) ?? false);
+    const moderatorIds = room?.coHosts ?? [];
 
     // Derived participant ID lists for WebRTC
     const speakerIds = useMemo(() => (room?.speakers ?? []).map(s => s.userId), [room?.speakers]);
@@ -451,7 +453,7 @@ export default function RoomPage() {
     }, [roomId, user?.uid, router, toast]);
 
     const handlePromoteToSpeaker = useCallback(async (targetUserId: string) => {
-        if (!user?.uid || !isHost) return;
+        if (!user?.uid || !(isHost || isModerator)) return;
 
         const result = await promoteToSpeakerAction(roomId, targetUserId, user.uid);
         if (result.success) {
@@ -464,10 +466,10 @@ export default function RoomPage() {
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, toast]);
 
     const handleDemoteToListener = useCallback(async (targetUserId: string) => {
-        if (!user?.uid || !isHost) return;
+        if (!user?.uid || !(isHost || isModerator)) return;
 
         const result = await demoteToListenerAction(roomId, targetUserId, user.uid);
         if (result.success) {
@@ -480,10 +482,10 @@ export default function RoomPage() {
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, toast]);
 
     const handleMuteParticipant = useCallback(async (targetUserId: string, mute: boolean) => {
-        if (!user?.uid || !isHost) return;
+        if (!user?.uid || !(isHost || isModerator)) return;
 
         const result = await muteParticipantAction(roomId, targetUserId, user.uid, mute);
         if (result.success) {
@@ -496,10 +498,10 @@ export default function RoomPage() {
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, toast]);
 
     const handleRemoveParticipant = useCallback(async (targetUserId: string) => {
-        if (!user?.uid || !isHost) return;
+        if (!user?.uid || !(isHost || isModerator)) return;
 
         // Find the user to kick
         const targetSpeaker = room?.speakers.find(s => s.userId === targetUserId);
@@ -514,10 +516,10 @@ export default function RoomPage() {
             });
             setShowKickDialog(true);
         }
-    }, [room, user?.uid, isHost]);
+    }, [room, user?.uid, isHost, isModerator]);
 
     const handleKickUser = useCallback(async (reason: ModerationReason, customNote?: string, ban?: boolean) => {
-        if (!user?.uid || !isHost || !kickTargetUser) return;
+        if (!user?.uid || !(isHost || isModerator) || !kickTargetUser) return;
 
         const result = await kickParticipantAction(
             roomId,
@@ -542,7 +544,7 @@ export default function RoomPage() {
             });
         }
         setKickTargetUser(null);
-    }, [roomId, user?.uid, isHost, kickTargetUser, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, kickTargetUser, toast]);
 
     const handleInviteUser = useCallback(async (inviteeId: string) => {
         if (!user?.uid || !isHost) return;
@@ -557,6 +559,26 @@ export default function RoomPage() {
                 description: result.error || 'Could not invite user',
                 variant: 'destructive',
             });
+        }
+    }, [roomId, user?.uid, isHost, toast]);
+
+    const handleAssignModerator = useCallback(async (targetUserId: string) => {
+        if (!user?.uid || !isHost) return;
+        const result = await assignModeratorAction(roomId, targetUserId, user.uid);
+        if (result.success) {
+            toast({ title: 'Moderator assigned', duration: 2000 });
+        } else {
+            toast({ title: 'Error', description: result.error || 'Could not assign moderator', variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, isHost, toast]);
+
+    const handleRemoveModerator = useCallback(async (targetUserId: string) => {
+        if (!user?.uid || !isHost) return;
+        const result = await removeModeratorAction(roomId, targetUserId, user.uid);
+        if (result.success) {
+            toast({ title: 'Moderator removed', duration: 2000 });
+        } else {
+            toast({ title: 'Error', description: result.error || 'Could not remove moderator', variant: 'destructive' });
         }
     }, [roomId, user?.uid, isHost, toast]);
 
@@ -626,10 +648,14 @@ export default function RoomPage() {
                             listeners={room.listeners}
                             handRaises={handRaises}
                             isHost={isHost}
+                            isModerator={isModerator}
+                            moderatorIds={moderatorIds}
                             onPromoteToSpeaker={handlePromoteToSpeaker}
                             onDemoteToListener={handleDemoteToListener}
                             onMuteParticipant={handleMuteParticipant}
                             onRemoveParticipant={handleRemoveParticipant}
+                            onAssignModerator={handleAssignModerator}
+                            onRemoveModerator={handleRemoveModerator}
                             onInviteClick={() => setShowInviteDialog(true)}
                             currentUserId={currentUserId}
                         />
@@ -653,14 +679,15 @@ export default function RoomPage() {
                     messageCount={chatMessages.length}
                 />
 
-                {/* Join Requests Popover - only visible to host */}
-                {isHost && (
+                {/* Join Requests Popover - visible to host and moderators */}
+                {(isHost || isModerator) && (
                     <div className="fixed bottom-24 right-8 z-50">
                         <JoinRequestsPopover
                             roomId={roomId}
                             hostId={room.hostId}
                             currentUserId={currentUserId}
                             isHost={isHost}
+                            isModerator={isModerator}
                         />
                     </div>
                 )}
