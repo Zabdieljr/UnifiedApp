@@ -1,0 +1,218 @@
+'use server';
+
+// ============================================
+// Live Rooms — Shared Stage Actions
+// The stage is a single field on the room doc (`stage`), so it streams to every
+// client through the existing room onSnapshot. These actions gate the writes.
+//   kind 'pdf'    → a page-synced PDF everyone views
+//   kind 'screen' → announces the presenter's screen (video flows over WebRTC)
+// ============================================
+
+import { adminDb } from '@/firebase/admin';
+import { RoomStage } from '@/types/rooms';
+import { revalidatePath } from 'next/cache';
+
+/** Only current speakers (the host is a speaker) may take the stage. */
+function isSpeaker(roomData: FirebaseFirestore.DocumentData, userId: string): boolean {
+    return (roomData.speakers ?? []).some((s: any) => s.userId === userId);
+}
+
+/** The current presenter, the host, or a moderator may control/clear the stage. */
+function canControlStage(roomData: FirebaseFirestore.DocumentData, userId: string): boolean {
+    const stage = roomData.stage as RoomStage | undefined;
+    const isOwner = stage?.ownerId === userId;
+    const isHost = roomData.hostId === userId;
+    const isModerator = (roomData.coHosts ?? []).includes(userId);
+    return Boolean(isOwner || isHost || isModerator);
+}
+
+function presenterName(roomData: FirebaseFirestore.DocumentData, userId: string): string {
+    return (
+        roomData.speakers?.find((s: any) => s.userId === userId)?.displayName ||
+        roomData.hostName ||
+        'Presenter'
+    );
+}
+
+export async function startPdfShareAction(
+    roomId: string,
+    userId: string,
+    pdfUrl: string,
+    pdfName: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId || !pdfUrl) {
+        return { success: false, error: 'Room ID, User ID, and PDF URL required' };
+    }
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        if (!isSpeaker(roomData, userId)) {
+            return { success: false, error: 'Only speakers can present to the room' };
+        }
+
+        // Block hijacking a stage another presenter already owns
+        const current = roomData.stage as RoomStage | undefined;
+        if (current && current.kind !== 'none' && current.ownerId !== userId && !canControlStage(roomData, userId)) {
+            return { success: false, error: 'Someone else is already presenting' };
+        }
+
+        const stage: RoomStage = {
+            kind: 'pdf',
+            ownerId: userId,
+            ownerName: presenterName(roomData, userId),
+            pdfUrl,
+            pdfName: pdfName || 'Document',
+            pdfPage: 1,
+            updatedAt: new Date(),
+        };
+
+        await roomRef.update({ stage });
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[startPdfShareAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function setStagePdfPageAction(
+    roomId: string,
+    userId: string,
+    page: number,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId || !Number.isFinite(page)) {
+        return { success: false, error: 'Room ID, User ID, and page required' };
+    }
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        const current = roomData.stage as RoomStage | undefined;
+        if (!current || current.kind !== 'pdf') {
+            return { success: false, error: 'No PDF is being shared' };
+        }
+        if (!canControlStage(roomData, userId)) {
+            return { success: false, error: 'Only the presenter can change the page' };
+        }
+
+        const safePage = Math.max(1, Math.round(page));
+        await roomRef.update({
+            'stage.pdfPage': safePage,
+            'stage.updatedAt': new Date(),
+        });
+        return { success: true };
+    } catch (error: any) {
+        console.error('[setStagePdfPageAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function startScreenShareAction(
+    roomId: string,
+    userId: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        if (!isSpeaker(roomData, userId)) {
+            return { success: false, error: 'Only speakers can present to the room' };
+        }
+
+        const current = roomData.stage as RoomStage | undefined;
+        if (current && current.kind !== 'none' && current.ownerId !== userId && !canControlStage(roomData, userId)) {
+            return { success: false, error: 'Someone else is already presenting' };
+        }
+
+        const stage: RoomStage = {
+            kind: 'screen',
+            ownerId: userId,
+            ownerName: presenterName(roomData, userId),
+            updatedAt: new Date(),
+        };
+
+        await roomRef.update({ stage });
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[startScreenShareAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function startWhiteboardAction(
+    roomId: string,
+    userId: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        if (!isSpeaker(roomData, userId)) {
+            return { success: false, error: 'Only speakers can present to the room' };
+        }
+
+        const current = roomData.stage as RoomStage | undefined;
+        if (current && current.kind !== 'none' && current.ownerId !== userId && !canControlStage(roomData, userId)) {
+            return { success: false, error: 'Someone else is already presenting' };
+        }
+
+        const stage: RoomStage = {
+            kind: 'whiteboard',
+            ownerId: userId,
+            ownerName: presenterName(roomData, userId),
+            updatedAt: new Date(),
+        };
+
+        await roomRef.update({ stage });
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[startWhiteboardAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+export async function clearStageAction(
+    roomId: string,
+    userId: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        const current = roomData.stage as RoomStage | undefined;
+        if (!current || current.kind === 'none') return { success: true }; // already clear
+
+        if (!canControlStage(roomData, userId)) {
+            return { success: false, error: 'Only the presenter or host can stop the share' };
+        }
+
+        const stage: RoomStage = { kind: 'none', ownerId: '', ownerName: '', updatedAt: new Date() };
+        await roomRef.update({ stage });
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[clearStageAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { RoomControlsState, ROOM_REACTIONS } from '@/types/rooms';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +38,8 @@ interface RoomControlsProps {
     participantCount: number;
     messageCount?: number;
     activePollCount?: number;
+    /** Optional presenter control (screen/PDF sharing), rendered for speakers */
+    presentControl?: ReactNode;
 }
 
 // Floating reaction animation
@@ -123,6 +125,7 @@ export function RoomControls({
     participantCount,
     messageCount = 0,
     activePollCount = 0,
+    presentControl,
 }: RoomControlsProps) {
     const [showReactions, setShowReactions] = useState(false);
     const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string }[]>([]);
@@ -310,6 +313,9 @@ export function RoomControls({
                             <TooltipContent>Chat</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
+
+                    {/* Present (screen / PDF) — speakers only */}
+                    {presentControl}
 
                     {/* Polls */}
                     {onTogglePolls && (

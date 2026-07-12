@@ -14,6 +14,7 @@ import {
     POLL_MAX_QUESTION_LENGTH,
     POLL_MAX_OPTION_LENGTH,
 } from '@/types/rooms';
+import { applyPollVote } from '@/lib/rooms/poll-utils';
 
 /** Host or assigned moderator (coHost) may manage polls. */
 function isAuthorizedModerator(roomData: FirebaseFirestore.DocumentData, callerId: string): boolean {
@@ -113,27 +114,20 @@ export async function voteInPollAction(
             }
 
             const poll = pollSnap.data() as RoomPoll;
-            if (poll.status !== 'open') return { success: false, error: 'This poll is closed' };
+            const outcome = applyPollVote(
+                { status: poll.status, options: poll.options || [], voters: poll.voters },
+                userId,
+                optionId,
+            );
 
-            const voters = { ...(poll.voters || {}) };
-            const previousChoice = voters[userId];
-            if (previousChoice === optionId) return { success: true }; // no-op re-vote
+            if (!outcome.ok) return { success: false, error: outcome.error };
+            if (outcome.noop) return { success: true }; // same choice re-submitted
 
-            const options = (poll.options || []).map(opt => {
-                let votes = opt.votes;
-                if (opt.id === previousChoice) votes -= 1;   // moving their vote away
-                if (opt.id === optionId) votes += 1;         // to the new option
-                return { ...opt, votes: Math.max(0, votes) };
+            tx.update(pollRef, {
+                options: outcome.options,
+                voters: outcome.voters,
+                totalVotes: outcome.totalVotes,
             });
-
-            if (!options.some(o => o.id === optionId)) {
-                return { success: false, error: 'Invalid option' };
-            }
-
-            voters[userId] = optionId;
-            const totalVotes = options.reduce((sum, o) => sum + o.votes, 0);
-
-            tx.update(pollRef, { options, voters, totalVotes });
             return { success: true };
         });
 
