@@ -118,10 +118,16 @@ export function useRoomAudio({
         if (!el) {
             el = new Audio();
             el.autoplay = true;
+            // Safari/Chrome on iOS strictly require the element to be in the DOM
+            el.style.display = 'none';
+            document.body.appendChild(el);
             audiosRef.current.set(peerId, el);
         }
         if (el.srcObject !== stream) el.srcObject = stream;
         el.muted = isDeafenedRef.current;
+        
+        // Browsers block autoplay if there's no interaction; catch the error so it doesn't crash
+        el.play().catch(e => console.warn(`[RoomAudio] Autoplay blocked for ${peerId.slice(0, 6)}:`, e));
     };
 
     // ── Add buffered ICE candidates after remote desc is set ──
@@ -151,7 +157,11 @@ export function useRoomAudio({
         pcsRef.current.delete(peerId);
 
         const audio = audiosRef.current.get(peerId);
-        if (audio) { audio.srcObject = null; audiosRef.current.delete(peerId); }
+        if (audio) { 
+            audio.srcObject = null;
+            audio.remove(); // Cleanup DOM element
+            audiosRef.current.delete(peerId); 
+        }
 
         pendingCandidatesRef.current.delete(peerId);
 
@@ -170,19 +180,22 @@ export function useRoomAudio({
         const pc = new RTCPeerConnection(ICE_CONFIG);
         pcsRef.current.set(peerId, pc);
 
+        // ALWAYS negotiate audio conceptually to avoid renegotiation glares during promotion
+        const audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+
         // Add local mic track if we are a speaker
         if (isSpeakerRef.current) {
             const stream = await acquireMic();
-            if (stream) {
-                stream.getTracks().forEach(track => pc.addTrack(track, stream));
+            if (stream && stream.getAudioTracks().length > 0) {
+                audioTransceiver.sender.replaceTrack(stream.getAudioTracks()[0]);
             }
         }
 
         // Receive remote audio from this peer
-        const remoteStream = new MediaStream();
         pc.ontrack = (e) => {
-            e.streams[0]?.getTracks().forEach(t => remoteStream.addTrack(t));
-            attachRemoteAudio(peerId, remoteStream);
+            // Guarantee we have a MediaStream to attach to the Audio tag
+            const stream = e.streams?.[0] || new MediaStream([e.track]);
+            attachRemoteAudio(peerId, stream);
         };
 
         pc.onconnectionstatechange = () => {
@@ -304,16 +317,22 @@ export function useRoomAudio({
             }
         });
 
-        // When promoted to speaker, add local track to existing connections
+        // When promoted to speaker, add local track to existing connections without renegotiation!
         if (isSpeaker) {
             acquireMic().then(stream => {
-                if (!stream) return;
+                if (!stream || stream.getAudioTracks().length === 0) return;
+                const audioTrack = stream.getAudioTracks()[0];
+                
                 pcsRef.current.forEach(pc => {
-                    const hasAudio = pc.getSenders().some(s => s.track?.kind === 'audio');
-                    if (!hasAudio) {
-                        stream.getTracks().forEach(track => {
-                            try { pc.addTrack(track, stream); } catch (_) {}
-                        });
+                    const senders = pc.getSenders();
+                    // Find the existing audio sender created by our transceiver
+                    const audioSender = senders.find(s => s.track?.kind === 'audio' || !s.track);
+                    if (audioSender && audioSender.track !== audioTrack) {
+                        try {
+                            audioSender.replaceTrack(audioTrack);
+                        } catch (e) {
+                            console.error('[RoomAudio] Failed to replace stream track:', e);
+                        }
                     }
                 });
             });
@@ -323,6 +342,15 @@ export function useRoomAudio({
                 localStreamRef.current.getTracks().forEach(t => t.stop());
                 localStreamRef.current = null;
             }
+            // Remove audio track from peer connections 
+            pcsRef.current.forEach(pc => {
+                pc.getSenders().forEach(s => {
+                    // Send silence by dropping track
+                    if (s.track?.kind === 'audio') {
+                        s.replaceTrack(null);
+                    }
+                });
+            });
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isSpeaker, speakerKey, participantKey, firestore, userId]);
