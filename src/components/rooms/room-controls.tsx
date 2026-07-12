@@ -17,6 +17,7 @@ import {
     Volume2,
     VolumeX,
     Share2,
+    BarChart3,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -32,9 +33,11 @@ interface RoomControlsProps {
     onReaction: (emoji: string) => void;
     onToggleParticipants: () => void;
     onToggleChat: () => void;
+    onTogglePolls?: () => void;
     onShare?: () => void;
     participantCount: number;
     messageCount?: number;
+    activePollCount?: number;
 }
 
 // Floating reaction animation
@@ -115,9 +118,11 @@ export function RoomControls({
     onReaction,
     onToggleParticipants,
     onToggleChat,
+    onTogglePolls,
     onShare,
     participantCount,
     messageCount = 0,
+    activePollCount = 0,
 }: RoomControlsProps) {
     const [showReactions, setShowReactions] = useState(false);
     const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string }[]>([]);
@@ -305,6 +310,33 @@ export function RoomControls({
                             <TooltipContent>Chat</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
+
+                    {/* Polls */}
+                    {onTogglePolls && (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={onTogglePolls}
+                                        className="h-10 w-10 rounded-xl relative"
+                                    >
+                                        <BarChart3 className="h-5 w-5" />
+                                        {activePollCount > 0 && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="absolute -top-1 -right-1 h-5 min-w-5 px-1 text-xs bg-green-500/20 text-green-600"
+                                            >
+                                                {activePollCount}
+                                            </Badge>
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Polls</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    )}
 
                     {/* Share */}
                     <TooltipProvider>

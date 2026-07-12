@@ -10,6 +10,7 @@ import {
     RoomParticipant,
     HandRaise,
     RoomControlsState,
+    RoomPoll,
     ROOM_CATEGORIES,
     formatDuration,
     ModerationReason,
@@ -20,6 +21,8 @@ import { InviteUsersDialog } from '@/components/rooms/invite-users-dialog';
 import { KickUserDialog } from '@/components/rooms/kick-user-dialog';
 import { ModerationLogSheet } from '@/components/rooms/moderation-log-sheet';
 import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
+import { RoomPollsPanel } from '@/components/rooms/room-polls-panel';
+import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -66,6 +69,13 @@ import {
     removeModeratorAction,
     RoomChatMessage,
 } from '@/app/actions/live-actions';
+import {
+    createPollAction,
+    voteInPollAction,
+    closePollAction,
+    deletePollAction,
+} from '@/app/actions/room-polls-actions';
+import { BarChart3 } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Chat message type (re-export from actions for convenience)
@@ -222,6 +232,8 @@ export default function RoomPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [handRaises, setHandRaises] = useState<HandRaise[]>([]);
+    // UIDs actually producing sound right now (from real Web Audio levels, not faked)
+    const [speakingIds, setSpeakingIds] = useState<string[]>([]);
 
     // Control states
     const [controls, setControls] = useState<RoomControlsState>({
@@ -232,7 +244,13 @@ export default function RoomPage() {
         showReactions: false,
         showParticipants: false,
         showChat: false,
+        showPolls: false,
     });
+
+    // Live polls
+    const [polls, setPolls] = useState<RoomPoll[]>([]);
+    const [showCreatePoll, setShowCreatePoll] = useState(false);
+    const activePollCount = useMemo(() => polls.filter(p => p.status === 'open').length, [polls]);
     // Determine user role in room
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
@@ -256,7 +274,17 @@ export default function RoomPage() {
         allParticipantIds,
         isMuted: controls.isMuted,
         isDeafened: controls.isDeafened,
+        onSpeakingChange: setSpeakingIds,
     });
+
+    // Speakers with REAL speaking state (a muted speaker never counts as speaking)
+    const speakersWithLiveState = useMemo(
+        () => (room?.speakers ?? []).map(s => ({
+            ...s,
+            isSpeaking: !s.isMuted && speakingIds.includes(s.userId),
+        })),
+        [room?.speakers, speakingIds],
+    );
 
     // Dialog states
     const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -364,33 +392,38 @@ export default function RoomPage() {
             console.error('[RoomPage] Chat snapshot error:', error);
         });
 
+        // Real-time polls subscription
+        const pollsQuery = query(
+            collection(firestore, 'rooms', roomId, 'polls'),
+            orderBy('createdAt', 'desc'),
+            firestoreLimit(50)
+        );
+        const unsubPolls = onSnapshot(pollsQuery, (snap) => {
+            const loaded: RoomPoll[] = snap.docs.map(docSnap => {
+                const d = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    question: d.question,
+                    options: d.options || [],
+                    createdBy: d.createdBy,
+                    createdByName: d.createdByName,
+                    createdAt: ts(d.createdAt) || new Date(),
+                    status: d.status || 'open',
+                    totalVotes: d.totalVotes || 0,
+                    voters: d.voters || {},
+                };
+            });
+            setPolls(loaded);
+        }, (error) => {
+            console.error('[RoomPage] Polls snapshot error:', error);
+        });
+
         return () => {
             unsubRoom();
             unsubChat();
+            unsubPolls();
         };
     }, [roomId, user?.uid, firestore, toast]);
-
-    // Simulate speaking animation
-    useEffect(() => {
-        if (!room) return;
-
-        const interval = setInterval(() => {
-            setRoom(prev => {
-                if (!prev) return prev;
-
-                return {
-                    ...prev,
-                    speakers: prev.speakers.map(speaker => ({
-                        ...speaker,
-                        isSpeaking: speaker.isHost ? true : Math.random() > 0.7,
-                        speakingIntensity: speaker.isHost ? 0.5 + Math.random() * 0.5 : Math.random(),
-                    })),
-                };
-            });
-        }, 500);
-
-        return () => clearInterval(interval);
-    }, [room?.id]);
 
     // Control handlers
     const handleToggleMute = useCallback(() => {
@@ -564,7 +597,7 @@ export default function RoomPage() {
 
     const handleAssignModerator = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !isHost) return;
-        const result = await assignModeratorAction(roomId, targetUserId, user.uid);
+        const result = await assignModeratorAction(roomId, user.uid, targetUserId);
         if (result.success) {
             toast({ title: 'Moderator assigned', duration: 2000 });
         } else {
@@ -574,7 +607,7 @@ export default function RoomPage() {
 
     const handleRemoveModerator = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !isHost) return;
-        const result = await removeModeratorAction(roomId, targetUserId, user.uid);
+        const result = await removeModeratorAction(roomId, user.uid, targetUserId);
         if (result.success) {
             toast({ title: 'Moderator removed', duration: 2000 });
         } else {
@@ -588,6 +621,41 @@ export default function RoomPage() {
         const result = await sendRoomChatAction(roomId, user.uid, content);
         if (!result.success) {
             toast({ title: 'Error sending message', variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    // ── Poll handlers ─────────────────────────────────────────
+    const handleCreatePoll = useCallback(async (question: string, options: string[]) => {
+        if (!user?.uid) return;
+        const result = await createPollAction(roomId, user.uid, question, options);
+        if (!result.success) {
+            toast({ title: 'Could not create poll', description: result.error, variant: 'destructive' });
+            throw new Error(result.error); // keep the dialog open on failure
+        }
+        toast({ title: 'Poll launched', duration: 2000 });
+    }, [roomId, user?.uid, toast]);
+
+    const handleVotePoll = useCallback(async (pollId: string, optionId: string) => {
+        if (!user?.uid) return;
+        const result = await voteInPollAction(roomId, pollId, user.uid, optionId);
+        if (!result.success) {
+            toast({ title: 'Could not record vote', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleClosePoll = useCallback(async (pollId: string) => {
+        if (!user?.uid) return;
+        const result = await closePollAction(roomId, pollId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not close poll', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleDeletePoll = useCallback(async (pollId: string) => {
+        if (!user?.uid) return;
+        const result = await deletePollAction(roomId, pollId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not delete poll', description: result.error, variant: 'destructive' });
         }
     }, [roomId, user?.uid, toast]);
 
@@ -644,7 +712,7 @@ export default function RoomPage() {
 
                         {/* Participant Grid */}
                         <ParticipantGrid
-                            speakers={room.speakers}
+                            speakers={speakersWithLiveState}
                             listeners={room.listeners}
                             handRaises={handRaises}
                             isHost={isHost}
@@ -674,9 +742,11 @@ export default function RoomPage() {
                     onReaction={handleReaction}
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
+                    onTogglePolls={() => setControls(prev => ({ ...prev, showPolls: !prev.showPolls }))}
                     onShare={handleShare}
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
+                    activePollCount={activePollCount}
                 />
 
                 {/* Join Requests Popover - visible to host and moderators */}
@@ -772,6 +842,34 @@ export default function RoomPage() {
                         </ScrollArea>
                     </SheetContent>
                 </Sheet>
+
+                {/* Polls Side Panel */}
+                <Sheet open={controls.showPolls} onOpenChange={(open) => setControls(prev => ({ ...prev, showPolls: open }))}>
+                    <SheetContent side="right" className="w-96 max-w-full p-0">
+                        <SheetHeader className="p-4 border-b">
+                            <SheetTitle className="flex items-center gap-2">
+                                <BarChart3 className="h-5 w-5" />
+                                Polls
+                            </SheetTitle>
+                        </SheetHeader>
+                        <RoomPollsPanel
+                            polls={polls}
+                            currentUserId={currentUserId}
+                            canManage={isHost || isModerator}
+                            onVote={handleVotePoll}
+                            onClosePoll={handleClosePoll}
+                            onDeletePoll={handleDeletePoll}
+                            onCreateClick={() => setShowCreatePoll(true)}
+                        />
+                    </SheetContent>
+                </Sheet>
+
+                {/* Create Poll Dialog */}
+                <CreatePollDialog
+                    open={showCreatePoll}
+                    onOpenChange={setShowCreatePoll}
+                    onCreate={handleCreatePoll}
+                />
 
                 {/* Invite Users Dialog */}
                 <InviteUsersDialog
