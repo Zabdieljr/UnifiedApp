@@ -25,18 +25,46 @@ import {
 import { useToast } from '@/hooks/use-toast';
 
 // ============================================================
-// ICE / STUN configuration
-// Uses Google's public STUN servers.
-// For production behind strict NATs, add a TURN server here.
+// ICE / STUN / TURN configuration
+//
+// Google's public STUN servers handle the common case, but STUN alone
+// FAILS for ~15-30% of real-world pairs behind symmetric / strict NATs —
+// this is the single most common reason "audio isn't working" in production.
+// A TURN relay fixes that. Configure it via env (all NEXT_PUBLIC_* so the
+// client bundle can read them):
+//   NEXT_PUBLIC_TURN_URL=turn:turn.example.com:3478
+//   NEXT_PUBLIC_TURN_USERNAME=...
+//   NEXT_PUBLIC_TURN_CREDENTIAL=...
 // ============================================================
-const ICE_CONFIG: RTCConfiguration = {
-    iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-        { urls: 'stun:stun3.l.google.com:19302' },
-    ],
-};
+function buildIceConfig(): RTCConfiguration {
+    const iceServers: RTCIceServer[] = [
+        {
+            urls: [
+                'stun:stun.l.google.com:19302',
+                'stun:stun1.l.google.com:19302',
+                'stun:stun2.l.google.com:19302',
+            ],
+        },
+    ];
+
+    const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
+    if (turnUrl) {
+        iceServers.push({
+            urls: turnUrl,
+            username: process.env.NEXT_PUBLIC_TURN_USERNAME,
+            credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL,
+        });
+    } else if (typeof window !== 'undefined') {
+        console.warn(
+            '[RoomAudio] No TURN server configured (NEXT_PUBLIC_TURN_URL). ' +
+            'Audio will fail for participants behind strict/symmetric NATs.',
+        );
+    }
+
+    return { iceServers };
+}
+
+const ICE_CONFIG: RTCConfiguration = buildIceConfig();
 
 export interface UseRoomAudioOptions {
     roomId: string;
@@ -49,6 +77,13 @@ export interface UseRoomAudioOptions {
     allParticipantIds: string[];
     isMuted: boolean;
     isDeafened: boolean;
+    /**
+     * Called (only when the set changes) with the UIDs of participants who are
+     * ACTUALLY producing sound right now — derived from real Web Audio levels on
+     * the local + remote streams. Use it to drive truthful "speaking" ripples
+     * instead of guessing. Includes `userId` itself when the local user speaks.
+     */
+    onSpeakingChange?: (speakingUserIds: string[]) => void;
 }
 
 export function useRoomAudio({
@@ -59,6 +94,7 @@ export function useRoomAudio({
     allParticipantIds,
     isMuted,
     isDeafened,
+    onSpeakingChange,
 }: UseRoomAudioOptions) {
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -78,9 +114,64 @@ export function useRoomAudio({
     const isMutedRef = useRef(isMuted);
     const isDeafenedRef = useRef(isDeafened);
     const isSpeakerRef = useRef(isSpeaker);
+    const onSpeakingChangeRef = useRef(onSpeakingChange);
     isMutedRef.current = isMuted;
     isDeafenedRef.current = isDeafened;
     isSpeakerRef.current = isSpeaker;
+    onSpeakingChangeRef.current = onSpeakingChange;
+
+    // ── Real speaking detection (Web Audio) ───────────────────
+    // Shared AudioContext + one AnalyserNode per stream (local keyed by userId,
+    // remote keyed by peerId). A polling loop computes RMS and reports who is
+    // actually making sound, replacing any fake/random "speaking" animation.
+    const audioCtxRef = useRef<AudioContext | null>(null);
+    const analysersRef = useRef<
+        Map<string, { analyser: AnalyserNode; source: MediaStreamAudioSourceNode; data: Uint8Array }>
+    >(new Map());
+    const lastSpokeAtRef = useRef<Map<string, number>>(new Map());
+    const lastEmittedSpeakingRef = useRef<string>('');
+
+    const ensureAudioCtx = (): AudioContext | null => {
+        if (typeof window === 'undefined') return null;
+        if (!audioCtxRef.current) {
+            const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtxRef.current = new Ctx();
+        }
+        if (audioCtxRef.current.state === 'suspended') {
+            audioCtxRef.current.resume().catch(() => {});
+        }
+        return audioCtxRef.current;
+    };
+
+    const setupAnalyser = (id: string, stream: MediaStream) => {
+        if (analysersRef.current.has(id)) return;
+        if (stream.getAudioTracks().length === 0) return;
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        try {
+            const source = ctx.createMediaStreamSource(stream);
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 512;
+            source.connect(analyser);
+            analysersRef.current.set(id, {
+                analyser,
+                source,
+                data: new Uint8Array(analyser.frequencyBinCount),
+            });
+        } catch (e) {
+            console.warn('[RoomAudio] Analyser setup failed:', e);
+        }
+    };
+
+    const teardownAnalyser = (id: string) => {
+        const entry = analysersRef.current.get(id);
+        if (entry) {
+            try { entry.source.disconnect(); entry.analyser.disconnect(); } catch (_) {}
+            analysersRef.current.delete(id);
+        }
+        lastSpokeAtRef.current.delete(id);
+    };
 
     // Deterministic pair key (smaller UID first)
     const pairKey = (a: string, b: string) => (a < b ? `${a}::${b}` : `${b}::${a}`);
@@ -100,6 +191,9 @@ export function useRoomAudio({
             // Apply current mute state immediately
             stream.getAudioTracks().forEach(t => { t.enabled = !isMutedRef.current; });
             localStreamRef.current = stream;
+            // Watch our own level so the local user's avatar ripples for real
+            // (a muted/disabled track produces silence, so mute naturally reads as "not speaking")
+            setupAnalyser(userId, stream);
             return stream;
         } catch (err: any) {
             console.error('[RoomAudio] Mic access denied:', err);
@@ -125,7 +219,10 @@ export function useRoomAudio({
         }
         if (el.srcObject !== stream) el.srcObject = stream;
         el.muted = isDeafenedRef.current;
-        
+
+        // Watch this peer's level so their avatar ripples when they actually talk
+        setupAnalyser(peerId, stream);
+
         // Browsers block autoplay if there's no interaction; catch the error so it doesn't crash
         el.play().catch(e => console.warn(`[RoomAudio] Autoplay blocked for ${peerId.slice(0, 6)}:`, e));
     };
@@ -157,12 +254,13 @@ export function useRoomAudio({
         pcsRef.current.delete(peerId);
 
         const audio = audiosRef.current.get(peerId);
-        if (audio) { 
+        if (audio) {
             audio.srcObject = null;
             audio.remove(); // Cleanup DOM element
-            audiosRef.current.delete(peerId); 
+            audiosRef.current.delete(peerId);
         }
 
+        teardownAnalyser(peerId);
         pendingCandidatesRef.current.delete(peerId);
 
         const key = pairKey(userId, peerId);
@@ -341,6 +439,7 @@ export function useRoomAudio({
             if (localStreamRef.current) {
                 localStreamRef.current.getTracks().forEach(t => t.stop());
                 localStreamRef.current = null;
+                teardownAnalyser(userId);
             }
             // Remove audio track from peer connections 
             pcsRef.current.forEach(pc => {
@@ -365,6 +464,43 @@ export function useRoomAudio({
         audiosRef.current.forEach(audio => { audio.muted = isDeafened; });
     }, [isDeafened]);
 
+    // ── Speaking-detection loop ───────────────────────────────
+    // Polls every analyser ~7x/sec, computes RMS, and emits the set of
+    // participants currently above the speech threshold (with a short hangover
+    // so ripples don't flicker between syllables).
+    useEffect(() => {
+        const SPEAKING_RMS = 0.045; // empirical: normal speech clears this, room noise doesn't
+        const HANGOVER_MS = 350;
+
+        const interval = setInterval(() => {
+            const now = Date.now();
+
+            analysersRef.current.forEach(({ analyser, data }, id) => {
+                analyser.getByteTimeDomainData(data);
+                let sum = 0;
+                for (let i = 0; i < data.length; i++) {
+                    const v = (data[i] - 128) / 128;
+                    sum += v * v;
+                }
+                const rms = Math.sqrt(sum / data.length);
+                if (rms > SPEAKING_RMS) lastSpokeAtRef.current.set(id, now);
+            });
+
+            const speaking: string[] = [];
+            lastSpokeAtRef.current.forEach((t, id) => {
+                if (now - t < HANGOVER_MS) speaking.push(id);
+            });
+
+            const serialized = speaking.slice().sort().join(',');
+            if (serialized !== lastEmittedSpeakingRef.current) {
+                lastEmittedSpeakingRef.current = serialized;
+                onSpeakingChangeRef.current?.(speaking);
+            }
+        }, 150);
+
+        return () => clearInterval(interval);
+    }, []);
+
     // ── Cleanup on unmount (user left the room) ───────────────
     useEffect(() => {
         return () => {
@@ -373,6 +509,12 @@ export function useRoomAudio({
             localStreamRef.current = null;
             unsubsRef.current.forEach(fn => fn());
             unsubsRef.current.clear();
+            // Tear down speaking-detection graph
+            analysersRef.current.forEach((_, id) => teardownAnalyser(id));
+            analysersRef.current.clear();
+            lastSpokeAtRef.current.clear();
+            audioCtxRef.current?.close().catch(() => {});
+            audioCtxRef.current = null;
         };
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);

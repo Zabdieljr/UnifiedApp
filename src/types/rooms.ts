@@ -212,7 +212,49 @@ export interface RoomControlsState {
     showReactions: boolean;
     showParticipants: boolean;
     showChat: boolean;
+    showPolls: boolean;
 }
+
+// ============================================
+// Live Polls
+// ============================================
+
+/**
+ * A single selectable option within a poll.
+ */
+export interface RoomPollOption {
+    id: string;
+    text: string;
+    votes: number;
+}
+
+/**
+ * Poll lifecycle status
+ */
+export type RoomPollStatus = 'open' | 'closed';
+
+/**
+ * A live poll shown to everyone in the room.
+ * Stored at `rooms/{roomId}/polls/{pollId}`.
+ */
+export interface RoomPoll {
+    id: string;
+    question: string;
+    options: RoomPollOption[];
+    createdBy: string;
+    createdByName: string;
+    createdAt: Date;
+    status: RoomPollStatus;
+    totalVotes: number;
+    /** Map of userId -> chosen optionId (prevents double-voting, powers "your pick" UI) */
+    voters: Record<string, string>;
+}
+
+/** Min / max options a poll may have */
+export const POLL_MIN_OPTIONS = 2;
+export const POLL_MAX_OPTIONS = 5;
+export const POLL_MAX_QUESTION_LENGTH = 140;
+export const POLL_MAX_OPTION_LENGTH = 80;
 
 // ============================================
 // Room Categories/Topics
