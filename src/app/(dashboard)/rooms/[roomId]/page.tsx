@@ -23,6 +23,8 @@ import { ModerationLogSheet } from '@/components/rooms/moderation-log-sheet';
 import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
 import { RoomPollsPanel } from '@/components/rooms/room-polls-panel';
 import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
+import { RoomStage } from '@/components/rooms/room-stage';
+import { PresentControl } from '@/components/rooms/present-control';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -75,6 +77,10 @@ import {
     closePollAction,
     deletePollAction,
 } from '@/app/actions/room-polls-actions';
+import {
+    setStagePdfPageAction,
+    clearStageAction,
+} from '@/app/actions/room-stage-actions';
 import { BarChart3 } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
@@ -351,6 +357,9 @@ export default function RoomPage() {
                     ...r,
                     requestedAt: ts(r.requestedAt) || new Date(),
                 })),
+                stage: d.stage
+                    ? { ...d.stage, updatedAt: ts(d.stage.updatedAt) }
+                    : undefined,
             } as LiveRoom;
             setRoom(convertedRoom);
 
@@ -659,6 +668,23 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast]);
 
+    // ── Shared stage (PDF / screen) handlers ──────────────────
+    const handleStagePageChange = useCallback(async (page: number) => {
+        if (!user?.uid) return;
+        const result = await setStagePdfPageAction(roomId, user.uid, page);
+        if (!result.success) {
+            toast({ title: 'Could not change page', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleStopStage = useCallback(async () => {
+        if (!user?.uid) return;
+        const result = await clearStageAction(roomId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
     if (isLoading) {
         return (
             <div className="h-screen flex flex-col">
@@ -690,6 +716,12 @@ export default function RoomPage() {
         );
     }
 
+    // Shared-stage derived state
+    const stage = room.stage;
+    const isStageActive = !!stage && stage.kind !== 'none';
+    const isPresenting = isStageActive && stage!.ownerId === currentUserId;
+    const canControlStage = isHost || isModerator || isPresenting;
+
     return (
         <RoleBasedGuard feature="Rooms">
             <div className="h-[calc(100vh-4rem)] flex flex-col pb-24">
@@ -708,6 +740,16 @@ export default function RoomPage() {
                             >
                                 <p className="text-sm text-muted-foreground">{room.description}</p>
                             </motion.div>
+                        )}
+
+                        {/* Shared Stage (PDF / screen share) */}
+                        {isStageActive && stage && (
+                            <RoomStage
+                                stage={stage}
+                                canControl={canControlStage}
+                                onPageChange={handleStagePageChange}
+                                onStopSharing={handleStopStage}
+                            />
                         )}
 
                         {/* Participant Grid */}
@@ -747,6 +789,9 @@ export default function RoomPage() {
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
                     activePollCount={activePollCount}
+                    presentControl={isSpeaker ? (
+                        <PresentControl roomId={roomId} userId={currentUserId} isPresenting={isPresenting} />
+                    ) : undefined}
                 />
 
                 {/* Join Requests Popover - visible to host and moderators */}

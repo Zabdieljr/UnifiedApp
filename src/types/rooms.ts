@@ -79,7 +79,36 @@ export interface LiveRoom {
     peakParticipants: number;
     handsRaisedCount: number;
     reactionsCount: number;
+    // Shared "stage" content everyone sees (PDF / screen share)
+    stage?: RoomStage;
 }
+
+// ============================================
+// Shared Stage (PDF sharing / screen sharing)
+// ============================================
+
+/**
+ * What is currently on the shared stage.
+ * - `none`   → nothing shared (default)
+ * - `pdf`    → a PDF everyone views, page-synced by the presenter
+ * - `screen` → the presenter's screen (video flows over WebRTC; announced here)
+ */
+export type RoomStageKind = 'none' | 'pdf' | 'screen';
+
+export interface RoomStage {
+    kind: RoomStageKind;
+    /** UID of the participant presenting */
+    ownerId: string;
+    ownerName: string;
+    /** PDF fields (kind === 'pdf') */
+    pdfUrl?: string;
+    pdfName?: string;
+    pdfPage?: number;
+    updatedAt?: Date;
+}
+
+/** Max PDF upload size for the shared stage, in MB */
+export const STAGE_PDF_MAX_SIZE_MB = 25;
 
 /**
  * Room reaction type

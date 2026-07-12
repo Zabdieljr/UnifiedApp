@@ -28,13 +28,17 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - [x] Real-time `onSnapshot` subscription to `rooms/{roomId}/polls`.
 - [ ] (Pending) Two-tab vote test; Firestore security rules for the polls subcollection.
 
-## Phase 3 — Shared Stage: screen share + PDF  *(next)*
-- [ ] Add `stage` field to room doc + `room-stage-actions.ts` (setStage / clearStage / setPdfPage).
+## Phase 3 — Shared Stage: screen share + PDF  *(PDF done; screen pending)*
+- [x] Add `stage` field to room doc + `room-stage-actions.ts` (startPdfShare / setStagePdfPage /
+      startScreenShare / clearStage). Stage lives on the room doc → streams via room onSnapshot.
+- [x] PDF upload → Firebase Storage (`rooms/{id}/stage/...`); render with `react-pdf` through the
+      existing `/api/library/pdf-proxy`; presenter page controls sync to all via the stage doc.
+- [x] `RoomStage` component renders the shared PDF above the speaker stage; `PresentControl`
+      (speakers only) uploads + starts/stops the share.
 - [ ] Generalize `use-room-audio.ts` → `use-room-media.ts` (optional video/screen track).
 - [ ] Add `onnegotiationneeded` **perfect negotiation** (polite/impolite peers, rollback).
-- [ ] PDF upload → Firebase Storage; render with `react-pdf`; sync page via stage doc.
-- [ ] `getDisplayMedia()` screen capture over the media hook.
-- [ ] `RoomStage` component that renders screen/PDF full-width above the speaker stage.
+- [ ] `getDisplayMedia()` screen capture over the media hook (stage `kind: 'screen'` model + a
+      `RoomStage` screen placeholder already exist; just needs the video track wired + 2-device test).
 
 ## Phase 4 — Whiteboard  *(next)*
 - [ ] Decide: `@excalidraw/excalidraw` dependency vs. lightweight `<canvas>` tool.
