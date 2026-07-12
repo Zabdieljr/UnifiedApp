@@ -93,7 +93,7 @@ export interface LiveRoom {
  * - `pdf`    → a PDF everyone views, page-synced by the presenter
  * - `screen` → the presenter's screen (video flows over WebRTC; announced here)
  */
-export type RoomStageKind = 'none' | 'pdf' | 'screen';
+export type RoomStageKind = 'none' | 'pdf' | 'screen' | 'whiteboard';
 
 export interface RoomStage {
     kind: RoomStageKind;
@@ -109,6 +109,38 @@ export interface RoomStage {
 
 /** Max PDF upload size for the shared stage, in MB */
 export const STAGE_PDF_MAX_SIZE_MB = 25;
+
+// ============================================
+// Whiteboard (collaborative canvas)
+// ============================================
+
+export type WhiteboardTool = 'pen' | 'eraser';
+
+/** A point in normalized 0..1 canvas coordinates (resolution-independent). */
+export interface WhiteboardPoint {
+    x: number;
+    y: number;
+}
+
+/**
+ * One drawn stroke. Streamed live over RTDB at
+ * `rooms/{roomId}/whiteboard/strokes/{strokeId}`.
+ */
+export interface WhiteboardStroke {
+    id: string;
+    authorId: string;
+    tool: WhiteboardTool;
+    color: string;
+    /** Line width in CSS pixels at render time */
+    width: number;
+    points: WhiteboardPoint[];
+    /** ms epoch — used to order strokes deterministically across clients */
+    createdAt: number;
+}
+
+/** Palette offered in the whiteboard toolbar */
+export const WHITEBOARD_COLORS = ['#111827', '#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6'];
+export const WHITEBOARD_WIDTHS = [2, 4, 8];
 
 /**
  * Room reaction type

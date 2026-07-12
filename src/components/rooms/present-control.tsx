@@ -13,10 +13,14 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { MonitorUp, FileText, Loader2, X } from 'lucide-react';
+import { MonitorUp, FileText, Loader2, X, Palette } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { STAGE_PDF_MAX_SIZE_MB } from '@/types/rooms';
-import { startPdfShareAction, clearStageAction } from '@/app/actions/room-stage-actions';
+import {
+    startPdfShareAction,
+    startWhiteboardAction,
+    clearStageAction,
+} from '@/app/actions/room-stage-actions';
 
 interface PresentControlProps {
     roomId: string;
@@ -76,6 +80,15 @@ export function PresentControl({ roomId, userId, isPresenting }: PresentControlP
         }
     };
 
+    const handleWhiteboard = async () => {
+        const result = await startWhiteboardAction(roomId, userId);
+        if (!result.success) {
+            toast({ title: 'Could not open whiteboard', description: result.error, variant: 'destructive' });
+        } else {
+            toast({ title: 'Whiteboard opened', duration: 2000 });
+        }
+    };
+
     const handleStop = async () => {
         const result = await clearStageAction(roomId, userId);
         if (!result.success) {
@@ -124,6 +137,10 @@ export function PresentControl({ roomId, userId, isPresenting }: PresentControlP
                     <DropdownMenuItem onClick={handlePickPdf}>
                         <FileText className="h-4 w-4 mr-2" />
                         Share a PDF
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={handleWhiteboard}>
+                        <Palette className="h-4 w-4 mr-2" />
+                        Open whiteboard
                     </DropdownMenuItem>
                     {isPresenting && (
                         <>

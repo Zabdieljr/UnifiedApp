@@ -24,6 +24,7 @@ import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
 import { RoomPollsPanel } from '@/components/rooms/room-polls-panel';
 import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { RoomStage } from '@/components/rooms/room-stage';
+import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -742,8 +743,18 @@ export default function RoomPage() {
                             </motion.div>
                         )}
 
-                        {/* Shared Stage (PDF / screen share) */}
-                        {isStageActive && stage && (
+                        {/* Shared Stage — whiteboard renders its own canvas; PDF/screen use RoomStage */}
+                        {isStageActive && stage && stage.kind === 'whiteboard' && (
+                            <RoomWhiteboard
+                                roomId={roomId}
+                                userId={currentUserId}
+                                ownerName={stage.ownerName}
+                                canDraw={isSpeaker}
+                                canControl={canControlStage}
+                                onStop={handleStopStage}
+                            />
+                        )}
+                        {isStageActive && stage && stage.kind !== 'whiteboard' && (
                             <RoomStage
                                 stage={stage}
                                 canControl={canControlStage}

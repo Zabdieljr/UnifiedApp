@@ -151,6 +151,43 @@ export async function startScreenShareAction(
     }
 }
 
+export async function startWhiteboardAction(
+    roomId: string,
+    userId: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        if (!isSpeaker(roomData, userId)) {
+            return { success: false, error: 'Only speakers can present to the room' };
+        }
+
+        const current = roomData.stage as RoomStage | undefined;
+        if (current && current.kind !== 'none' && current.ownerId !== userId && !canControlStage(roomData, userId)) {
+            return { success: false, error: 'Someone else is already presenting' };
+        }
+
+        const stage: RoomStage = {
+            kind: 'whiteboard',
+            ownerId: userId,
+            ownerName: presenterName(roomData, userId),
+            updatedAt: new Date(),
+        };
+
+        await roomRef.update({ stage });
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[startWhiteboardAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 export async function clearStageAction(
     roomId: string,
     userId: string,
