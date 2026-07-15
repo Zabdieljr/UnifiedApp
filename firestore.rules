@@ -370,6 +370,12 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // Shared-files history — clients read; server actions (Admin SDK) write.
+      match /files/{fileId} {
+        allow get, list: if request.auth != null;
+        allow write: if false;
+      }
+
       // Moderation logs — server-written audit trail, admin-readable only
       match /moderationLogs/{logId} {
         allow read: if isAdmin();

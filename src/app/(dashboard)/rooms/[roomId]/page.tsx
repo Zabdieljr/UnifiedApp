@@ -12,6 +12,7 @@ import {
     RoomControlsState,
     RoomPoll,
     RoomRecommendation,
+    RoomFile,
     PinRecommendationPayload,
     RECOMMENDATIONS_LABEL,
     ROOM_CATEGORIES,
@@ -32,6 +33,7 @@ import { PresentControl } from '@/components/rooms/present-control';
 import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
 import { AddRecommendationDialog } from '@/components/rooms/add-recommendation-dialog';
 import { RoomRecap } from '@/components/rooms/room-recap';
+import { RoomBoard } from '@/components/rooms/room-board';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -88,6 +90,7 @@ import {
     setStagePdfPageAction,
     clearStageAction,
     startScreenShareAction,
+    startWhiteboardAction,
     setCameraStateAction,
 } from '@/app/actions/room-stage-actions';
 import {
@@ -284,6 +287,8 @@ export default function RoomPage() {
     // Recommendations board
     const [recommendations, setRecommendations] = useState<RoomRecommendation[]>([]);
     const [showAddRecommendation, setShowAddRecommendation] = useState(false);
+    // Shared files history (for the bulletin board)
+    const [files, setFiles] = useState<RoomFile[]>([]);
     // Determine user role in room
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
@@ -508,11 +513,34 @@ export default function RoomPage() {
             console.error('[RoomPage] Recommendations snapshot error:', error);
         });
 
+        // Real-time shared-files history
+        const filesQuery = query(
+            collection(firestore, 'rooms', roomId, 'files'),
+            orderBy('uploadedAt', 'desc'),
+            firestoreLimit(30)
+        );
+        const unsubFiles = onSnapshot(filesQuery, (snap) => {
+            setFiles(snap.docs.map(docSnap => {
+                const d = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    name: d.name,
+                    url: d.url,
+                    uploadedBy: d.uploadedBy,
+                    uploadedByName: d.uploadedByName,
+                    uploadedAt: ts(d.uploadedAt) || new Date(),
+                };
+            }));
+        }, (error) => {
+            console.error('[RoomPage] Files snapshot error:', error);
+        });
+
         return () => {
             unsubRoom();
             unsubChat();
             unsubPolls();
             unsubRecs();
+            unsubFiles();
         };
     }, [roomId, user?.uid, firestore, toast]);
 
@@ -787,6 +815,10 @@ export default function RoomPage() {
         }
     }, [roomId, router]);
 
+    const handleOpenFile = useCallback((file: RoomFile) => {
+        window.open(file.url, '_blank', 'noopener,noreferrer');
+    }, []);
+
     // ── Shared stage (PDF / screen) handlers ──────────────────
     const handleStagePageChange = useCallback(async (page: number) => {
         if (!user?.uid) return;
@@ -845,16 +877,33 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast, stopLocalVideo, videoMode]);
 
-    // Stop presenting entirely (video + stage)
+    // Switching the stage only frees the video slot if it was a SCREEN share —
+    // a camera tile is independent of the stage and must survive PDF/whiteboard.
+    const releaseScreenIfActive = useCallback(() => {
+        if (videoMode === 'screen') {
+            stopLocalVideo();
+            setVideoMode('off');
+        }
+    }, [videoMode, stopLocalVideo]);
+
+    // Stop whatever is on the stage (screen video only stops if it was the source)
     const handleStopStage = useCallback(async () => {
         if (!user?.uid) return;
-        stopLocalVideo();
-        setVideoMode('off');
+        releaseScreenIfActive();
         const result = await clearStageAction(roomId, user.uid);
         if (!result.success) {
             toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, stopLocalVideo]);
+    }, [roomId, user?.uid, toast, releaseScreenIfActive]);
+
+    const handleOpenWhiteboard = useCallback(async () => {
+        if (!user?.uid) return;
+        releaseScreenIfActive(); // whiteboard takes the stage; keep the camera tile
+        const result = await startWhiteboardAction(roomId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not open whiteboard', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast, releaseScreenIfActive]);
 
     // Toggle the local camera (podcast video tile). Mutually exclusive with screen share.
     const handleToggleCamera = useCallback(async () => {
@@ -964,8 +1013,28 @@ export default function RoomPage() {
                 {/* Room Header */}
                 <RoomHeader room={room} />
 
-                {/* Main Content */}
-                <div className="flex-1 overflow-auto">
+                {/* Main Content + left bulletin board */}
+                <div className="flex-1 overflow-hidden flex">
+                    {/* Left bulletin board (desktop) */}
+                    <aside className="hidden lg:flex flex-col w-80 shrink-0 border-r bg-muted/10">
+                        <RoomBoard
+                            roomTitle={room.title}
+                            stage={room.stage}
+                            recommendations={recommendations}
+                            polls={polls}
+                            files={files}
+                            messages={chatMessages}
+                            canManage={isHost || isModerator}
+                            onOpenRecommendations={() => setControls(prev => ({ ...prev, showRecommendations: true }))}
+                            onAddRecommendation={() => setShowAddRecommendation(true)}
+                            onOpenPolls={() => setControls(prev => ({ ...prev, showPolls: true }))}
+                            onOpenChat={() => setControls(prev => ({ ...prev, showChat: true }))}
+                            onOpenRecommendationItem={handleOpenRecommendation}
+                            onOpenFile={handleOpenFile}
+                        />
+                    </aside>
+
+                    <div className="flex-1 overflow-auto">
                     <div className="max-w-3xl mx-auto py-8 px-4">
                         {/* Room Description */}
                         {room.description && (
@@ -1018,6 +1087,7 @@ export default function RoomPage() {
                             currentUserId={currentUserId}
                         />
                     </div>
+                    </div>
                 </div>
 
                 {/* Room Controls (floating bottom bar) */}
@@ -1034,6 +1104,7 @@ export default function RoomPage() {
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
                     onTogglePolls={() => setControls(prev => ({ ...prev, showPolls: !prev.showPolls }))}
                     onToggleRecommendations={() => setControls(prev => ({ ...prev, showRecommendations: !prev.showRecommendations }))}
+                    onOpenWhiteboard={isSpeaker ? handleOpenWhiteboard : undefined}
                     onToggleCamera={handleToggleCamera}
                     onShare={handleShare}
                     participantCount={room.totalParticipants}
@@ -1048,7 +1119,7 @@ export default function RoomPage() {
                             isPresenting={isPresenting}
                             onShareScreen={handleShareScreen}
                             onStopSharing={handleStopStage}
-                            onBeforeStart={stopLocalVideo}
+                            onBeforeStart={releaseScreenIfActive}
                         />
                     ) : undefined}
                 />

@@ -112,6 +112,16 @@ export interface RoomStage {
 /** Max PDF upload size for the shared stage, in MB */
 export const STAGE_PDF_MAX_SIZE_MB = 25;
 
+/** A file shared to the room (currently PDFs). Logged at rooms/{id}/files. */
+export interface RoomFile {
+    id: string;
+    name: string;
+    url: string;
+    uploadedBy: string;
+    uploadedByName: string;
+    uploadedAt: Date;
+}
+
 // ============================================
 // Whiteboard (collaborative canvas)
 // ============================================
