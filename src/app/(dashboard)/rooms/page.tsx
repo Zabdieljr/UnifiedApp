@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, db } from '@/firebase';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, limit as fsLimit } from 'firebase/firestore';
 import { LiveRoom, RoomParticipant, ROOM_CATEGORIES, CreateRoomData } from '@/types/rooms';
 import { RoomCard } from '@/components/rooms/room-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,6 +35,9 @@ import {
     TrendingUp,
     Globe,
     Lock,
+    History,
+    ClipboardList,
+    ChevronRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -203,6 +206,7 @@ export default function RoomsLobbyPage() {
     const { toast } = useToast();
 
     const [rooms, setRooms] = useState<LiveRoom[]>([]);
+    const [pastRooms, setPastRooms] = useState<LiveRoom[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [activeTab, setActiveTab] = useState('all');
@@ -273,7 +277,40 @@ export default function RoomsLobbyPage() {
             console.error('Error listening to rooms:', error);
         });
 
-        return () => unsubscribe();
+        // Ended rooms (podcast history). Single where + limit avoids a composite index;
+        // we sort newest-first client-side.
+        const endedQuery = query(
+            collection(db, 'rooms'),
+            where('status', '==', 'ended'),
+            fsLimit(30)
+        );
+        const unsubEnded = onSnapshot(endedQuery, (snapshot) => {
+            const ended = snapshot.docs.map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    ...data,
+                    startedAt: data.startedAt?.toDate?.() || data.startedAt,
+                    endedAt: data.endedAt?.toDate?.() || data.endedAt,
+                    createdAt: data.createdAt?.toDate?.() || data.createdAt,
+                    speakers: data.speakers || [],
+                    listeners: data.listeners || [],
+                } as LiveRoom;
+            });
+            ended.sort((a, b) => {
+                const ta = (a.endedAt instanceof Date ? a.endedAt : a.createdAt instanceof Date ? a.createdAt : new Date(0)).getTime();
+                const tb = (b.endedAt instanceof Date ? b.endedAt : b.createdAt instanceof Date ? b.createdAt : new Date(0)).getTime();
+                return tb - ta;
+            });
+            setPastRooms(ended);
+        }, (error) => {
+            console.error('Error listening to past rooms:', error);
+        });
+
+        return () => {
+            unsubscribe();
+            unsubEnded();
+        };
     }, []);
 
     // Filter rooms
@@ -426,12 +463,63 @@ export default function RoomsLobbyPage() {
                                 <Calendar className="h-4 w-4" />
                                 Scheduled
                             </TabsTrigger>
+                            <TabsTrigger value="past" className="gap-2">
+                                <History className="h-4 w-4" />
+                                Past
+                            </TabsTrigger>
                         </TabsList>
                     </Tabs>
                 </div>
 
                 {/* Rooms Grid */}
-                {isLoading ? (
+                {activeTab === 'past' ? (
+                    (() => {
+                        const q = searchQuery.trim().toLowerCase();
+                        const past = q
+                            ? pastRooms.filter(r => r.title?.toLowerCase().includes(q) || r.hostName?.toLowerCase().includes(q))
+                            : pastRooms;
+                        if (past.length === 0) {
+                            return (
+                                <Card className="text-center py-16">
+                                    <CardContent>
+                                        <History className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
+                                        <h3 className="text-lg font-semibold mb-2">No past podcasts yet</h3>
+                                        <p className="text-muted-foreground">
+                                            Ended rooms and their recommendations will show up here.
+                                        </p>
+                                    </CardContent>
+                                </Card>
+                            );
+                        }
+                        return (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                {past.map(room => (
+                                    <button
+                                        key={room.id}
+                                        onClick={() => router.push(`/rooms/${room.id}`)}
+                                        className="text-left rounded-xl border p-4 hover:border-primary/50 hover:bg-muted/30 transition-colors flex items-center gap-3"
+                                    >
+                                        <div className="h-11 w-11 rounded-xl bg-gradient-to-br from-green-500/20 to-emerald-600/20 flex items-center justify-center shrink-0">
+                                            <Radio className="h-5 w-5 text-emerald-600" />
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="font-medium truncate">{room.title}</p>
+                                            <p className="text-xs text-muted-foreground truncate">
+                                                {room.hostName}
+                                                {room.endedAt instanceof Date && ` · ${room.endedAt.toLocaleDateString()}`}
+                                                {typeof room.peakParticipants === 'number' && ` · ${room.peakParticipants} peak`}
+                                            </p>
+                                            <span className="inline-flex items-center gap-1 text-xs text-primary mt-1">
+                                                <ClipboardList className="h-3 w-3" /> View recap
+                                            </span>
+                                        </div>
+                                        <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+                                    </button>
+                                ))}
+                            </div>
+                        );
+                    })()
+                ) : isLoading ? (
                     <div className="grid gap-6 md:grid-cols-2">
                         {Array.from({ length: 4 }).map((_, i) => (
                             <Skeleton key={i} className="h-[280px] rounded-xl" />

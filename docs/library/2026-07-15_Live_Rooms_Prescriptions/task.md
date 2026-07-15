@@ -29,10 +29,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
       from Phase 5 so the live board isn't denied in production.
 - [ ] (Nice-to-have) compact **stage rail** of thumbnails for the "postboard" feel.
 
-## Phase 2 — Persistence & recap
-- [ ] Branch `rooms/[roomId]/page.tsx` on `status === 'ended'` → render read-only `<RoomRecap>`.
-- [ ] `src/components/rooms/room-recap.tsx`: title, host, duration, peak participants, read-only board.
-- [ ] Add a **"Past"** tab + ended-rooms query to `rooms/page.tsx` (recap cards, newest first).
+## Phase 2 — Persistence & recap  *(done)*
+- [x] Branch `rooms/[roomId]/page.tsx` on `status === 'ended'/'cancelled'` → read-only `<RoomRecap>`;
+      the WebRTC media mesh is forced inert for ended rooms (no join, no mic, no peers).
+- [x] `room-recap.tsx`: title, host, duration, peak participants, read-only recommendations grid,
+      poll results, non-medical disclaimer.
+- [x] `joinRoomAction` now rejects ended/cancelled rooms (defensive, so recap views never re-join).
+- [x] **"Past"** tab + ended-rooms `onSnapshot` in `rooms/page.tsx` (recap cards → recap view, newest
+      first; single `where` + client sort avoids a composite index).
 
 ## Phase 3 — Presenter roll-up
 - [ ] `getPresenterRecommendationsAction(userId)` — collection-group query grouped by room.

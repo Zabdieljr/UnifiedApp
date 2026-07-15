@@ -31,6 +31,7 @@ import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
 import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
 import { AddRecommendationDialog } from '@/components/rooms/add-recommendation-dialog';
+import { RoomRecap } from '@/components/rooms/room-recap';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -289,6 +290,8 @@ export default function RoomPage() {
     const isHost = room?.hostId === currentUserId;
     const isModerator = !isHost && (room?.coHosts?.includes(currentUserId) ?? false);
     const moderatorIds = room?.coHosts ?? [];
+    // Ended rooms render a read-only recap — the live media mesh stays inert
+    const roomEnded = room?.status === 'ended' || room?.status === 'cancelled';
 
     // Derived participant ID lists for WebRTC
     const speakerIds = useMemo(() => (room?.speakers ?? []).map(s => s.userId), [room?.speakers]);
@@ -297,13 +300,14 @@ export default function RoomPage() {
         ...(room?.listeners ?? []).map(l => l.userId),
     ], [room?.speakers, room?.listeners]);
 
-    // WebRTC media — peer connections, mic, remote audio playback, and video pipe
+    // WebRTC media — peer connections, mic, remote audio playback, and video pipe.
+    // For an ended room (recap view) everything is forced inert: no mic, no peers.
     useRoomMedia({
         roomId,
         userId: currentUserId,
-        isSpeaker,
-        speakerIds,
-        allParticipantIds,
+        isSpeaker: isSpeaker && !roomEnded,
+        speakerIds: roomEnded ? [] : speakerIds,
+        allParticipantIds: roomEnded ? [] : allParticipantIds,
         isMuted: controls.isMuted,
         isDeafened: controls.isDeafened,
         localVideoTrack,
@@ -924,6 +928,22 @@ export default function RoomPage() {
                     </Button>
                 </Card>
             </div>
+        );
+    }
+
+    // Ended room → read-only recap (recommendations + poll results + stats)
+    if (roomEnded) {
+        return (
+            <RoleBasedGuard feature="Rooms">
+                <div className="min-h-[calc(100vh-4rem)]">
+                    <RoomRecap
+                        room={room}
+                        recommendations={recommendations}
+                        polls={polls}
+                        onOpenRecommendation={handleOpenRecommendation}
+                    />
+                </div>
+            </RoleBasedGuard>
         );
     }
 

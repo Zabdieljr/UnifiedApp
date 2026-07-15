@@ -249,6 +249,11 @@ export async function joinRoomAction(roomId: string, userId: string): Promise<{ 
 
         const roomData = roomDoc.data()!;
 
+        // Ended rooms are read-only (recap view) — never re-join them
+        if (roomData.status === 'ended' || roomData.status === 'cancelled') {
+            return { success: false, error: 'This room has ended' };
+        }
+
         // Check if user is banned from this room
         if (roomData.bannedUsers?.includes(userId)) {
             return { success: false, error: 'You have been banned from this room' };
