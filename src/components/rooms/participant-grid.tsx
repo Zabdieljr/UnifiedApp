@@ -39,6 +39,8 @@ interface ParticipantGridProps {
     listeners: RoomParticipant[];
     /** userId → live camera stream for speakers whose camera is on */
     videoStreams?: Map<string, MediaStream>;
+    /** Room branding accent color (idle avatar rings) */
+    accentColor?: string;
     handRaises: HandRaise[];
     isHost: boolean;
     isModerator?: boolean;
@@ -85,6 +87,7 @@ function SpeakerAvatar({
     isParticipantHost = false,
     canModerate = false,  // isHost || isModerator
     videoStream = null,
+    accentColor,
     onMute,
     onDemote,
     onRemove,
@@ -100,13 +103,15 @@ function SpeakerAvatar({
     isParticipantHost?: boolean;
     canModerate?: boolean;
     videoStream?: MediaStream | null;
+    accentColor?: string;
     onMute?: (mute: boolean) => void;
     onDemote?: () => void;
     onRemove?: () => void;
     onAssignModerator?: () => void;
     onRemoveModerator?: () => void;
 }) {
-    const sizeClasses = { md: 'h-16 w-16', lg: 'h-20 w-20', xl: 'h-24 w-24' };
+    // 'lg' is the on-stage speaker size — bumped ~30% (80px → 104px) so video/avatar reads bigger
+    const sizeClasses = { md: 'h-16 w-16', lg: 'h-[104px] w-[104px]', xl: 'h-[124px] w-[124px]' };
 
     const getInitials = (name?: string) => {
         if (!name) return '?';
@@ -135,15 +140,21 @@ function SpeakerAvatar({
             )}
 
             <motion.div whileHover={{ scale: 1.05 }} className="relative">
-                <Avatar className={cn(
-                    sizeClasses[size],
-                    "ring-4 transition-all cursor-pointer",
-                    participant.isSpeaking && !participant.isMuted
-                        ? "ring-green-500 shadow-lg shadow-green-500/50"
-                        : participant.isMuted
-                            ? "ring-red-500/50 grayscale-[30%]"
-                            : "ring-background"
-                )}>
+                <Avatar
+                    className={cn(
+                        sizeClasses[size],
+                        "ring-4 transition-all cursor-pointer",
+                        participant.isSpeaking && !participant.isMuted
+                            ? "ring-green-500 shadow-lg shadow-green-500/50"
+                            : participant.isMuted
+                                ? "ring-red-500/50 grayscale-[30%]"
+                                : "ring-background"
+                    )}
+                    // Brand the idle ring with the room's accent color
+                    style={accentColor && !participant.isSpeaking && !participant.isMuted
+                        ? ({ ['--tw-ring-color' as any]: accentColor })
+                        : undefined}
+                >
                     <AvatarImage src={participant.photoURL} />
                     <AvatarFallback className="bg-gradient-to-br from-violet-500 to-purple-600 text-white text-lg">
                         {getInitials(participant.displayName)}
@@ -287,6 +298,7 @@ function SpeakerStage({
     speakers,
     currentUserId,
     videoStreams,
+    accentColor,
     isHost = false,
     isModerator = false,
     moderatorIds = [],
@@ -300,6 +312,7 @@ function SpeakerStage({
     speakers: RoomParticipant[];
     currentUserId?: string;
     videoStreams?: Map<string, MediaStream>;
+    accentColor?: string;
     isHost?: boolean;
     isModerator?: boolean;
     moderatorIds?: string[];
@@ -383,6 +396,7 @@ function SpeakerStage({
                                 isParticipantHost={speaker.isHost}
                                 canModerate={canModerate}
                                 videoStream={videoStreams?.get(speaker.userId) ?? null}
+                                accentColor={accentColor}
                                 onMute={onMuteParticipant ? (mute) => onMuteParticipant(speaker.userId, mute) : undefined}
                                 onDemote={onDemoteToListener ? () => onDemoteToListener(speaker.userId) : undefined}
                                 onRemove={onRemoveParticipant ? () => onRemoveParticipant(speaker.userId) : undefined}
@@ -523,6 +537,7 @@ export function ParticipantGrid({
     speakers,
     listeners,
     videoStreams,
+    accentColor,
     handRaises,
     isHost,
     isModerator = false,
@@ -545,6 +560,7 @@ export function ParticipantGrid({
                 speakers={speakers}
                 currentUserId={currentUserId}
                 videoStreams={videoStreams}
+                accentColor={accentColor}
                 isHost={isHost}
                 isModerator={isModerator}
                 moderatorIds={moderatorIds}

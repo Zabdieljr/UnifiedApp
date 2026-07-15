@@ -13,6 +13,7 @@ import {
     RoomPoll,
     RoomRecommendation,
     RoomFile,
+    RoomBranding,
     PinRecommendationPayload,
     RECOMMENDATIONS_LABEL,
     ROOM_CATEGORIES,
@@ -34,6 +35,7 @@ import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendation
 import { AddRecommendationDialog } from '@/components/rooms/add-recommendation-dialog';
 import { RoomRecap } from '@/components/rooms/room-recap';
 import { RoomBoard } from '@/components/rooms/room-board';
+import { BrandingStudioDialog } from '@/components/rooms/branding-studio-dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -92,6 +94,8 @@ import {
     startScreenShareAction,
     startWhiteboardAction,
     setCameraStateAction,
+    presentFileAction,
+    deleteFileAction,
 } from '@/app/actions/room-stage-actions';
 import {
     pinRecommendationAction,
@@ -99,6 +103,10 @@ import {
     unpinRecommendationAction,
     trackRecommendationClickAction,
 } from '@/app/actions/room-recommendations-actions';
+import {
+    setRoomBrandingAction,
+    clearRoomBrandingAction,
+} from '@/app/actions/room-branding-actions';
 import { BarChart3, ClipboardList } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
@@ -118,6 +126,16 @@ function RoomHeader({ room }: { room: LiveRoom }) {
                             <ChevronLeft className="h-5 w-5" />
                         </Button>
                     </Link>
+
+                    {room.branding?.logoUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                            src={room.branding.logoUrl}
+                            alt=""
+                            className="h-10 w-10 rounded-lg object-cover shrink-0 mt-0.5"
+                            style={room.branding.accentColor ? { boxShadow: `0 0 0 2px ${room.branding.accentColor}` } : undefined}
+                        />
+                    )}
 
                     <div className="min-w-0">
                         <div className="flex items-center gap-2 mb-1">
@@ -289,6 +307,8 @@ export default function RoomPage() {
     const [showAddRecommendation, setShowAddRecommendation] = useState(false);
     // Shared files history (for the bulletin board)
     const [files, setFiles] = useState<RoomFile[]>([]);
+    // Studio branding
+    const [showBrandingStudio, setShowBrandingStudio] = useState(false);
     // Determine user role in room
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
@@ -819,6 +839,33 @@ export default function RoomPage() {
         window.open(file.url, '_blank', 'noopener,noreferrer');
     }, []);
 
+    const handleDeleteFile = useCallback(async (file: RoomFile) => {
+        if (!user?.uid) return;
+        const result = await deleteFileAction(roomId, user.uid, file.id);
+        if (!result.success) {
+            toast({ title: 'Could not delete file', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    // ── Branding handlers ─────────────────────────────────────
+    const handleSaveBranding = useCallback(async (branding: RoomBranding) => {
+        if (!user?.uid) return;
+        const result = await setRoomBrandingAction(roomId, user.uid, branding);
+        if (!result.success) {
+            toast({ title: 'Could not save branding', description: result.error, variant: 'destructive' });
+            throw new Error(result.error);
+        }
+        toast({ title: 'Branding applied', duration: 2000 });
+    }, [roomId, user?.uid, toast]);
+
+    const handleClearBranding = useCallback(async () => {
+        if (!user?.uid) return;
+        const result = await clearRoomBrandingAction(roomId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not reset branding', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
     // ── Shared stage (PDF / screen) handlers ──────────────────
     const handleStagePageChange = useCallback(async (page: number) => {
         if (!user?.uid) return;
@@ -885,6 +932,17 @@ export default function RoomPage() {
             setVideoMode('off');
         }
     }, [videoMode, stopLocalVideo]);
+
+    const handlePresentFile = useCallback(async (file: RoomFile) => {
+        if (!user?.uid) return;
+        releaseScreenIfActive(); // PDF takes the stage; keep the camera tile
+        const result = await presentFileAction(roomId, user.uid, file.id);
+        if (!result.success) {
+            toast({ title: 'Could not present file', description: result.error, variant: 'destructive' });
+        } else {
+            toast({ title: 'Presenting', description: file.name, duration: 2000 });
+        }
+    }, [roomId, user?.uid, toast, releaseScreenIfActive]);
 
     // Stop whatever is on the stage (screen video only stops if it was the source)
     const handleStopStage = useCallback(async () => {
@@ -1025,12 +1083,17 @@ export default function RoomPage() {
                             files={files}
                             messages={chatMessages}
                             canManage={isHost || isModerator}
+                            accentColor={room.branding?.accentColor}
+                            logoUrl={room.branding?.logoUrl}
+                            onBrandClick={() => setShowBrandingStudio(true)}
                             onOpenRecommendations={() => setControls(prev => ({ ...prev, showRecommendations: true }))}
                             onAddRecommendation={() => setShowAddRecommendation(true)}
                             onOpenPolls={() => setControls(prev => ({ ...prev, showPolls: true }))}
                             onOpenChat={() => setControls(prev => ({ ...prev, showChat: true }))}
                             onOpenRecommendationItem={handleOpenRecommendation}
                             onOpenFile={handleOpenFile}
+                            onPresentFile={handlePresentFile}
+                            onDeleteFile={handleDeleteFile}
                         />
                     </aside>
 
@@ -1073,6 +1136,7 @@ export default function RoomPage() {
                             speakers={speakersWithLiveState}
                             listeners={room.listeners}
                             videoStreams={speakerVideoStreams}
+                            accentColor={room.branding?.accentColor}
                             handRaises={handRaises}
                             isHost={isHost}
                             isModerator={isModerator}
@@ -1273,6 +1337,17 @@ export default function RoomPage() {
                     roomId={roomId}
                     userId={currentUserId}
                     onPin={handlePinRecommendation}
+                />
+
+                {/* Branding Studio */}
+                <BrandingStudioDialog
+                    open={showBrandingStudio}
+                    onOpenChange={setShowBrandingStudio}
+                    roomId={roomId}
+                    userId={currentUserId}
+                    branding={room.branding}
+                    onSave={handleSaveBranding}
+                    onClear={handleClearBranding}
                 />
 
                 {/* Invite Users Dialog */}
