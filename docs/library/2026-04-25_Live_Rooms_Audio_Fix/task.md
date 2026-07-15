@@ -64,7 +64,15 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - [ ] (Follow-up) Optional dedicated grid/"podcast" layout switch (tiles currently reuse the
       circular speaker stage).
 
-## Phase 6 — Hardening & docs  *(final)*
+## Phase 6 — Hardening & docs  *(in progress)*
+- [x] Firestore rules for new room subcollections: `rooms/{id}/polls` (read auth, write denied →
+      server actions), `rooms/{id}/moderationLogs` (admin read, write denied).
+- [x] RTDB rules for `rooms/{id}/whiteboard/strokes`: validated structure + `authorId === auth.uid`
+      (anti-spoofing) on every stroke write.
+- [ ] **RTDB full lockdown (follow-up, needs emulator):** the top-level `.write: "auth != null"` is
+      load-bearing for chat/presence (incl. cross-user `unreadCounts` writes) and cascades, so it can't
+      be tightened blind. Replace with default-deny + per-path scoping, tested against the emulator.
+- [ ] Whiteboard snapshot/cleanup on close; optional dedicated podcast grid layout.
 - [ ] Optional recording.
 - [ ] `walkthrough.md` per shipped feature.
-- [ ] Firestore/RTDB security rules review for all new paths.
+- [ ] **Two-device cross-network test** of audio/video/screen with a real TURN relay.

@@ -43,6 +43,26 @@
         // A user can only write their own presence status
         ".write": "auth != null && auth.uid === $userId"
       }
+    },
+    "rooms": {
+      "$roomId": {
+        // Live Rooms whiteboard strokes (collaborative canvas).
+        // Written directly from the client (use-room-whiteboard). Any authed
+        // participant may draw/erase; each stroke is validated for structure and
+        // must be stamped with the author's own uid (prevents author spoofing).
+        // NOTE: the load-bearing top-level ".write": "auth != null" above still
+        // governs WHO can write here; a stricter default-deny lockdown of the
+        // whole RTDB is a documented follow-up (needs emulator testing).
+        "whiteboard": {
+          "strokes": {
+            ".read": "auth != null",
+            ".write": "auth != null",
+            "$strokeId": {
+              ".validate": "newData.hasChildren(['id', 'authorId', 'points', 'createdAt']) && newData.child('authorId').val() === auth.uid"
+            }
+          }
+        }
+      }
     }
   }
 }
