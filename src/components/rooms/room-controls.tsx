@@ -18,6 +18,9 @@ import {
     VolumeX,
     Share2,
     BarChart3,
+    Video,
+    VideoOff,
+    ClipboardList,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -34,10 +37,14 @@ interface RoomControlsProps {
     onToggleParticipants: () => void;
     onToggleChat: () => void;
     onTogglePolls?: () => void;
+    onToggleRecommendations?: () => void;
+    onToggleCamera?: () => void;
     onShare?: () => void;
     participantCount: number;
     messageCount?: number;
     activePollCount?: number;
+    recommendationCount?: number;
+    isCameraOn?: boolean;
     /** Optional presenter control (screen/PDF sharing), rendered for speakers */
     presentControl?: ReactNode;
 }
@@ -121,10 +128,14 @@ export function RoomControls({
     onToggleParticipants,
     onToggleChat,
     onTogglePolls,
+    onToggleRecommendations,
+    onToggleCamera,
     onShare,
     participantCount,
     messageCount = 0,
     activePollCount = 0,
+    recommendationCount = 0,
+    isCameraOn = false,
     presentControl,
 }: RoomControlsProps) {
     const [showReactions, setShowReactions] = useState(false);
@@ -173,6 +184,28 @@ export function RoomControls({
                                 <TooltipContent>
                                     {controls.isMuted ? 'Unmute' : 'Mute'}
                                 </TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    )}
+
+                    {/* Camera toggle (speakers only) — podcast video */}
+                    {isSpeaker && onToggleCamera && (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant={isCameraOn ? 'default' : 'outline'}
+                                        size="icon"
+                                        onClick={onToggleCamera}
+                                        className={cn(
+                                            "h-12 w-12 rounded-xl transition-all",
+                                            isCameraOn && "bg-gradient-to-br from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700"
+                                        )}
+                                    >
+                                        {isCameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>{isCameraOn ? 'Turn off camera' : 'Turn on camera'}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}
@@ -340,6 +373,33 @@ export function RoomControls({
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Polls</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    )}
+
+                    {/* Recommendations board */}
+                    {onToggleRecommendations && (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={onToggleRecommendations}
+                                        className="h-10 w-10 rounded-xl relative"
+                                    >
+                                        <ClipboardList className="h-5 w-5" />
+                                        {recommendationCount > 0 && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="absolute -top-1 -right-1 h-5 min-w-5 px-1 text-xs bg-amber-500/20 text-amber-600"
+                                            >
+                                                {recommendationCount}
+                                            </Badge>
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Recommendations</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}

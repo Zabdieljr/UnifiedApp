@@ -45,6 +45,8 @@ export interface RoomParticipant {
     joinedAt: Date;
     isHost: boolean;
     badges?: string[];
+    /** True when this speaker has their camera on (podcast/panel video tile) */
+    isCameraOn?: boolean;
 }
 
 /**
@@ -274,6 +276,7 @@ export interface RoomControlsState {
     showParticipants: boolean;
     showChat: boolean;
     showPolls: boolean;
+    showRecommendations: boolean;
 }
 
 // ============================================
@@ -316,6 +319,70 @@ export const POLL_MIN_OPTIONS = 2;
 export const POLL_MAX_OPTIONS = 5;
 export const POLL_MAX_QUESTION_LENGTH = 140;
 export const POLL_MAX_OPTION_LENGTH = 80;
+
+// ============================================
+// Recommendations Board (internal codename: "prescriptions")
+// ============================================
+
+export type RecommendationKind = 'product' | 'link';
+
+/** Payload for pinning a new item (shared by the action and the add dialog). */
+export type PinRecommendationPayload =
+    | { kind: 'product'; productId: string; note?: string }
+    | { kind: 'link'; url: string; title: string; thumbnailUrl?: string; note?: string };
+
+/**
+ * A recommended item pinned to a room's board by the host or a moderator.
+ * Stored at `rooms/{roomId}/recommendations/{recId}` and streamed live; persists
+ * into the room recap after the room ends.
+ */
+export interface RoomRecommendation {
+    id: string;
+    roomId: string;
+    roomTitle: string;          // denormalized for the presenter roll-up
+    kind: RecommendationKind;
+
+    // Display fields (denormalized so a card renders with no extra fetches)
+    title: string;
+    thumbnailUrl?: string;
+    note?: string;              // the presenter's short pitch
+
+    // kind === 'product'
+    productId?: string;
+    price?: number;
+
+    // where "Open" goes: external URL, or /shop/products/{id} for products
+    url: string;
+
+    // provenance
+    pinnedBy: string;
+    pinnedByName: string;
+    pinnedByRole: 'host' | 'moderator';
+    pinnedAt: Date;
+
+    clickCount: number;
+}
+
+/**
+ * One podcast's worth of a presenter's recommendations, for the cross-room roll-up
+ * ("everything this person recommended across all their podcasts").
+ */
+export interface PresenterPodcastRecommendations {
+    roomId: string;
+    roomTitle: string;
+    latestAt: Date;
+    items: RoomRecommendation[];
+}
+
+/**
+ * Public-facing label. Internal codename is "prescriptions", but a medical-sounding
+ * label carries compliance risk for a wellness brand — change the wording HERE only.
+ */
+export const RECOMMENDATIONS_LABEL = 'Recommendations';
+export const RECOMMENDATIONS_DISCLAIMER = 'Recommendations — not medical advice.';
+export const ROOM_MAX_RECOMMENDATIONS = 30;
+export const RECOMMENDATION_MAX_TITLE_LENGTH = 100;
+export const RECOMMENDATION_MAX_NOTE_LENGTH = 200;
 
 // ============================================
 // Room Categories/Topics

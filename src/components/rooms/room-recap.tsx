@@ -1,0 +1,173 @@
+'use client';
+
+import Link from 'next/link';
+import {
+    LiveRoom,
+    RoomRecommendation,
+    RoomPoll,
+    RECOMMENDATIONS_LABEL,
+    RECOMMENDATIONS_DISCLAIMER,
+} from '@/types/rooms';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
+import {
+    ChevronLeft,
+    Clock,
+    Users,
+    ShoppingBag,
+    LinkIcon,
+    ExternalLink,
+    ClipboardList,
+    BarChart3,
+    Radio,
+} from 'lucide-react';
+
+interface RoomRecapProps {
+    room: LiveRoom;
+    recommendations: RoomRecommendation[];
+    polls: RoomPoll[];
+    onOpenRecommendation: (rec: RoomRecommendation) => void;
+}
+
+function endedDuration(startedAt?: Date, endedAt?: Date): string {
+    if (!startedAt || !endedAt) return '—';
+    const secs = Math.max(0, Math.floor((endedAt.getTime() - startedAt.getTime()) / 1000));
+    if (secs < 60) return `${secs}s`;
+    if (secs < 3600) return `${Math.floor(secs / 60)}m`;
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    return `${h}h ${m}m`;
+}
+
+function RecapCard({ rec, onOpen }: { rec: RoomRecommendation; onOpen: (r: RoomRecommendation) => void }) {
+    const isProduct = rec.kind === 'product';
+    return (
+        <div className="rounded-xl border p-3 flex gap-3 bg-background">
+            <div className="h-14 w-14 rounded-lg bg-muted overflow-hidden shrink-0 flex items-center justify-center">
+                {rec.thumbnailUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={rec.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+                ) : isProduct ? (
+                    <ShoppingBag className="h-6 w-6 text-muted-foreground" />
+                ) : (
+                    <LinkIcon className="h-6 w-6 text-muted-foreground" />
+                )}
+            </div>
+            <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-medium leading-snug line-clamp-2">{rec.title}</p>
+                    {isProduct && typeof rec.price === 'number' && (
+                        <span className="text-sm font-semibold shrink-0">${rec.price}</span>
+                    )}
+                </div>
+                {rec.note && <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{rec.note}</p>}
+                <div className="flex items-center justify-between gap-2 mt-2">
+                    <span className="text-[10px] text-muted-foreground">by {rec.pinnedByName}</span>
+                    <Button size="sm" variant="secondary" className="h-7 gap-1 text-xs" onClick={() => onOpen(rec)}>
+                        {isProduct ? <ShoppingBag className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
+                        {isProduct ? 'View' : 'Open'}
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+export function RoomRecap({ room, recommendations, polls, onOpenRecommendation }: RoomRecapProps) {
+    const closedPolls = polls;
+
+    return (
+        <div className="max-w-3xl mx-auto py-8 px-4">
+            {/* Header */}
+            <div className="flex items-start gap-3 mb-6">
+                <Link href="/rooms">
+                    <Button variant="ghost" size="icon" className="shrink-0">
+                        <ChevronLeft className="h-5 w-5" />
+                    </Button>
+                </Link>
+                <div className="min-w-0">
+                    <Badge variant="secondary" className="mb-1 gap-1">
+                        <Radio className="h-3 w-3" /> Ended
+                    </Badge>
+                    <h1 className="text-2xl font-bold truncate">{room.title}</h1>
+                    <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-2">
+                        <span className="flex items-center gap-1.5">
+                            <Avatar className="h-5 w-5">
+                                <AvatarImage src={room.hostPhotoURL} />
+                                <AvatarFallback className="text-[10px]">{room.hostName?.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            {room.hostName}
+                        </span>
+                        <span className="flex items-center gap-1">
+                            <Clock className="h-4 w-4" /> {endedDuration(room.startedAt, room.endedAt)}
+                        </span>
+                        <span className="flex items-center gap-1">
+                            <Users className="h-4 w-4" /> {room.peakParticipants || 0} peak
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            {/* Recommendations */}
+            <section className="mb-8">
+                <div className="flex items-center gap-2 mb-3">
+                    <ClipboardList className="h-5 w-5" />
+                    <h2 className="text-lg font-semibold">{RECOMMENDATIONS_LABEL}</h2>
+                    <Badge variant="secondary">{recommendations.length}</Badge>
+                </div>
+                {recommendations.length === 0 ? (
+                    <p className="text-sm text-muted-foreground py-6 text-center rounded-xl border border-dashed">
+                        Nothing was recommended in this podcast.
+                    </p>
+                ) : (
+                    <>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                            {recommendations.map(rec => (
+                                <RecapCard key={rec.id} rec={rec} onOpen={onOpenRecommendation} />
+                            ))}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-2">{RECOMMENDATIONS_DISCLAIMER}</p>
+                    </>
+                )}
+            </section>
+
+            {/* Poll results */}
+            {closedPolls.length > 0 && (
+                <section>
+                    <div className="flex items-center gap-2 mb-3">
+                        <BarChart3 className="h-5 w-5" />
+                        <h2 className="text-lg font-semibold">Polls</h2>
+                        <Badge variant="secondary">{closedPolls.length}</Badge>
+                    </div>
+                    <div className="space-y-4">
+                        {closedPolls.map(poll => {
+                            const total = poll.totalVotes || 0;
+                            return (
+                                <div key={poll.id} className="rounded-xl border p-4">
+                                    <p className="text-sm font-medium mb-2">{poll.question}</p>
+                                    <div className="space-y-1.5">
+                                        {poll.options.map(opt => {
+                                            const pct = total > 0 ? Math.round((opt.votes / total) * 100) : 0;
+                                            return (
+                                                <div key={opt.id} className="relative rounded-lg border px-3 py-1.5 overflow-hidden">
+                                                    <div className="absolute inset-y-0 left-0 bg-muted" style={{ width: `${pct}%` }} />
+                                                    <div className="relative flex items-center justify-between text-sm">
+                                                        <span className="truncate">{opt.text}</span>
+                                                        <span className="text-xs text-muted-foreground shrink-0">{pct}%</span>
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-2">{total} {total === 1 ? 'vote' : 'votes'}</p>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </section>
+            )}
+        </div>
+    );
+}

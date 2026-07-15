@@ -188,6 +188,39 @@ export async function startWhiteboardAction(
     }
 }
 
+/**
+ * Toggle the caller's own camera flag (podcast video tile). Speakers only;
+ * a user may only change their OWN camera state. The video pixels flow over
+ * WebRTC (use-room-media) — this just flips the UI flag everyone reads.
+ */
+export async function setCameraStateAction(
+    roomId: string,
+    userId: string,
+    on: boolean,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        if (!isSpeaker(roomData, userId)) {
+            return { success: false, error: 'Only speakers can turn on their camera' };
+        }
+
+        const updatedSpeakers = (roomData.speakers || []).map((s: any) =>
+            s.userId === userId ? { ...s, isCameraOn: on } : s,
+        );
+        await roomRef.update({ speakers: updatedSpeakers });
+        return { success: true };
+    } catch (error: any) {
+        console.error('[setCameraStateAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 export async function clearStageAction(
     roomId: string,
     userId: string,

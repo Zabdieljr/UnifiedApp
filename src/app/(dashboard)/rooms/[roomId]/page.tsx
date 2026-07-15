@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
-import { useRoomAudio } from '@/hooks/use-room-audio';
+import { useRoomMedia } from '@/hooks/use-room-media';
 import { onSnapshot, doc, collection, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
 import {
     LiveRoom,
@@ -11,6 +11,9 @@ import {
     HandRaise,
     RoomControlsState,
     RoomPoll,
+    RoomRecommendation,
+    PinRecommendationPayload,
+    RECOMMENDATIONS_LABEL,
     ROOM_CATEGORIES,
     formatDuration,
     ModerationReason,
@@ -26,6 +29,9 @@ import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { RoomStage } from '@/components/rooms/room-stage';
 import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
+import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
+import { AddRecommendationDialog } from '@/components/rooms/add-recommendation-dialog';
+import { RoomRecap } from '@/components/rooms/room-recap';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -81,8 +87,16 @@ import {
 import {
     setStagePdfPageAction,
     clearStageAction,
+    startScreenShareAction,
+    setCameraStateAction,
 } from '@/app/actions/room-stage-actions';
-import { BarChart3 } from 'lucide-react';
+import {
+    pinRecommendationAction,
+    editRecommendationAction,
+    unpinRecommendationAction,
+    trackRecommendationClickAction,
+} from '@/app/actions/room-recommendations-actions';
+import { BarChart3, ClipboardList } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Chat message type (re-export from actions for convenience)
@@ -241,6 +255,13 @@ export default function RoomPage() {
     const [handRaises, setHandRaises] = useState<HandRaise[]>([]);
     // UIDs actually producing sound right now (from real Web Audio levels, not faked)
     const [speakingIds, setSpeakingIds] = useState<string[]>([]);
+    // Local outbound video (camera OR screen — one slot) + remote video by peer
+    const [localVideoStream, setLocalVideoStream] = useState<MediaStream | null>(null);
+    const [remoteVideoStreams, setRemoteVideoStreams] = useState<Map<string, MediaStream>>(new Map());
+    const [videoMode, setVideoMode] = useState<'off' | 'camera' | 'screen'>('off');
+    // Track whose 'ended' event (browser "Stop sharing") should tear down the share
+    const screenTrackRef = useRef<MediaStreamTrack | null>(null);
+    const localVideoTrack = useMemo(() => localVideoStream?.getVideoTracks()[0] ?? null, [localVideoStream]);
 
     // Control states
     const [controls, setControls] = useState<RoomControlsState>({
@@ -252,18 +273,25 @@ export default function RoomPage() {
         showParticipants: false,
         showChat: false,
         showPolls: false,
+        showRecommendations: false,
     });
 
     // Live polls
     const [polls, setPolls] = useState<RoomPoll[]>([]);
     const [showCreatePoll, setShowCreatePoll] = useState(false);
     const activePollCount = useMemo(() => polls.filter(p => p.status === 'open').length, [polls]);
+
+    // Recommendations board
+    const [recommendations, setRecommendations] = useState<RoomRecommendation[]>([]);
+    const [showAddRecommendation, setShowAddRecommendation] = useState(false);
     // Determine user role in room
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
     const isHost = room?.hostId === currentUserId;
     const isModerator = !isHost && (room?.coHosts?.includes(currentUserId) ?? false);
     const moderatorIds = room?.coHosts ?? [];
+    // Ended rooms render a read-only recap — the live media mesh stays inert
+    const roomEnded = room?.status === 'ended' || room?.status === 'cancelled';
 
     // Derived participant ID lists for WebRTC
     const speakerIds = useMemo(() => (room?.speakers ?? []).map(s => s.userId), [room?.speakers]);
@@ -272,16 +300,19 @@ export default function RoomPage() {
         ...(room?.listeners ?? []).map(l => l.userId),
     ], [room?.speakers, room?.listeners]);
 
-    // WebRTC audio — manages peer connections, mic, and remote playback
-    useRoomAudio({
+    // WebRTC media — peer connections, mic, remote audio playback, and video pipe.
+    // For an ended room (recap view) everything is forced inert: no mic, no peers.
+    useRoomMedia({
         roomId,
         userId: currentUserId,
-        isSpeaker,
-        speakerIds,
-        allParticipantIds,
+        isSpeaker: isSpeaker && !roomEnded,
+        speakerIds: roomEnded ? [] : speakerIds,
+        allParticipantIds: roomEnded ? [] : allParticipantIds,
         isMuted: controls.isMuted,
         isDeafened: controls.isDeafened,
+        localVideoTrack,
         onSpeakingChange: setSpeakingIds,
+        onRemoteVideoChange: setRemoteVideoStreams,
     });
 
     // Speakers with REAL speaking state (a muted speaker never counts as speaking)
@@ -292,6 +323,23 @@ export default function RoomPage() {
         })),
         [room?.speakers, speakingIds],
     );
+
+    // Camera video streams for speakers with their camera on (self uses the local
+    // capture; others use the remote stream). Screen-sharers aren't included here —
+    // their video goes on the stage, not a tile.
+    const speakerVideoStreams = useMemo(() => {
+        const m = new Map<string, MediaStream>();
+        for (const s of room?.speakers ?? []) {
+            if (!s.isCameraOn) continue;
+            if (s.userId === currentUserId) {
+                if (videoMode === 'camera' && localVideoStream) m.set(s.userId, localVideoStream);
+            } else {
+                const rs = remoteVideoStreams.get(s.userId);
+                if (rs) m.set(s.userId, rs);
+            }
+        }
+        return m;
+    }, [room?.speakers, remoteVideoStreams, localVideoStream, videoMode, currentUserId]);
 
     // Dialog states
     const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -428,10 +476,43 @@ export default function RoomPage() {
             console.error('[RoomPage] Polls snapshot error:', error);
         });
 
+        // Real-time recommendations board subscription
+        const recsQuery = query(
+            collection(firestore, 'rooms', roomId, 'recommendations'),
+            orderBy('pinnedAt', 'desc'),
+            firestoreLimit(50)
+        );
+        const unsubRecs = onSnapshot(recsQuery, (snap) => {
+            const loaded: RoomRecommendation[] = snap.docs.map(docSnap => {
+                const d = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    roomId,
+                    roomTitle: d.roomTitle || '',
+                    kind: d.kind,
+                    title: d.title,
+                    thumbnailUrl: d.thumbnailUrl,
+                    note: d.note,
+                    productId: d.productId,
+                    price: d.price,
+                    url: d.url,
+                    pinnedBy: d.pinnedBy,
+                    pinnedByName: d.pinnedByName,
+                    pinnedByRole: d.pinnedByRole,
+                    pinnedAt: ts(d.pinnedAt) || new Date(),
+                    clickCount: d.clickCount || 0,
+                };
+            });
+            setRecommendations(loaded);
+        }, (error) => {
+            console.error('[RoomPage] Recommendations snapshot error:', error);
+        });
+
         return () => {
             unsubRoom();
             unsubChat();
             unsubPolls();
+            unsubRecs();
         };
     }, [roomId, user?.uid, firestore, toast]);
 
@@ -669,6 +750,43 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast]);
 
+    // ── Recommendations board handlers ────────────────────────
+    const handlePinRecommendation = useCallback(async (payload: PinRecommendationPayload) => {
+        if (!user?.uid) return;
+        const result = await pinRecommendationAction(roomId, user.uid, payload);
+        if (!result.success) {
+            toast({ title: 'Could not add', description: result.error, variant: 'destructive' });
+            throw new Error(result.error); // keep the dialog open on failure
+        }
+        toast({ title: 'Pinned to the board', duration: 2000 });
+    }, [roomId, user?.uid, toast]);
+
+    const handleEditRecommendation = useCallback(async (recId: string, patch: { title?: string; url?: string; note?: string }) => {
+        if (!user?.uid) return;
+        const result = await editRecommendationAction(roomId, recId, user.uid, patch);
+        if (!result.success) {
+            toast({ title: 'Could not update', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleRemoveRecommendation = useCallback(async (recId: string) => {
+        if (!user?.uid) return;
+        const result = await unpinRecommendationAction(roomId, recId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not remove', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleOpenRecommendation = useCallback((rec: RoomRecommendation) => {
+        trackRecommendationClickAction(roomId, rec.id).catch(() => {});
+        if (rec.url.startsWith('/')) {
+            router.push(rec.url); // internal shop product
+        } else {
+            const ok = window.confirm(`This opens an external link in a new tab:\n${rec.url}`);
+            if (ok) window.open(rec.url, '_blank', 'noopener,noreferrer');
+        }
+    }, [roomId, router]);
+
     // ── Shared stage (PDF / screen) handlers ──────────────────
     const handleStagePageChange = useCallback(async (page: number) => {
         if (!user?.uid) return;
@@ -678,13 +796,109 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast]);
 
+    // Stop any local outbound video (camera/screen) without clearing the stage.
+    // Detaches the 'ended' handler first so it doesn't re-trigger a stage clear.
+    const stopLocalVideo = useCallback(() => {
+        if (screenTrackRef.current) screenTrackRef.current.onended = null;
+        screenTrackRef.current = null;
+        setLocalVideoStream(prev => {
+            prev?.getTracks().forEach(t => t.stop());
+            return null;
+        });
+    }, []);
+
+    const handleShareScreen = useCallback(async () => {
+        if (!user?.uid) return;
+        let media: MediaStream;
+        try {
+            media = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        } catch {
+            return; // user dismissed the picker
+        }
+        const track = media.getVideoTracks()[0];
+        if (!track) {
+            media.getTracks().forEach(t => t.stop());
+            return;
+        }
+
+        stopLocalVideo(); // replace any prior camera/screen (one video slot)
+        if (videoMode === 'camera') setCameraStateAction(roomId, user.uid, false).catch(() => {});
+        setLocalVideoStream(media);
+        setVideoMode('screen');
+        screenTrackRef.current = track;
+        // Native browser "Stop sharing" → tear the stage down cleanly
+        track.onended = () => {
+            screenTrackRef.current = null;
+            setLocalVideoStream(prev => { prev?.getTracks().forEach(t => t.stop()); return null; });
+            setVideoMode('off');
+            clearStageAction(roomId, user.uid!).catch(() => {});
+        };
+
+        const result = await startScreenShareAction(roomId, user.uid);
+        if (!result.success) {
+            track.onended = null;
+            media.getTracks().forEach(t => t.stop());
+            screenTrackRef.current = null;
+            setLocalVideoStream(null);
+            setVideoMode('off');
+            toast({ title: 'Could not share screen', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode]);
+
+    // Stop presenting entirely (video + stage)
     const handleStopStage = useCallback(async () => {
         if (!user?.uid) return;
+        stopLocalVideo();
+        setVideoMode('off');
         const result = await clearStageAction(roomId, user.uid);
         if (!result.success) {
             toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, stopLocalVideo]);
+
+    // Toggle the local camera (podcast video tile). Mutually exclusive with screen share.
+    const handleToggleCamera = useCallback(async () => {
+        if (!user?.uid) return;
+
+        if (videoMode === 'camera') {
+            stopLocalVideo();
+            setVideoMode('off');
+            setCameraStateAction(roomId, user.uid, false).catch(() => {});
+            return;
+        }
+
+        // If currently screen-sharing, stop that first (frees the single video slot + clears the stage)
+        if (videoMode === 'screen') {
+            await handleStopStage();
+        }
+
+        let media: MediaStream;
+        try {
+            media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch {
+            toast({ title: 'Camera unavailable', description: 'Allow camera access to turn on video.', variant: 'destructive' });
+            return;
+        }
+        stopLocalVideo();
+        setLocalVideoStream(media);
+        setVideoMode('camera');
+        const result = await setCameraStateAction(roomId, user.uid, true);
+        if (!result.success) {
+            media.getTracks().forEach(t => t.stop());
+            setLocalVideoStream(null);
+            setVideoMode('off');
+            toast({ title: 'Could not turn on camera', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage]);
+
+    // If demoted from speaker, drop any outbound video (listeners send nothing)
+    useEffect(() => {
+        if (!isSpeaker && videoMode !== 'off') {
+            stopLocalVideo();
+            setVideoMode('off');
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isSpeaker]);
 
     if (isLoading) {
         return (
@@ -717,11 +931,32 @@ export default function RoomPage() {
         );
     }
 
+    // Ended room → read-only recap (recommendations + poll results + stats)
+    if (roomEnded) {
+        return (
+            <RoleBasedGuard feature="Rooms">
+                <div className="min-h-[calc(100vh-4rem)]">
+                    <RoomRecap
+                        room={room}
+                        recommendations={recommendations}
+                        polls={polls}
+                        onOpenRecommendation={handleOpenRecommendation}
+                    />
+                </div>
+            </RoleBasedGuard>
+        );
+    }
+
     // Shared-stage derived state
     const stage = room.stage;
     const isStageActive = !!stage && stage.kind !== 'none';
     const isPresenting = isStageActive && stage!.ownerId === currentUserId;
     const canControlStage = isHost || isModerator || isPresenting;
+    // The video stream to show for a screen share: our own local capture if we
+    // are the presenter, otherwise the presenter's remote stream.
+    const stageScreenStream = stage?.kind === 'screen'
+        ? (stage.ownerId === currentUserId ? localVideoStream : (remoteVideoStreams.get(stage.ownerId) ?? null))
+        : null;
 
     return (
         <RoleBasedGuard feature="Rooms">
@@ -758,6 +993,7 @@ export default function RoomPage() {
                             <RoomStage
                                 stage={stage}
                                 canControl={canControlStage}
+                                screenStream={stageScreenStream}
                                 onPageChange={handleStagePageChange}
                                 onStopSharing={handleStopStage}
                             />
@@ -767,6 +1003,7 @@ export default function RoomPage() {
                         <ParticipantGrid
                             speakers={speakersWithLiveState}
                             listeners={room.listeners}
+                            videoStreams={speakerVideoStreams}
                             handRaises={handRaises}
                             isHost={isHost}
                             isModerator={isModerator}
@@ -796,12 +1033,23 @@ export default function RoomPage() {
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
                     onTogglePolls={() => setControls(prev => ({ ...prev, showPolls: !prev.showPolls }))}
+                    onToggleRecommendations={() => setControls(prev => ({ ...prev, showRecommendations: !prev.showRecommendations }))}
+                    onToggleCamera={handleToggleCamera}
                     onShare={handleShare}
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
                     activePollCount={activePollCount}
+                    recommendationCount={recommendations.length}
+                    isCameraOn={videoMode === 'camera'}
                     presentControl={isSpeaker ? (
-                        <PresentControl roomId={roomId} userId={currentUserId} isPresenting={isPresenting} />
+                        <PresentControl
+                            roomId={roomId}
+                            userId={currentUserId}
+                            isPresenting={isPresenting}
+                            onShareScreen={handleShareScreen}
+                            onStopSharing={handleStopStage}
+                            onBeforeStart={stopLocalVideo}
+                        />
                     ) : undefined}
                 />
 
@@ -925,6 +1173,35 @@ export default function RoomPage() {
                     open={showCreatePoll}
                     onOpenChange={setShowCreatePoll}
                     onCreate={handleCreatePoll}
+                />
+
+                {/* Recommendations Board — its own standalone surface */}
+                <Sheet open={controls.showRecommendations} onOpenChange={(open) => setControls(prev => ({ ...prev, showRecommendations: open }))}>
+                    <SheetContent side="right" className="w-96 max-w-full p-0">
+                        <SheetHeader className="p-4 border-b">
+                            <SheetTitle className="flex items-center gap-2">
+                                <ClipboardList className="h-5 w-5" />
+                                {RECOMMENDATIONS_LABEL}
+                            </SheetTitle>
+                        </SheetHeader>
+                        <RoomRecommendationsPanel
+                            recommendations={recommendations}
+                            canManage={isHost || isModerator}
+                            onAddClick={() => setShowAddRecommendation(true)}
+                            onOpen={handleOpenRecommendation}
+                            onRemove={handleRemoveRecommendation}
+                            onEdit={handleEditRecommendation}
+                        />
+                    </SheetContent>
+                </Sheet>
+
+                {/* Add Recommendation Dialog */}
+                <AddRecommendationDialog
+                    open={showAddRecommendation}
+                    onOpenChange={setShowAddRecommendation}
+                    roomId={roomId}
+                    userId={currentUserId}
+                    onPin={handlePinRecommendation}
                 />
 
                 {/* Invite Users Dialog */}
