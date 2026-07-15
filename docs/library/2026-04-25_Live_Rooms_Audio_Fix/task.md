@@ -55,10 +55,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - [ ] (Follow-up) Persist a snapshot / wipe RTDB strokes when the board is closed or the room ends;
       RTDB security rules for `rooms/{id}/whiteboard`.
 
-## Phase 5 — Podcast video  *(next)*
-- [ ] Camera toggle for speakers/collaborators in `RoomControls`.
-- [ ] Video tiles in `ParticipantGrid` (avatar fallback when camera off).
-- [ ] Stage-view vs. podcast-grid layout switch.
+## Phase 5 — Podcast video  *(done)*
+- [x] Camera toggle for speakers in `RoomControls`; `RoomParticipant.isCameraOn` +
+      `setCameraStateAction`. Camera and screen share are mutually exclusive (one video slot).
+- [x] Video tiles in `ParticipantGrid`: a speaker's camera renders inside their (circular) avatar,
+      self-view mirrored; avatar shows when camera off. Streams routed via `speakerVideoStreams`.
+- [x] Demotion drops outbound video; switching to screen/PDF/whiteboard frees the camera slot.
+- [ ] (Follow-up) Optional dedicated grid/"podcast" layout switch (tiles currently reuse the
+      circular speaker stage).
 
 ## Phase 6 — Hardening & docs  *(final)*
 - [ ] Optional recording.

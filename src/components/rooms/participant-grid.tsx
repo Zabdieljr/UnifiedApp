@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { RoomParticipant, HandRaise, ROOM_REACTIONS } from '@/types/rooms';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,8 @@ import { cn } from '@/lib/utils';
 interface ParticipantGridProps {
     speakers: RoomParticipant[];
     listeners: RoomParticipant[];
+    /** userId → live camera stream for speakers whose camera is on */
+    videoStreams?: Map<string, MediaStream>;
     handRaises: HandRaise[];
     isHost: boolean;
     isModerator?: boolean;
@@ -52,6 +54,27 @@ interface ParticipantGridProps {
 }
 
 // ── Speaker avatar with controls ───────────────────────────────────────────
+function SpeakerVideo({ stream, isCurrentUser }: { stream: MediaStream; isCurrentUser: boolean }) {
+    const ref = useRef<HTMLVideoElement>(null);
+    useEffect(() => {
+        const el = ref.current;
+        if (el && el.srcObject !== stream) {
+            el.srcObject = stream;
+            el.play().catch(() => {});
+        }
+    }, [stream]);
+    return (
+        <video
+            ref={ref}
+            autoPlay
+            playsInline
+            muted
+            // Mirror the local user's own camera like every video app does
+            className={cn('h-full w-full rounded-full object-cover', isCurrentUser && 'scale-x-[-1]')}
+        />
+    );
+}
+
 function SpeakerAvatar({
     participant,
     size = 'lg',
@@ -61,6 +84,7 @@ function SpeakerAvatar({
     isParticipantModerator = false,
     isParticipantHost = false,
     canModerate = false,  // isHost || isModerator
+    videoStream = null,
     onMute,
     onDemote,
     onRemove,
@@ -75,6 +99,7 @@ function SpeakerAvatar({
     isParticipantModerator?: boolean;
     isParticipantHost?: boolean;
     canModerate?: boolean;
+    videoStream?: MediaStream | null;
     onMute?: (mute: boolean) => void;
     onDemote?: () => void;
     onRemove?: () => void;
@@ -123,6 +148,11 @@ function SpeakerAvatar({
                     <AvatarFallback className="bg-gradient-to-br from-violet-500 to-purple-600 text-white text-lg">
                         {getInitials(participant.displayName)}
                     </AvatarFallback>
+                    {videoStream && (
+                        <div className="absolute inset-0 z-10">
+                            <SpeakerVideo stream={videoStream} isCurrentUser={isCurrentUser} />
+                        </div>
+                    )}
                 </Avatar>
 
                 {/* Mic indicator */}
@@ -256,6 +286,7 @@ function SpeakerAvatar({
 function SpeakerStage({
     speakers,
     currentUserId,
+    videoStreams,
     isHost = false,
     isModerator = false,
     moderatorIds = [],
@@ -268,6 +299,7 @@ function SpeakerStage({
 }: {
     speakers: RoomParticipant[];
     currentUserId?: string;
+    videoStreams?: Map<string, MediaStream>;
     isHost?: boolean;
     isModerator?: boolean;
     moderatorIds?: string[];
@@ -350,6 +382,7 @@ function SpeakerStage({
                                 isParticipantModerator={isParticipantModerator}
                                 isParticipantHost={speaker.isHost}
                                 canModerate={canModerate}
+                                videoStream={videoStreams?.get(speaker.userId) ?? null}
                                 onMute={onMuteParticipant ? (mute) => onMuteParticipant(speaker.userId, mute) : undefined}
                                 onDemote={onDemoteToListener ? () => onDemoteToListener(speaker.userId) : undefined}
                                 onRemove={onRemoveParticipant ? () => onRemoveParticipant(speaker.userId) : undefined}
@@ -489,6 +522,7 @@ function ListenerSection({
 export function ParticipantGrid({
     speakers,
     listeners,
+    videoStreams,
     handRaises,
     isHost,
     isModerator = false,
@@ -510,6 +544,7 @@ export function ParticipantGrid({
             <SpeakerStage
                 speakers={speakers}
                 currentUserId={currentUserId}
+                videoStreams={videoStreams}
                 isHost={isHost}
                 isModerator={isModerator}
                 moderatorIds={moderatorIds}

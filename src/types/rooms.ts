@@ -45,6 +45,8 @@ export interface RoomParticipant {
     joinedAt: Date;
     isHost: boolean;
     badges?: string[];
+    /** True when this speaker has their camera on (podcast/panel video tile) */
+    isCameraOn?: boolean;
 }
 
 /**

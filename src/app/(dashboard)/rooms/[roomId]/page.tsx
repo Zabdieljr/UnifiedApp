@@ -82,6 +82,7 @@ import {
     setStagePdfPageAction,
     clearStageAction,
     startScreenShareAction,
+    setCameraStateAction,
 } from '@/app/actions/room-stage-actions';
 import { BarChart3 } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
@@ -242,9 +243,10 @@ export default function RoomPage() {
     const [handRaises, setHandRaises] = useState<HandRaise[]>([]);
     // UIDs actually producing sound right now (from real Web Audio levels, not faked)
     const [speakingIds, setSpeakingIds] = useState<string[]>([]);
-    // Local outbound video (camera or screen) + remote video streams by peer
+    // Local outbound video (camera OR screen — one slot) + remote video by peer
     const [localVideoStream, setLocalVideoStream] = useState<MediaStream | null>(null);
     const [remoteVideoStreams, setRemoteVideoStreams] = useState<Map<string, MediaStream>>(new Map());
+    const [videoMode, setVideoMode] = useState<'off' | 'camera' | 'screen'>('off');
     // Track whose 'ended' event (browser "Stop sharing") should tear down the share
     const screenTrackRef = useRef<MediaStreamTrack | null>(null);
     const localVideoTrack = useMemo(() => localVideoStream?.getVideoTracks()[0] ?? null, [localVideoStream]);
@@ -301,6 +303,23 @@ export default function RoomPage() {
         })),
         [room?.speakers, speakingIds],
     );
+
+    // Camera video streams for speakers with their camera on (self uses the local
+    // capture; others use the remote stream). Screen-sharers aren't included here —
+    // their video goes on the stage, not a tile.
+    const speakerVideoStreams = useMemo(() => {
+        const m = new Map<string, MediaStream>();
+        for (const s of room?.speakers ?? []) {
+            if (!s.isCameraOn) continue;
+            if (s.userId === currentUserId) {
+                if (videoMode === 'camera' && localVideoStream) m.set(s.userId, localVideoStream);
+            } else {
+                const rs = remoteVideoStreams.get(s.userId);
+                if (rs) m.set(s.userId, rs);
+            }
+        }
+        return m;
+    }, [room?.speakers, remoteVideoStreams, localVideoStream, videoMode, currentUserId]);
 
     // Dialog states
     const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -712,13 +731,16 @@ export default function RoomPage() {
             return;
         }
 
-        stopLocalVideo(); // replace any prior share
+        stopLocalVideo(); // replace any prior camera/screen (one video slot)
+        if (videoMode === 'camera') setCameraStateAction(roomId, user.uid, false).catch(() => {});
         setLocalVideoStream(media);
+        setVideoMode('screen');
         screenTrackRef.current = track;
         // Native browser "Stop sharing" → tear the stage down cleanly
         track.onended = () => {
             screenTrackRef.current = null;
             setLocalVideoStream(prev => { prev?.getTracks().forEach(t => t.stop()); return null; });
+            setVideoMode('off');
             clearStageAction(roomId, user.uid!).catch(() => {});
         };
 
@@ -728,19 +750,65 @@ export default function RoomPage() {
             media.getTracks().forEach(t => t.stop());
             screenTrackRef.current = null;
             setLocalVideoStream(null);
+            setVideoMode('off');
             toast({ title: 'Could not share screen', description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, stopLocalVideo]);
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode]);
 
     // Stop presenting entirely (video + stage)
     const handleStopStage = useCallback(async () => {
         if (!user?.uid) return;
         stopLocalVideo();
+        setVideoMode('off');
         const result = await clearStageAction(roomId, user.uid);
         if (!result.success) {
             toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
         }
     }, [roomId, user?.uid, toast, stopLocalVideo]);
+
+    // Toggle the local camera (podcast video tile). Mutually exclusive with screen share.
+    const handleToggleCamera = useCallback(async () => {
+        if (!user?.uid) return;
+
+        if (videoMode === 'camera') {
+            stopLocalVideo();
+            setVideoMode('off');
+            setCameraStateAction(roomId, user.uid, false).catch(() => {});
+            return;
+        }
+
+        // If currently screen-sharing, stop that first (frees the single video slot + clears the stage)
+        if (videoMode === 'screen') {
+            await handleStopStage();
+        }
+
+        let media: MediaStream;
+        try {
+            media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        } catch {
+            toast({ title: 'Camera unavailable', description: 'Allow camera access to turn on video.', variant: 'destructive' });
+            return;
+        }
+        stopLocalVideo();
+        setLocalVideoStream(media);
+        setVideoMode('camera');
+        const result = await setCameraStateAction(roomId, user.uid, true);
+        if (!result.success) {
+            media.getTracks().forEach(t => t.stop());
+            setLocalVideoStream(null);
+            setVideoMode('off');
+            toast({ title: 'Could not turn on camera', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage]);
+
+    // If demoted from speaker, drop any outbound video (listeners send nothing)
+    useEffect(() => {
+        if (!isSpeaker && videoMode !== 'off') {
+            stopLocalVideo();
+            setVideoMode('off');
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isSpeaker]);
 
     if (isLoading) {
         return (
@@ -829,6 +897,7 @@ export default function RoomPage() {
                         <ParticipantGrid
                             speakers={speakersWithLiveState}
                             listeners={room.listeners}
+                            videoStreams={speakerVideoStreams}
                             handRaises={handRaises}
                             isHost={isHost}
                             isModerator={isModerator}
@@ -858,10 +927,12 @@ export default function RoomPage() {
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
                     onTogglePolls={() => setControls(prev => ({ ...prev, showPolls: !prev.showPolls }))}
+                    onToggleCamera={handleToggleCamera}
                     onShare={handleShare}
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
                     activePollCount={activePollCount}
+                    isCameraOn={videoMode === 'camera'}
                     presentControl={isSpeaker ? (
                         <PresentControl
                             roomId={roomId}
