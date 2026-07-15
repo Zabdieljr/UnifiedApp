@@ -13,13 +13,10 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { MonitorUp, FileText, Loader2, X, Palette, ScreenShare } from 'lucide-react';
+import { MonitorUp, FileText, Loader2, X, ScreenShare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { STAGE_PDF_MAX_SIZE_MB } from '@/types/rooms';
-import {
-    startPdfShareAction,
-    startWhiteboardAction,
-} from '@/app/actions/room-stage-actions';
+import { startPdfShareAction } from '@/app/actions/room-stage-actions';
 
 interface PresentControlProps {
     roomId: string;
@@ -87,19 +84,15 @@ export function PresentControl({
             }
         } catch (err: any) {
             console.error('[PresentControl] Upload error:', err);
-            toast({ title: 'Upload failed', description: 'Could not upload the PDF.', variant: 'destructive' });
+            toast({
+                title: 'Upload failed',
+                description: err?.code === 'storage/unauthorized'
+                    ? 'Storage permission denied — deploy the updated storage.rules.'
+                    : `Could not upload the PDF${err?.code ? ` (${err.code})` : ''}.`,
+                variant: 'destructive',
+            });
         } finally {
             setUploading(false);
-        }
-    };
-
-    const handleWhiteboard = async () => {
-        onBeforeStart?.(); // drop any active screen capture before switching
-        const result = await startWhiteboardAction(roomId, userId);
-        if (!result.success) {
-            toast({ title: 'Could not open whiteboard', description: result.error, variant: 'destructive' });
-        } else {
-            toast({ title: 'Whiteboard opened', duration: 2000 });
         }
     };
 
@@ -148,10 +141,6 @@ export function PresentControl({
                     <DropdownMenuItem onClick={handlePickPdf}>
                         <FileText className="h-4 w-4 mr-2" />
                         Share a PDF
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={handleWhiteboard}>
-                        <Palette className="h-4 w-4 mr-2" />
-                        Open whiteboard
                     </DropdownMenuItem>
                     {isPresenting && (
                         <>

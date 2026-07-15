@@ -50,6 +50,18 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - [ ] (Easy add) Drop `<PresenterRecommendations userId={profileId} />` onto the public profile
       (`/users/{id}`) for the presenter-profile surface.
 
+## Room Board (bulletin) + fixes  *(done)*
+- [x] **Fix PDF/thumbnail uploads:** `storage.rules` had no `rooms/**` write rule (default-deny) →
+      "Upload failed". Added `match /rooms/{roomId}/{allPaths=**} { allow write: if auth }`.
+      **Deploy required:** `firebase deploy --only storage`.
+- [x] **Whiteboard = its own control-bar button** (`Palette`), pulled out of the Present menu; opening
+      it keeps your camera tile on (only a screen share shares the single video slot).
+- [x] **Shared-files history:** `startPdfShareAction` logs to `rooms/{id}/files`; Firestore read rule
+      added; streamed to the client.
+- [x] **`room-board.tsx` — left bulletin board** (desktop `lg:` rail): glanceable modules for On-stage,
+      Recommendations (+ inline add), Polls, Files, and latest Chat; each opens its full panel. One
+      accent per module, live pulse, subtle motion.
+
 ## Phase 4 — Engagement
 - [ ] `trackRecommendationClickAction` (increment `clickCount`); call on card Open.
 - [ ] Small "top recommendations" summary (per room and/or per presenter).

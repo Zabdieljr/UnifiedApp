@@ -21,6 +21,7 @@ import {
     Video,
     VideoOff,
     ClipboardList,
+    Palette,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,7 @@ interface RoomControlsProps {
     onToggleChat: () => void;
     onTogglePolls?: () => void;
     onToggleRecommendations?: () => void;
+    onOpenWhiteboard?: () => void;
     onToggleCamera?: () => void;
     onShare?: () => void;
     participantCount: number;
@@ -129,6 +131,7 @@ export function RoomControls({
     onToggleChat,
     onTogglePolls,
     onToggleRecommendations,
+    onOpenWhiteboard,
     onToggleCamera,
     onShare,
     participantCount,
@@ -349,6 +352,25 @@ export function RoomControls({
 
                     {/* Present (screen / PDF) — speakers only */}
                     {presentControl}
+
+                    {/* Whiteboard — speakers only, its own button */}
+                    {onOpenWhiteboard && (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={onOpenWhiteboard}
+                                        className="h-10 w-10 rounded-xl"
+                                    >
+                                        <Palette className="h-5 w-5" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Whiteboard</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    )}
 
                     {/* Polls */}
                     {onTogglePolls && (

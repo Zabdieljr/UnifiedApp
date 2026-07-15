@@ -71,6 +71,16 @@ export async function startPdfShareAction(
         };
 
         await roomRef.update({ stage });
+
+        // Log to the room's shared-files history (fire-and-forget; never fail the share)
+        roomRef.collection('files').add({
+            name: pdfName || 'Document',
+            url: pdfUrl,
+            uploadedBy: userId,
+            uploadedByName: presenterName(roomData, userId),
+            uploadedAt: new Date(),
+        }).catch(() => {});
+
         revalidatePath(`/rooms/${roomId}`);
         return { success: true };
     } catch (error: any) {
