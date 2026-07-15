@@ -10,11 +10,19 @@ import { adminDb } from '@/firebase/admin';
 import {
     RoomRecommendation,
     PinRecommendationPayload,
+    PresenterPodcastRecommendations,
     ROOM_MAX_RECOMMENDATIONS,
     RECOMMENDATION_MAX_TITLE_LENGTH,
     RECOMMENDATION_MAX_NOTE_LENGTH,
 } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
+
+function toDate(ts: any): Date {
+    if (ts?.toDate) return ts.toDate();
+    if (ts instanceof Date) return ts;
+    if (ts?._seconds) return new Date(ts._seconds * 1000);
+    return new Date();
+}
 
 /** Host or assigned moderator (coHost) may manage the board. */
 function isAuthorizedModerator(roomData: FirebaseFirestore.DocumentData, callerId: string): boolean {
@@ -188,6 +196,66 @@ export async function unpinRecommendationAction(
     } catch (error: any) {
         console.error('[unpinRecommendationAction] Error:', error);
         return { success: false, error: error.message };
+    }
+}
+
+/**
+ * Roll-up: every recommendation a given person has pinned, across ALL their
+ * podcasts, grouped by room (newest first). Runs server-side (Admin SDK) via a
+ * collection-group query — needs the `recommendations` (pinnedBy, pinnedAt desc)
+ * COLLECTION_GROUP index (see firestore.indexes.json).
+ */
+export async function getPresenterRecommendationsAction(
+    presenterUserId: string,
+): Promise<PresenterPodcastRecommendations[]> {
+    if (!presenterUserId) return [];
+    try {
+        const snap = await adminDb
+            .collectionGroup('recommendations')
+            .where('pinnedBy', '==', presenterUserId)
+            .orderBy('pinnedAt', 'desc')
+            .limit(200)
+            .get();
+
+        const groups = new Map<string, PresenterPodcastRecommendations>();
+        for (const doc of snap.docs) {
+            const d = doc.data();
+            const pinnedAt = toDate(d.pinnedAt);
+            const item: RoomRecommendation = {
+                id: doc.id,
+                roomId: d.roomId,
+                roomTitle: d.roomTitle || '',
+                kind: d.kind,
+                title: d.title,
+                thumbnailUrl: d.thumbnailUrl,
+                note: d.note,
+                productId: d.productId,
+                price: d.price,
+                url: d.url,
+                pinnedBy: d.pinnedBy,
+                pinnedByName: d.pinnedByName,
+                pinnedByRole: d.pinnedByRole,
+                pinnedAt,
+                clickCount: d.clickCount || 0,
+            };
+            const g = groups.get(item.roomId);
+            if (g) {
+                g.items.push(item);
+                if (pinnedAt > g.latestAt) g.latestAt = pinnedAt;
+            } else {
+                groups.set(item.roomId, {
+                    roomId: item.roomId,
+                    roomTitle: item.roomTitle,
+                    latestAt: pinnedAt,
+                    items: [item],
+                });
+            }
+        }
+
+        return Array.from(groups.values()).sort((a, b) => b.latestAt.getTime() - a.latestAt.getTime());
+    } catch (error: any) {
+        console.error('[getPresenterRecommendationsAction] Error:', error);
+        return [];
     }
 }
 

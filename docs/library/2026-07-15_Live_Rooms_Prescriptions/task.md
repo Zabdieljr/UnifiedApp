@@ -38,9 +38,17 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - [x] **"Past"** tab + ended-rooms `onSnapshot` in `rooms/page.tsx` (recap cards → recap view, newest
       first; single `where` + client sort avoids a composite index).
 
-## Phase 3 — Presenter roll-up
-- [ ] `getPresenterRecommendationsAction(userId)` — collection-group query grouped by room.
-- [ ] Roll-up section ("Recommended in podcasts") on the presenter profile and/or a "My Podcasts" view.
+## Phase 3 — Presenter roll-up  *(done)*
+- [x] `getPresenterRecommendationsAction(userId)` — collection-group query (`pinnedBy == user`,
+      `pinnedAt desc`), grouped by room, newest first. Runs via Admin SDK (no client CG read rule).
+- [x] `firestore.indexes.json`: COLLECTION_GROUP index `recommendations (pinnedBy asc, pinnedAt desc)`.
+      **Must be deployed** (`firebase deploy --only firestore:indexes`) for the roll-up to populate;
+      until then the action fails gracefully and returns empty.
+- [x] `presenter-recommendations.tsx` (reusable): grouped-by-podcast cards linking to each recap,
+      click-through open (product → in-app, link → new tab w/ confirm).
+- [x] Surfaced as **"Recommendations you've shared"** in the rooms lobby **Past** tab ("My Podcasts").
+- [ ] (Easy add) Drop `<PresenterRecommendations userId={profileId} />` onto the public profile
+      (`/users/{id}`) for the presenter-profile surface.
 
 ## Phase 4 — Engagement
 - [ ] `trackRecommendationClickAction` (increment `clickCount`); call on card Open.

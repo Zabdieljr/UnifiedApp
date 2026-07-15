@@ -364,6 +364,17 @@ export interface RoomRecommendation {
 }
 
 /**
+ * One podcast's worth of a presenter's recommendations, for the cross-room roll-up
+ * ("everything this person recommended across all their podcasts").
+ */
+export interface PresenterPodcastRecommendations {
+    roomId: string;
+    roomTitle: string;
+    latestAt: Date;
+    items: RoomRecommendation[];
+}
+
+/**
  * Public-facing label. Internal codename is "prescriptions", but a medical-sounding
  * label carries compliance risk for a wellness brand — change the wording HERE only.
  */

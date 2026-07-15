@@ -6,6 +6,7 @@ import { useUser, db } from '@/firebase';
 import { collection, query, where, onSnapshot, limit as fsLimit } from 'firebase/firestore';
 import { LiveRoom, RoomParticipant, ROOM_CATEGORIES, CreateRoomData } from '@/types/rooms';
 import { RoomCard } from '@/components/rooms/room-card';
+import { PresenterRecommendations } from '@/components/rooms/presenter-recommendations';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -473,7 +474,15 @@ export default function RoomsLobbyPage() {
 
                 {/* Rooms Grid */}
                 {activeTab === 'past' ? (
-                    (() => {
+                    <div className="space-y-6">
+                        {user?.uid && (
+                            <PresenterRecommendations
+                                userId={user.uid}
+                                title="Recommendations you've shared"
+                                hideWhenEmpty
+                            />
+                        )}
+                        {(() => {
                         const q = searchQuery.trim().toLowerCase();
                         const past = q
                             ? pastRooms.filter(r => r.title?.toLowerCase().includes(q) || r.hostName?.toLowerCase().includes(q))
@@ -518,7 +527,8 @@ export default function RoomsLobbyPage() {
                                 ))}
                             </div>
                         );
-                    })()
+                        })()}
+                    </div>
                 ) : isLoading ? (
                     <div className="grid gap-6 md:grid-cols-2">
                         {Array.from({ length: 4 }).map((_, i) => (
