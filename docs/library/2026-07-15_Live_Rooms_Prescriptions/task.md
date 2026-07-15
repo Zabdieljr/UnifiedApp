@@ -61,6 +61,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
 - [x] **`room-board.tsx` — left bulletin board** (desktop `lg:` rail): glanceable modules for On-stage,
       Recommendations (+ inline add), Polls, Files, and latest Chat; each opens its full panel. One
       accent per module, live pulse, subtle motion.
+- [x] **File CRUD on the board:** host/moderators get **Present** (`presentFileAction`, re-stages a PDF
+      without a duplicate history entry) + **Delete** (`deleteFileAction`) per file; listeners view only.
+- [x] **Bigger speaker tiles:** on-stage avatar/video ~30% larger (80px → 104px).
+- [x] **Branding studio:** `room-branding-actions.ts` (set/clear) + `branding-studio-dialog.tsx`
+      (accent swatches/custom + logo upload), opened from a paintbrush in the board header. Applies to
+      board header (logo + accent pulse), room header logo, and idle speaker avatar rings. Per-room for
+      now (saved per-host studio identity = follow-up).
+- [x] **Docs:** `walkthrough.md` written for the board / recommendations / files / branding.
 
 ## Phase 4 — Engagement
 - [ ] `trackRecommendationClickAction` (increment `clickCount`); call on card Open.
