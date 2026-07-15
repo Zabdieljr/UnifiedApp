@@ -11,6 +11,9 @@ import {
     HandRaise,
     RoomControlsState,
     RoomPoll,
+    RoomRecommendation,
+    PinRecommendationPayload,
+    RECOMMENDATIONS_LABEL,
     ROOM_CATEGORIES,
     formatDuration,
     ModerationReason,
@@ -26,6 +29,8 @@ import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { RoomStage } from '@/components/rooms/room-stage';
 import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
+import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
+import { AddRecommendationDialog } from '@/components/rooms/add-recommendation-dialog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -84,7 +89,13 @@ import {
     startScreenShareAction,
     setCameraStateAction,
 } from '@/app/actions/room-stage-actions';
-import { BarChart3 } from 'lucide-react';
+import {
+    pinRecommendationAction,
+    editRecommendationAction,
+    unpinRecommendationAction,
+    trackRecommendationClickAction,
+} from '@/app/actions/room-recommendations-actions';
+import { BarChart3, ClipboardList } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Chat message type (re-export from actions for convenience)
@@ -261,12 +272,17 @@ export default function RoomPage() {
         showParticipants: false,
         showChat: false,
         showPolls: false,
+        showRecommendations: false,
     });
 
     // Live polls
     const [polls, setPolls] = useState<RoomPoll[]>([]);
     const [showCreatePoll, setShowCreatePoll] = useState(false);
     const activePollCount = useMemo(() => polls.filter(p => p.status === 'open').length, [polls]);
+
+    // Recommendations board
+    const [recommendations, setRecommendations] = useState<RoomRecommendation[]>([]);
+    const [showAddRecommendation, setShowAddRecommendation] = useState(false);
     // Determine user role in room
     const currentUserId = user?.uid || 'current-user';
     const isSpeaker = room?.speakers.some(s => s.userId === currentUserId) ?? false;
@@ -456,10 +472,43 @@ export default function RoomPage() {
             console.error('[RoomPage] Polls snapshot error:', error);
         });
 
+        // Real-time recommendations board subscription
+        const recsQuery = query(
+            collection(firestore, 'rooms', roomId, 'recommendations'),
+            orderBy('pinnedAt', 'desc'),
+            firestoreLimit(50)
+        );
+        const unsubRecs = onSnapshot(recsQuery, (snap) => {
+            const loaded: RoomRecommendation[] = snap.docs.map(docSnap => {
+                const d = docSnap.data();
+                return {
+                    id: docSnap.id,
+                    roomId,
+                    roomTitle: d.roomTitle || '',
+                    kind: d.kind,
+                    title: d.title,
+                    thumbnailUrl: d.thumbnailUrl,
+                    note: d.note,
+                    productId: d.productId,
+                    price: d.price,
+                    url: d.url,
+                    pinnedBy: d.pinnedBy,
+                    pinnedByName: d.pinnedByName,
+                    pinnedByRole: d.pinnedByRole,
+                    pinnedAt: ts(d.pinnedAt) || new Date(),
+                    clickCount: d.clickCount || 0,
+                };
+            });
+            setRecommendations(loaded);
+        }, (error) => {
+            console.error('[RoomPage] Recommendations snapshot error:', error);
+        });
+
         return () => {
             unsubRoom();
             unsubChat();
             unsubPolls();
+            unsubRecs();
         };
     }, [roomId, user?.uid, firestore, toast]);
 
@@ -697,6 +746,43 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast]);
 
+    // ── Recommendations board handlers ────────────────────────
+    const handlePinRecommendation = useCallback(async (payload: PinRecommendationPayload) => {
+        if (!user?.uid) return;
+        const result = await pinRecommendationAction(roomId, user.uid, payload);
+        if (!result.success) {
+            toast({ title: 'Could not add', description: result.error, variant: 'destructive' });
+            throw new Error(result.error); // keep the dialog open on failure
+        }
+        toast({ title: 'Pinned to the board', duration: 2000 });
+    }, [roomId, user?.uid, toast]);
+
+    const handleEditRecommendation = useCallback(async (recId: string, patch: { title?: string; url?: string; note?: string }) => {
+        if (!user?.uid) return;
+        const result = await editRecommendationAction(roomId, recId, user.uid, patch);
+        if (!result.success) {
+            toast({ title: 'Could not update', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleRemoveRecommendation = useCallback(async (recId: string) => {
+        if (!user?.uid) return;
+        const result = await unpinRecommendationAction(roomId, recId, user.uid);
+        if (!result.success) {
+            toast({ title: 'Could not remove', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast]);
+
+    const handleOpenRecommendation = useCallback((rec: RoomRecommendation) => {
+        trackRecommendationClickAction(roomId, rec.id).catch(() => {});
+        if (rec.url.startsWith('/')) {
+            router.push(rec.url); // internal shop product
+        } else {
+            const ok = window.confirm(`This opens an external link in a new tab:\n${rec.url}`);
+            if (ok) window.open(rec.url, '_blank', 'noopener,noreferrer');
+        }
+    }, [roomId, router]);
+
     // ── Shared stage (PDF / screen) handlers ──────────────────
     const handleStagePageChange = useCallback(async (page: number) => {
         if (!user?.uid) return;
@@ -927,11 +1013,13 @@ export default function RoomPage() {
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
                     onTogglePolls={() => setControls(prev => ({ ...prev, showPolls: !prev.showPolls }))}
+                    onToggleRecommendations={() => setControls(prev => ({ ...prev, showRecommendations: !prev.showRecommendations }))}
                     onToggleCamera={handleToggleCamera}
                     onShare={handleShare}
                     participantCount={room.totalParticipants}
                     messageCount={chatMessages.length}
                     activePollCount={activePollCount}
+                    recommendationCount={recommendations.length}
                     isCameraOn={videoMode === 'camera'}
                     presentControl={isSpeaker ? (
                         <PresentControl
@@ -1065,6 +1153,35 @@ export default function RoomPage() {
                     open={showCreatePoll}
                     onOpenChange={setShowCreatePoll}
                     onCreate={handleCreatePoll}
+                />
+
+                {/* Recommendations Board — its own standalone surface */}
+                <Sheet open={controls.showRecommendations} onOpenChange={(open) => setControls(prev => ({ ...prev, showRecommendations: open }))}>
+                    <SheetContent side="right" className="w-96 max-w-full p-0">
+                        <SheetHeader className="p-4 border-b">
+                            <SheetTitle className="flex items-center gap-2">
+                                <ClipboardList className="h-5 w-5" />
+                                {RECOMMENDATIONS_LABEL}
+                            </SheetTitle>
+                        </SheetHeader>
+                        <RoomRecommendationsPanel
+                            recommendations={recommendations}
+                            canManage={isHost || isModerator}
+                            onAddClick={() => setShowAddRecommendation(true)}
+                            onOpen={handleOpenRecommendation}
+                            onRemove={handleRemoveRecommendation}
+                            onEdit={handleEditRecommendation}
+                        />
+                    </SheetContent>
+                </Sheet>
+
+                {/* Add Recommendation Dialog */}
+                <AddRecommendationDialog
+                    open={showAddRecommendation}
+                    onOpenChange={setShowAddRecommendation}
+                    roomId={roomId}
+                    userId={currentUserId}
+                    onPin={handlePinRecommendation}
                 />
 
                 {/* Invite Users Dialog */}

@@ -20,6 +20,7 @@ import {
     BarChart3,
     Video,
     VideoOff,
+    ClipboardList,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -36,11 +37,13 @@ interface RoomControlsProps {
     onToggleParticipants: () => void;
     onToggleChat: () => void;
     onTogglePolls?: () => void;
+    onToggleRecommendations?: () => void;
     onToggleCamera?: () => void;
     onShare?: () => void;
     participantCount: number;
     messageCount?: number;
     activePollCount?: number;
+    recommendationCount?: number;
     isCameraOn?: boolean;
     /** Optional presenter control (screen/PDF sharing), rendered for speakers */
     presentControl?: ReactNode;
@@ -125,11 +128,13 @@ export function RoomControls({
     onToggleParticipants,
     onToggleChat,
     onTogglePolls,
+    onToggleRecommendations,
     onToggleCamera,
     onShare,
     participantCount,
     messageCount = 0,
     activePollCount = 0,
+    recommendationCount = 0,
     isCameraOn = false,
     presentControl,
 }: RoomControlsProps) {
@@ -368,6 +373,33 @@ export function RoomControls({
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>Polls</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                    )}
+
+                    {/* Recommendations board */}
+                    {onToggleRecommendations && (
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        onClick={onToggleRecommendations}
+                                        className="h-10 w-10 rounded-xl relative"
+                                    >
+                                        <ClipboardList className="h-5 w-5" />
+                                        {recommendationCount > 0 && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="absolute -top-1 -right-1 h-5 min-w-5 px-1 text-xs bg-amber-500/20 text-amber-600"
+                                            >
+                                                {recommendationCount}
+                                            </Badge>
+                                        )}
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Recommendations</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}
