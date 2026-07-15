@@ -32,17 +32,19 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo
       (11 cases: first vote, re-vote no-op, vote change, closed/invalid rejection, no negatives).
 - [ ] (Pending) Manual two-tab UI test; Firestore security rules for the polls subcollection.
 
-## Phase 3 — Shared Stage: screen share + PDF  *(PDF done; screen pending)*
+## Phase 3 — Shared Stage: screen share + PDF  *(done)*
 - [x] Add `stage` field to room doc + `room-stage-actions.ts` (startPdfShare / setStagePdfPage /
       startScreenShare / clearStage). Stage lives on the room doc → streams via room onSnapshot.
 - [x] PDF upload → Firebase Storage (`rooms/{id}/stage/...`); render with `react-pdf` through the
       existing `/api/library/pdf-proxy`; presenter page controls sync to all via the stage doc.
 - [x] `RoomStage` component renders the shared PDF above the speaker stage; `PresentControl`
       (speakers only) uploads + starts/stops the share.
-- [ ] Generalize `use-room-audio.ts` → `use-room-media.ts` (optional video/screen track).
-- [ ] Add `onnegotiationneeded` **perfect negotiation** (polite/impolite peers, rollback).
-- [ ] `getDisplayMedia()` screen capture over the media hook (stage `kind: 'screen'` model + a
-      `RoomStage` screen placeholder already exist; just needs the video track wired + 2-device test).
+- [x] Generalized `use-room-audio.ts` → `use-room-media.ts`: pre-negotiates an audio AND a video
+      transceiver per peer + tracks senders explicitly, so a camera/screen track attaches/detaches via
+      `replaceTrack` with NO renegotiation (chose this over full perfect-negotiation — simpler, safer).
+- [x] `getDisplayMedia()` screen share wired end-to-end: `RoomStage` renders the presenter's live
+      screen `<video>`; native "Stop sharing" tears the stage down cleanly.
+- [ ] (Pending) Two-device NAT test to confirm video actually flows across networks.
 
 ## Phase 4 — Whiteboard  *(done)*
 - [x] Chose a lightweight `<canvas>` tool (no heavy `@excalidraw` dependency).

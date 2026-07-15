@@ -13,13 +13,12 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { MonitorUp, FileText, Loader2, X, Palette } from 'lucide-react';
+import { MonitorUp, FileText, Loader2, X, Palette, ScreenShare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { STAGE_PDF_MAX_SIZE_MB } from '@/types/rooms';
 import {
     startPdfShareAction,
     startWhiteboardAction,
-    clearStageAction,
 } from '@/app/actions/room-stage-actions';
 
 interface PresentControlProps {
@@ -27,9 +26,22 @@ interface PresentControlProps {
     userId: string;
     /** Whether the current user is already the one presenting */
     isPresenting: boolean;
+    /** Begin a screen share (owned by the page, which holds the video track) */
+    onShareScreen: () => void;
+    /** Stop presenting entirely (video track + stage) */
+    onStopSharing: () => void;
+    /** Called before starting a PDF/whiteboard share to drop any active screen capture */
+    onBeforeStart?: () => void;
 }
 
-export function PresentControl({ roomId, userId, isPresenting }: PresentControlProps) {
+export function PresentControl({
+    roomId,
+    userId,
+    isPresenting,
+    onShareScreen,
+    onStopSharing,
+    onBeforeStart,
+}: PresentControlProps) {
     const { toast } = useToast();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
@@ -55,6 +67,7 @@ export function PresentControl({ roomId, userId, isPresenting }: PresentControlP
             return;
         }
 
+        onBeforeStart?.(); // drop any active screen capture before switching
         setUploading(true);
         try {
             const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
@@ -81,18 +94,12 @@ export function PresentControl({ roomId, userId, isPresenting }: PresentControlP
     };
 
     const handleWhiteboard = async () => {
+        onBeforeStart?.(); // drop any active screen capture before switching
         const result = await startWhiteboardAction(roomId, userId);
         if (!result.success) {
             toast({ title: 'Could not open whiteboard', description: result.error, variant: 'destructive' });
         } else {
             toast({ title: 'Whiteboard opened', duration: 2000 });
-        }
-    };
-
-    const handleStop = async () => {
-        const result = await clearStageAction(roomId, userId);
-        if (!result.success) {
-            toast({ title: 'Error', description: result.error, variant: 'destructive' });
         }
     };
 
@@ -134,6 +141,10 @@ export function PresentControl({ roomId, userId, isPresenting }: PresentControlP
                         Share with the room
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={onShareScreen}>
+                        <ScreenShare className="h-4 w-4 mr-2" />
+                        Share screen
+                    </DropdownMenuItem>
                     <DropdownMenuItem onClick={handlePickPdf}>
                         <FileText className="h-4 w-4 mr-2" />
                         Share a PDF
@@ -145,7 +156,7 @@ export function PresentControl({ roomId, userId, isPresenting }: PresentControlP
                     {isPresenting && (
                         <>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={handleStop} className="text-destructive focus:text-destructive">
+                            <DropdownMenuItem onClick={onStopSharing} className="text-destructive focus:text-destructive">
                                 <X className="h-4 w-4 mr-2" />
                                 Stop sharing
                             </DropdownMenuItem>

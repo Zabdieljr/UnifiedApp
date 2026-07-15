@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
-import { useRoomAudio } from '@/hooks/use-room-audio';
+import { useRoomMedia } from '@/hooks/use-room-media';
 import { onSnapshot, doc, collection, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
 import {
     LiveRoom,
@@ -81,6 +81,7 @@ import {
 import {
     setStagePdfPageAction,
     clearStageAction,
+    startScreenShareAction,
 } from '@/app/actions/room-stage-actions';
 import { BarChart3 } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
@@ -241,6 +242,12 @@ export default function RoomPage() {
     const [handRaises, setHandRaises] = useState<HandRaise[]>([]);
     // UIDs actually producing sound right now (from real Web Audio levels, not faked)
     const [speakingIds, setSpeakingIds] = useState<string[]>([]);
+    // Local outbound video (camera or screen) + remote video streams by peer
+    const [localVideoStream, setLocalVideoStream] = useState<MediaStream | null>(null);
+    const [remoteVideoStreams, setRemoteVideoStreams] = useState<Map<string, MediaStream>>(new Map());
+    // Track whose 'ended' event (browser "Stop sharing") should tear down the share
+    const screenTrackRef = useRef<MediaStreamTrack | null>(null);
+    const localVideoTrack = useMemo(() => localVideoStream?.getVideoTracks()[0] ?? null, [localVideoStream]);
 
     // Control states
     const [controls, setControls] = useState<RoomControlsState>({
@@ -272,8 +279,8 @@ export default function RoomPage() {
         ...(room?.listeners ?? []).map(l => l.userId),
     ], [room?.speakers, room?.listeners]);
 
-    // WebRTC audio — manages peer connections, mic, and remote playback
-    useRoomAudio({
+    // WebRTC media — peer connections, mic, remote audio playback, and video pipe
+    useRoomMedia({
         roomId,
         userId: currentUserId,
         isSpeaker,
@@ -281,7 +288,9 @@ export default function RoomPage() {
         allParticipantIds,
         isMuted: controls.isMuted,
         isDeafened: controls.isDeafened,
+        localVideoTrack,
         onSpeakingChange: setSpeakingIds,
+        onRemoteVideoChange: setRemoteVideoStreams,
     });
 
     // Speakers with REAL speaking state (a muted speaker never counts as speaking)
@@ -678,13 +687,60 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast]);
 
+    // Stop any local outbound video (camera/screen) without clearing the stage.
+    // Detaches the 'ended' handler first so it doesn't re-trigger a stage clear.
+    const stopLocalVideo = useCallback(() => {
+        if (screenTrackRef.current) screenTrackRef.current.onended = null;
+        screenTrackRef.current = null;
+        setLocalVideoStream(prev => {
+            prev?.getTracks().forEach(t => t.stop());
+            return null;
+        });
+    }, []);
+
+    const handleShareScreen = useCallback(async () => {
+        if (!user?.uid) return;
+        let media: MediaStream;
+        try {
+            media = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        } catch {
+            return; // user dismissed the picker
+        }
+        const track = media.getVideoTracks()[0];
+        if (!track) {
+            media.getTracks().forEach(t => t.stop());
+            return;
+        }
+
+        stopLocalVideo(); // replace any prior share
+        setLocalVideoStream(media);
+        screenTrackRef.current = track;
+        // Native browser "Stop sharing" → tear the stage down cleanly
+        track.onended = () => {
+            screenTrackRef.current = null;
+            setLocalVideoStream(prev => { prev?.getTracks().forEach(t => t.stop()); return null; });
+            clearStageAction(roomId, user.uid!).catch(() => {});
+        };
+
+        const result = await startScreenShareAction(roomId, user.uid);
+        if (!result.success) {
+            track.onended = null;
+            media.getTracks().forEach(t => t.stop());
+            screenTrackRef.current = null;
+            setLocalVideoStream(null);
+            toast({ title: 'Could not share screen', description: result.error, variant: 'destructive' });
+        }
+    }, [roomId, user?.uid, toast, stopLocalVideo]);
+
+    // Stop presenting entirely (video + stage)
     const handleStopStage = useCallback(async () => {
         if (!user?.uid) return;
+        stopLocalVideo();
         const result = await clearStageAction(roomId, user.uid);
         if (!result.success) {
             toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, stopLocalVideo]);
 
     if (isLoading) {
         return (
@@ -722,6 +778,11 @@ export default function RoomPage() {
     const isStageActive = !!stage && stage.kind !== 'none';
     const isPresenting = isStageActive && stage!.ownerId === currentUserId;
     const canControlStage = isHost || isModerator || isPresenting;
+    // The video stream to show for a screen share: our own local capture if we
+    // are the presenter, otherwise the presenter's remote stream.
+    const stageScreenStream = stage?.kind === 'screen'
+        ? (stage.ownerId === currentUserId ? localVideoStream : (remoteVideoStreams.get(stage.ownerId) ?? null))
+        : null;
 
     return (
         <RoleBasedGuard feature="Rooms">
@@ -758,6 +819,7 @@ export default function RoomPage() {
                             <RoomStage
                                 stage={stage}
                                 canControl={canControlStage}
+                                screenStream={stageScreenStream}
                                 onPageChange={handleStagePageChange}
                                 onStopSharing={handleStopStage}
                             />
@@ -801,7 +863,14 @@ export default function RoomPage() {
                     messageCount={chatMessages.length}
                     activePollCount={activePollCount}
                     presentControl={isSpeaker ? (
-                        <PresentControl roomId={roomId} userId={currentUserId} isPresenting={isPresenting} />
+                        <PresentControl
+                            roomId={roomId}
+                            userId={currentUserId}
+                            isPresenting={isPresenting}
+                            onShareScreen={handleShareScreen}
+                            onStopSharing={handleStopStage}
+                            onBeforeStart={stopLocalVideo}
+                        />
                     ) : undefined}
                 />
 

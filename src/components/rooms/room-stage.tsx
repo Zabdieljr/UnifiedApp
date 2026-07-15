@@ -28,11 +28,23 @@ interface RoomStageProps {
     stage: RoomStageType;
     /** True when the current user owns the stage (or is host/moderator) */
     canControl: boolean;
+    /** The live screen-share MediaStream to render (kind === 'screen') */
+    screenStream?: MediaStream | null;
     onPageChange: (page: number) => void;
     onStopSharing: () => void;
 }
 
-export function RoomStage({ stage, canControl, onPageChange, onStopSharing }: RoomStageProps) {
+export function RoomStage({ stage, canControl, screenStream, onPageChange, onStopSharing }: RoomStageProps) {
+    const videoRef = useRef<HTMLVideoElement>(null);
+
+    // Attach the screen MediaStream to the <video> element
+    useEffect(() => {
+        const el = videoRef.current;
+        if (el && el.srcObject !== (screenStream ?? null)) {
+            el.srcObject = screenStream ?? null;
+            if (screenStream) el.play().catch(() => {});
+        }
+    }, [screenStream]);
     const containerRef = useRef<HTMLDivElement>(null);
     const [width, setWidth] = useState<number>(0);
     const [numPages, setNumPages] = useState<number>(0);
@@ -67,21 +79,33 @@ export function RoomStage({ stage, canControl, onPageChange, onStopSharing }: Ro
     const goPrev = () => canControl && onPageChange(Math.max(1, page - 1));
     const goNext = () => canControl && onPageChange(numPages ? Math.min(numPages, page + 1) : page + 1);
 
-    // ── Screen share (video pipeline lands with the media hook) ──
+    // ── Screen share ─────────────────────────────────────────
     if (stage.kind === 'screen') {
         return (
-            <div className="mb-8 rounded-2xl border bg-muted/40 overflow-hidden">
+            <div className="mb-8 rounded-2xl border bg-black overflow-hidden">
                 <StageHeader
                     icon={<MonitorUp className="h-4 w-4" />}
                     label={`${stage.ownerName} is sharing their screen`}
                     canControl={canControl}
                     onStop={onStopSharing}
+                    dark
                 />
-                <div className="aspect-video flex items-center justify-center text-muted-foreground">
-                    <div className="text-center">
-                        <MonitorUp className="h-10 w-10 mx-auto mb-2 opacity-40" />
-                        <p className="text-sm">Screen video is starting…</p>
-                    </div>
+                <div className="relative aspect-video bg-black">
+                    <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="absolute inset-0 h-full w-full object-contain"
+                    />
+                    {!screenStream && (
+                        <div className="absolute inset-0 flex items-center justify-center text-white/60">
+                            <div className="text-center">
+                                <MonitorUp className="h-10 w-10 mx-auto mb-2 opacity-40" />
+                                <p className="text-sm">Waiting for the screen…</p>
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
         );

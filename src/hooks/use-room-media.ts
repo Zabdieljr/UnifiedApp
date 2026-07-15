@@ -1,15 +1,19 @@
 'use client';
 
 /**
- * useRoomAudio — WebRTC mesh audio for live rooms.
+ * useRoomMedia — WebRTC mesh audio + optional video for live rooms.
+ *
+ * (Formerly useRoomAudio — generalized to also carry ONE video track per
+ * participant: a camera for "podcast" mode, or a screen for screen-sharing.)
  *
  * Architecture:
- *  - Speakers connect to ALL other participants (send audio to everyone).
- *  - Listeners connect to SPEAKERS only (receive audio, no mic).
- *  - For each pair (A, B), the one with the lexicographically smaller UID
- *    creates the WebRTC offer.  The other answers.
- *  - Signaling uses Firestore subcollection:
- *      rooms/{roomId}/webrtc_signals/{sortedPairKey}
+ *  - Speakers connect to ALL other participants (send media to everyone).
+ *  - Listeners connect to SPEAKERS only (receive, no mic/cam).
+ *  - Each connection PRE-NEGOTIATES an audio AND a video transceiver
+ *    (sendrecv) at creation, so a mic/camera/screen track can be attached or
+ *    removed later with `sender.replaceTrack()` WITHOUT a renegotiation cycle.
+ *  - For each pair (A, B), the smaller UID offers; the other answers.
+ *  - Signaling: Firestore `rooms/{roomId}/webrtc_signals/{sortedPairKey}`.
  *  - ICE candidates are buffered until setRemoteDescription completes.
  */
 
@@ -29,9 +33,9 @@ import { useToast } from '@/hooks/use-toast';
 //
 // Google's public STUN servers handle the common case, but STUN alone
 // FAILS for ~15-30% of real-world pairs behind symmetric / strict NATs —
-// this is the single most common reason "audio isn't working" in production.
-// A TURN relay fixes that. Configure it via env (all NEXT_PUBLIC_* so the
-// client bundle can read them):
+// the single most common reason media "doesn't work" in production. A TURN
+// relay fixes that. Configure it via env (all NEXT_PUBLIC_* so the client
+// bundle can read them):
 //   NEXT_PUBLIC_TURN_URL=turn:turn.example.com:3478
 //   NEXT_PUBLIC_TURN_USERNAME=...
 //   NEXT_PUBLIC_TURN_CREDENTIAL=...
@@ -56,8 +60,8 @@ function buildIceConfig(): RTCConfiguration {
         });
     } else if (typeof window !== 'undefined') {
         console.warn(
-            '[RoomAudio] No TURN server configured (NEXT_PUBLIC_TURN_URL). ' +
-            'Audio will fail for participants behind strict/symmetric NATs.',
+            '[RoomMedia] No TURN server configured (NEXT_PUBLIC_TURN_URL). ' +
+            'Media will fail for participants behind strict/symmetric NATs.',
         );
     }
 
@@ -66,27 +70,37 @@ function buildIceConfig(): RTCConfiguration {
 
 const ICE_CONFIG: RTCConfiguration = buildIceConfig();
 
-export interface UseRoomAudioOptions {
+export interface UseRoomMediaOptions {
     roomId: string;
     userId: string;
     /** Whether the current user has speaker privileges */
     isSpeaker: boolean;
     /** UIDs of all speakers currently in the room */
     speakerIds: string[];
-    /** UIDs of ALL participants (speakers + listeners) — needed by speakers to push audio to listeners */
+    /** UIDs of ALL participants (speakers + listeners) — speakers push media to listeners */
     allParticipantIds: string[];
     isMuted: boolean;
     isDeafened: boolean;
     /**
-     * Called (only when the set changes) with the UIDs of participants who are
-     * ACTUALLY producing sound right now — derived from real Web Audio levels on
-     * the local + remote streams. Use it to drive truthful "speaking" ripples
-     * instead of guessing. Includes `userId` itself when the local user speaks.
+     * The video track the local user is currently sending (camera OR screen),
+     * or null to send no video. Changing this attaches/detaches the track on
+     * every existing peer connection with no renegotiation.
+     */
+    localVideoTrack?: MediaStreamTrack | null;
+    /**
+     * Emits UIDs of participants ACTUALLY producing sound right now (from real
+     * Web Audio levels), for truthful "speaking" ripples. Includes `userId`.
      */
     onSpeakingChange?: (speakingUserIds: string[]) => void;
+    /**
+     * Emits a fresh Map of peerId → remote video MediaStream whenever remote
+     * video appears or disappears. The consumer decides what to render (a
+     * presenter's screen on the stage, a speaker's camera in a tile, …).
+     */
+    onRemoteVideoChange?: (streams: Map<string, MediaStream>) => void;
 }
 
-export function useRoomAudio({
+export function useRoomMedia({
     roomId,
     userId,
     isSpeaker,
@@ -94,8 +108,10 @@ export function useRoomAudio({
     allParticipantIds,
     isMuted,
     isDeafened,
+    localVideoTrack,
     onSpeakingChange,
-}: UseRoomAudioOptions) {
+    onRemoteVideoChange,
+}: UseRoomMediaOptions) {
     const firestore = useFirestore();
     const { toast } = useToast();
 
@@ -105,6 +121,11 @@ export function useRoomAudio({
     const pcsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
     // peerId → HTMLAudioElement (remote playback)
     const audiosRef = useRef<Map<string, HTMLAudioElement>>(new Map());
+    // Explicit per-peer senders so audio/video replaceTrack never cross wires
+    const audioSendersRef = useRef<Map<string, RTCRtpSender>>(new Map());
+    const videoSendersRef = useRef<Map<string, RTCRtpSender>>(new Map());
+    // peerId → remote video stream
+    const remoteVideoStreamsRef = useRef<Map<string, MediaStream>>(new Map());
     // Firestore unsubscribe functions, keyed by a unique string
     const unsubsRef = useRef<Map<string, () => void>>(new Map());
     // Buffered ICE candidates received before remote description was set
@@ -114,16 +135,20 @@ export function useRoomAudio({
     const isMutedRef = useRef(isMuted);
     const isDeafenedRef = useRef(isDeafened);
     const isSpeakerRef = useRef(isSpeaker);
+    const localVideoTrackRef = useRef<MediaStreamTrack | null>(localVideoTrack ?? null);
     const onSpeakingChangeRef = useRef(onSpeakingChange);
+    const onRemoteVideoChangeRef = useRef(onRemoteVideoChange);
     isMutedRef.current = isMuted;
     isDeafenedRef.current = isDeafened;
     isSpeakerRef.current = isSpeaker;
     onSpeakingChangeRef.current = onSpeakingChange;
+    onRemoteVideoChangeRef.current = onRemoteVideoChange;
+
+    const emitRemoteVideo = () => {
+        onRemoteVideoChangeRef.current?.(new Map(remoteVideoStreamsRef.current));
+    };
 
     // ── Real speaking detection (Web Audio) ───────────────────
-    // Shared AudioContext + one AnalyserNode per stream (local keyed by userId,
-    // remote keyed by peerId). A polling loop computes RMS and reports who is
-    // actually making sound, replacing any fake/random "speaking" animation.
     const audioCtxRef = useRef<AudioContext | null>(null);
     const analysersRef = useRef<
         Map<string, { analyser: AnalyserNode; source: MediaStreamAudioSourceNode; data: Uint8Array }>
@@ -160,7 +185,7 @@ export function useRoomAudio({
                 data: new Uint8Array(analyser.frequencyBinCount),
             });
         } catch (e) {
-            console.warn('[RoomAudio] Analyser setup failed:', e);
+            console.warn('[RoomMedia] Analyser setup failed:', e);
         }
     };
 
@@ -188,15 +213,12 @@ export function useRoomAudio({
                 },
                 video: false,
             });
-            // Apply current mute state immediately
             stream.getAudioTracks().forEach(t => { t.enabled = !isMutedRef.current; });
             localStreamRef.current = stream;
-            // Watch our own level so the local user's avatar ripples for real
-            // (a muted/disabled track produces silence, so mute naturally reads as "not speaking")
             setupAnalyser(userId, stream);
             return stream;
         } catch (err: any) {
-            console.error('[RoomAudio] Mic access denied:', err);
+            console.error('[RoomMedia] Mic access denied:', err);
             toast({
                 title: 'Microphone required',
                 description: 'Allow microphone access to speak in this room.',
@@ -212,22 +234,17 @@ export function useRoomAudio({
         if (!el) {
             el = new Audio();
             el.autoplay = true;
-            // Safari/Chrome on iOS strictly require the element to be in the DOM
             el.style.display = 'none';
             document.body.appendChild(el);
             audiosRef.current.set(peerId, el);
         }
         if (el.srcObject !== stream) el.srcObject = stream;
         el.muted = isDeafenedRef.current;
-
-        // Watch this peer's level so their avatar ripples when they actually talk
         setupAnalyser(peerId, stream);
-
-        // Browsers block autoplay if there's no interaction; catch the error so it doesn't crash
-        el.play().catch(e => console.warn(`[RoomAudio] Autoplay blocked for ${peerId.slice(0, 6)}:`, e));
+        el.play().catch(e => console.warn(`[RoomMedia] Autoplay blocked for ${peerId.slice(0, 6)}:`, e));
     };
 
-    // ── Add buffered ICE candidates after remote desc is set ──
+    // ── ICE candidate buffering ──────────────────────────────
     const flushPendingCandidates = async (pc: RTCPeerConnection, peerId: string) => {
         const pending = pendingCandidatesRef.current.get(peerId) ?? [];
         for (const c of pending) {
@@ -236,12 +253,10 @@ export function useRoomAudio({
         pendingCandidatesRef.current.set(peerId, []);
     };
 
-    // ── Safely add a single ICE candidate ────────────────────
     const addCandidate = async (pc: RTCPeerConnection, peerId: string, data: RTCIceCandidateInit) => {
         if (pc.remoteDescription) {
             try { await pc.addIceCandidate(new RTCIceCandidate(data)); } catch (_) {}
         } else {
-            // Buffer until remote description arrives
             const buf = pendingCandidatesRef.current.get(peerId) ?? [];
             buf.push(data);
             pendingCandidatesRef.current.set(peerId, buf);
@@ -252,13 +267,17 @@ export function useRoomAudio({
     const closePeer = useCallback((peerId: string) => {
         pcsRef.current.get(peerId)?.close();
         pcsRef.current.delete(peerId);
+        audioSendersRef.current.delete(peerId);
+        videoSendersRef.current.delete(peerId);
 
         const audio = audiosRef.current.get(peerId);
         if (audio) {
             audio.srcObject = null;
-            audio.remove(); // Cleanup DOM element
+            audio.remove();
             audiosRef.current.delete(peerId);
         }
+
+        if (remoteVideoStreamsRef.current.delete(peerId)) emitRemoteVideo();
 
         teardownAnalyser(peerId);
         pendingCandidatesRef.current.delete(peerId);
@@ -273,35 +292,51 @@ export function useRoomAudio({
     // ── Create WebRTC connection to a peer ────────────────────
     const connectToPeer = useCallback(async (peerId: string) => {
         if (!firestore) return;
-        if (pcsRef.current.has(peerId)) return; // already connected
+        if (pcsRef.current.has(peerId)) return;
 
         const pc = new RTCPeerConnection(ICE_CONFIG);
         pcsRef.current.set(peerId, pc);
 
-        // ALWAYS negotiate audio conceptually to avoid renegotiation glares during promotion
+        // Pre-negotiate BOTH media lines so tracks can be added/removed later
+        // via replaceTrack without a renegotiation cycle.
         const audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
+        const videoTransceiver = pc.addTransceiver('video', { direction: 'sendrecv' });
+        audioSendersRef.current.set(peerId, audioTransceiver.sender);
+        videoSendersRef.current.set(peerId, videoTransceiver.sender);
 
-        // Add local mic track if we are a speaker
+        // Attach local mic if we're a speaker
         if (isSpeakerRef.current) {
             const stream = await acquireMic();
             if (stream && stream.getAudioTracks().length > 0) {
-                audioTransceiver.sender.replaceTrack(stream.getAudioTracks()[0]);
+                audioTransceiver.sender.replaceTrack(stream.getAudioTracks()[0]).catch(() => {});
             }
         }
+        // Attach local video if we're currently sending one (camera/screen)
+        if (localVideoTrackRef.current) {
+            videoTransceiver.sender.replaceTrack(localVideoTrackRef.current).catch(() => {});
+        }
 
-        // Receive remote audio from this peer
+        // Receive remote media
         pc.ontrack = (e) => {
-            // Guarantee we have a MediaStream to attach to the Audio tag
-            const stream = e.streams?.[0] || new MediaStream([e.track]);
-            attachRemoteAudio(peerId, stream);
+            if (e.track.kind === 'video') {
+                const stream = e.streams?.[0] || new MediaStream([e.track]);
+                remoteVideoStreamsRef.current.set(peerId, stream);
+                emitRemoteVideo();
+                e.track.addEventListener('ended', () => {
+                    if (remoteVideoStreamsRef.current.delete(peerId)) emitRemoteVideo();
+                });
+            } else {
+                const stream = e.streams?.[0] || new MediaStream([e.track]);
+                attachRemoteAudio(peerId, stream);
+            }
         };
 
         pc.onconnectionstatechange = () => {
             const state = pc.connectionState;
-            console.debug(`[RoomAudio] ${userId.slice(0, 6)}↔${peerId.slice(0, 6)}: ${state}`);
+            console.debug(`[RoomMedia] ${userId.slice(0, 6)}↔${peerId.slice(0, 6)}: ${state}`);
             if (state === 'failed') {
                 closePeer(peerId);
-                connectToPeer(peerId); // Retry
+                connectToPeer(peerId);
             }
         };
 
@@ -310,26 +345,22 @@ export function useRoomAudio({
         const amOfferer = userId < peerId;
 
         if (amOfferer) {
-            // ── OFFERER SIDE ─────────────────────────────────
-            // Send our ICE candidates to the 'offer_candidates' subcollection
             pc.onicecandidate = async (e) => {
                 if (e.candidate) {
                     await addDoc(collection(signalRef, 'offer_candidates'), e.candidate.toJSON()).catch(() => {});
                 }
             };
 
-            // Create and publish the offer
             try {
                 const offer = await pc.createOffer();
                 await pc.setLocalDescription(offer);
                 await setDoc(signalRef, { offer: { type: offer.type, sdp: offer.sdp } }, { merge: true });
             } catch (e) {
-                console.error('[RoomAudio] createOffer failed:', e);
+                console.error('[RoomMedia] createOffer failed:', e);
                 closePeer(peerId);
                 return;
             }
 
-            // Watch for the answer
             const unsubAnswer = onSnapshot(signalRef, async (snap) => {
                 const data = snap.data();
                 if (data?.answer && !pc.currentRemoteDescription) {
@@ -337,13 +368,12 @@ export function useRoomAudio({
                         await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
                         await flushPendingCandidates(pc, peerId);
                     } catch (e) {
-                        console.error('[RoomAudio] setRemoteDescription (answer) failed:', e);
+                        console.error('[RoomMedia] setRemoteDescription (answer) failed:', e);
                     }
                 }
             });
             unsubsRef.current.set('ans:' + key, unsubAnswer);
 
-            // Watch for answerer's ICE candidates
             const unsubCands = onSnapshot(collection(signalRef, 'answer_candidates'), (snap) => {
                 snap.docChanges().forEach(change => {
                     if (change.type === 'added') {
@@ -354,15 +384,12 @@ export function useRoomAudio({
             unsubsRef.current.set('acands:' + key, unsubCands);
 
         } else {
-            // ── ANSWERER SIDE ────────────────────────────────
-            // Send our ICE candidates to the 'answer_candidates' subcollection
             pc.onicecandidate = async (e) => {
                 if (e.candidate) {
                     await addDoc(collection(signalRef, 'answer_candidates'), e.candidate.toJSON()).catch(() => {});
                 }
             };
 
-            // Watch for the offer, then answer it
             const unsubOffer = onSnapshot(signalRef, async (snap) => {
                 const data = snap.data();
                 if (data?.offer && !pc.currentRemoteDescription) {
@@ -373,13 +400,12 @@ export function useRoomAudio({
                         await pc.setLocalDescription(answer);
                         await setDoc(signalRef, { answer: { type: answer.type, sdp: answer.sdp } }, { merge: true });
                     } catch (e) {
-                        console.error('[RoomAudio] createAnswer failed:', e);
+                        console.error('[RoomMedia] createAnswer failed:', e);
                     }
                 }
             });
             unsubsRef.current.set('off:' + key, unsubOffer);
 
-            // Watch for offerer's ICE candidates
             const unsubCands = onSnapshot(collection(signalRef, 'offer_candidates'), (snap) => {
                 snap.docChanges().forEach(change => {
                     if (change.type === 'added') {
@@ -398,61 +424,51 @@ export function useRoomAudio({
     useEffect(() => {
         if (!firestore || !userId) return;
 
-        // Speakers send audio to everyone; listeners only receive from speakers
         const targetIds = (isSpeaker ? allParticipantIds : speakerIds).filter(id => id !== userId);
 
-        // Connect to new peers
         targetIds.forEach(peerId => {
-            if (!pcsRef.current.has(peerId)) {
-                connectToPeer(peerId);
-            }
+            if (!pcsRef.current.has(peerId)) connectToPeer(peerId);
         });
 
-        // Disconnect from peers no longer in the target list
         pcsRef.current.forEach((_, peerId) => {
-            if (!targetIds.includes(peerId)) {
-                closePeer(peerId);
-            }
+            if (!targetIds.includes(peerId)) closePeer(peerId);
         });
 
-        // When promoted to speaker, add local track to existing connections without renegotiation!
         if (isSpeaker) {
+            // Promoted to speaker: attach mic to existing connections (no renegotiation)
             acquireMic().then(stream => {
                 if (!stream || stream.getAudioTracks().length === 0) return;
                 const audioTrack = stream.getAudioTracks()[0];
-                
-                pcsRef.current.forEach(pc => {
-                    const senders = pc.getSenders();
-                    // Find the existing audio sender created by our transceiver
-                    const audioSender = senders.find(s => s.track?.kind === 'audio' || !s.track);
-                    if (audioSender && audioSender.track !== audioTrack) {
-                        try {
-                            audioSender.replaceTrack(audioTrack);
-                        } catch (e) {
-                            console.error('[RoomAudio] Failed to replace stream track:', e);
-                        }
+                audioSendersRef.current.forEach(sender => {
+                    if (sender.track !== audioTrack) {
+                        sender.replaceTrack(audioTrack).catch(e => console.error('[RoomMedia] replace mic failed:', e));
                     }
                 });
             });
         } else {
-            // Demoted to listener — release mic
+            // Demoted to listener: release mic (video is dropped by the localVideoTrack effect)
             if (localStreamRef.current) {
                 localStreamRef.current.getTracks().forEach(t => t.stop());
                 localStreamRef.current = null;
                 teardownAnalyser(userId);
             }
-            // Remove audio track from peer connections 
-            pcsRef.current.forEach(pc => {
-                pc.getSenders().forEach(s => {
-                    // Send silence by dropping track
-                    if (s.track?.kind === 'audio') {
-                        s.replaceTrack(null);
-                    }
-                });
+            audioSendersRef.current.forEach(sender => {
+                if (sender.track?.kind === 'audio') sender.replaceTrack(null).catch(() => {});
             });
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isSpeaker, speakerKey, participantKey, firestore, userId]);
+
+    // ── Local video track add/remove (camera / screen) ────────
+    useEffect(() => {
+        const track = localVideoTrack ?? null;
+        localVideoTrackRef.current = track;
+        videoSendersRef.current.forEach(sender => {
+            if (sender.track !== track) {
+                sender.replaceTrack(track).catch(e => console.error('[RoomMedia] replace video failed:', e));
+            }
+        });
+    }, [localVideoTrack]);
 
     // ── Mute / unmute ─────────────────────────────────────────
     useEffect(() => {
@@ -465,11 +481,8 @@ export function useRoomAudio({
     }, [isDeafened]);
 
     // ── Speaking-detection loop ───────────────────────────────
-    // Polls every analyser ~7x/sec, computes RMS, and emits the set of
-    // participants currently above the speech threshold (with a short hangover
-    // so ripples don't flicker between syllables).
     useEffect(() => {
-        const SPEAKING_RMS = 0.045; // empirical: normal speech clears this, room noise doesn't
+        const SPEAKING_RMS = 0.045;
         const HANGOVER_MS = 350;
 
         const interval = setInterval(() => {
@@ -509,7 +522,6 @@ export function useRoomAudio({
             localStreamRef.current = null;
             unsubsRef.current.forEach(fn => fn());
             unsubsRef.current.clear();
-            // Tear down speaking-detection graph
             analysersRef.current.forEach((_, id) => teardownAnalyser(id));
             analysersRef.current.clear();
             lastSpokeAtRef.current.clear();
