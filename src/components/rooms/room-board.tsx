@@ -24,6 +24,8 @@ import {
     ChevronRight,
     Plus,
     Radio,
+    Trash2,
+    Paintbrush,
 } from 'lucide-react';
 
 interface BoardMessage {
@@ -41,12 +43,17 @@ interface RoomBoardProps {
     files: RoomFile[];
     messages: BoardMessage[];
     canManage: boolean;
+    accentColor?: string;
+    logoUrl?: string;
+    onBrandClick?: () => void;
     onOpenRecommendations: () => void;
     onAddRecommendation: () => void;
     onOpenPolls: () => void;
     onOpenChat: () => void;
     onOpenRecommendationItem: (rec: RoomRecommendation) => void;
     onOpenFile: (file: RoomFile) => void;
+    onPresentFile: (file: RoomFile) => void;
+    onDeleteFile: (file: RoomFile) => void;
 }
 
 // A single elegant module card with one accent color.
@@ -108,12 +115,17 @@ export function RoomBoard({
     files,
     messages,
     canManage,
+    accentColor,
+    logoUrl,
+    onBrandClick,
     onOpenRecommendations,
     onAddRecommendation,
     onOpenPolls,
     onOpenChat,
     onOpenRecommendationItem,
     onOpenFile,
+    onPresentFile,
+    onDeleteFile,
 }: RoomBoardProps) {
     const activePoll = polls.find(p => p.status === 'open');
     const topRecs = recommendations.slice(0, 3);
@@ -123,15 +135,32 @@ export function RoomBoard({
     return (
         <div className="flex flex-col h-full">
             {/* Header */}
-            <div className="px-4 pt-4 pb-3">
-                <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                    <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute h-full w-full rounded-full bg-green-400" />
-                        <span className="relative rounded-full h-2 w-2 bg-green-500" />
-                    </span>
-                    Room Board
+            <div className="px-4 pt-4 pb-3" style={accentColor ? { borderTop: `2px solid ${accentColor}` } : undefined}>
+                <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                        <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute h-full w-full rounded-full" style={{ backgroundColor: accentColor || '#4ade80' }} />
+                            <span className="relative rounded-full h-2 w-2" style={{ backgroundColor: accentColor || '#22c55e' }} />
+                        </span>
+                        Room Board
+                    </div>
+                    {canManage && onBrandClick && (
+                        <button
+                            onClick={onBrandClick}
+                            title="Branding studio"
+                            className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted"
+                        >
+                            <Paintbrush className="h-3.5 w-3.5" />
+                        </button>
+                    )}
                 </div>
-                <p className="text-sm font-semibold truncate mt-1">{roomTitle}</p>
+                <div className="flex items-center gap-2 mt-1">
+                    {logoUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={logoUrl} alt="" className="h-6 w-6 rounded-md object-cover shrink-0" style={accentColor ? { boxShadow: `0 0 0 1.5px ${accentColor}` } : undefined} />
+                    )}
+                    <p className="text-sm font-semibold truncate">{roomTitle}</p>
+                </div>
             </div>
 
             <div className="flex-1 overflow-y-auto px-3 pb-4 space-y-3">
@@ -241,14 +270,34 @@ export function RoomBoard({
                     >
                         <div className="space-y-1">
                             {recentFiles.map(file => (
-                                <button
-                                    key={file.id}
-                                    onClick={() => onOpenFile(file)}
-                                    className="w-full flex items-center gap-2 text-left rounded-lg p-1 hover:bg-muted/50 transition-colors"
-                                >
-                                    <FileText className="h-4 w-4 text-sky-600 shrink-0" />
-                                    <span className="flex-1 min-w-0 text-xs truncate">{file.name}</span>
-                                </button>
+                                <div key={file.id} className="group/file flex items-center gap-1 rounded-lg p-1 hover:bg-muted/50 transition-colors">
+                                    <button
+                                        onClick={() => onOpenFile(file)}
+                                        className="flex items-center gap-2 text-left flex-1 min-w-0"
+                                    >
+                                        <FileText className="h-4 w-4 text-sky-600 shrink-0" />
+                                        <span className="text-xs truncate">{file.name}</span>
+                                    </button>
+                                    {canManage && (
+                                        <div className="flex items-center gap-0.5 shrink-0">
+                                            {/* Present this file to the whole room */}
+                                            <button
+                                                title="Present to room"
+                                                onClick={() => onPresentFile(file)}
+                                                className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-sky-600 hover:bg-sky-500/10"
+                                            >
+                                                <Presentation className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                                title="Delete file"
+                                                onClick={() => onDeleteFile(file)}
+                                                className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
                             ))}
                         </div>
                     </Module>

@@ -198,6 +198,71 @@ export async function startWhiteboardAction(
     }
 }
 
+/** Present an already-uploaded file to the whole room (no new files-history entry). */
+export async function presentFileAction(
+    roomId: string,
+    userId: string,
+    fileId: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId || !fileId) return { success: false, error: 'Room ID, User ID, and file required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        if (!isSpeaker(roomData, userId)) {
+            return { success: false, error: 'Only speakers can present to the room' };
+        }
+
+        const fileDoc = await roomRef.collection('files').doc(fileId).get();
+        if (!fileDoc.exists) return { success: false, error: 'File not found' };
+        const f = fileDoc.data()!;
+
+        const stage: RoomStage = {
+            kind: 'pdf',
+            ownerId: userId,
+            ownerName: presenterName(roomData, userId),
+            pdfUrl: f.url,
+            pdfName: f.name || 'Document',
+            pdfPage: 1,
+            updatedAt: new Date(),
+        };
+        await roomRef.update({ stage });
+        revalidatePath(`/rooms/${roomId}`);
+        return { success: true };
+    } catch (error: any) {
+        console.error('[presentFileAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
+/** Delete a file from the room's shared-files history. Host/moderators only. */
+export async function deleteFileAction(
+    roomId: string,
+    userId: string,
+    fileId: string,
+): Promise<{ success: boolean; error?: string }> {
+    if (!roomId || !userId || !fileId) return { success: false, error: 'Room ID, User ID, and file required' };
+
+    try {
+        const roomRef = adminDb.collection('rooms').doc(roomId);
+        const roomDoc = await roomRef.get();
+        if (!roomDoc.exists) return { success: false, error: 'Room not found' };
+
+        const roomData = roomDoc.data()!;
+        const isManager = roomData.hostId === userId || (roomData.coHosts ?? []).includes(userId);
+        if (!isManager) return { success: false, error: 'Only the host or a moderator can delete files' };
+
+        await roomRef.collection('files').doc(fileId).delete();
+        return { success: true };
+    } catch (error: any) {
+        console.error('[deleteFileAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 /**
  * Toggle the caller's own camera flag (podcast video tile). Speakers only;
  * a user may only change their OWN camera state. The video pixels flow over

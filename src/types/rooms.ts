@@ -83,6 +83,30 @@ export interface LiveRoom {
     reactionsCount: number;
     // Shared "stage" content everyone sees (PDF / screen share)
     stage?: RoomStage;
+    // Studio branding (accent color, logo) set by the host/moderators
+    branding?: RoomBranding;
+}
+
+// ============================================
+// Room Branding (studio)
+// ============================================
+
+export interface RoomBranding {
+    /** Hex accent color, e.g. "#10B981" — themes avatar rings, the board, badges */
+    accentColor?: string;
+    /** Logo image shown in the room + board header */
+    logoUrl?: string;
+}
+
+/** Curated accent swatches for the branding studio */
+export const BRANDING_ACCENT_PRESETS = [
+    '#10B981', '#6366F1', '#EC4899', '#F59E0B',
+    '#0EA5E9', '#8B5CF6', '#EF4444', '#14B8A6',
+];
+
+/** Validate a "#RRGGBB" hex string */
+export function isHexColor(v: string): boolean {
+    return /^#[0-9a-fA-F]{6}$/.test(v);
 }
 
 // ============================================
