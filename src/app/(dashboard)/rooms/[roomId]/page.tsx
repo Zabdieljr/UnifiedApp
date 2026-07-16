@@ -1047,7 +1047,10 @@ export default function RoomPage() {
                         room={room}
                         recommendations={recommendations}
                         polls={polls}
+                        files={files}
+                        messages={chatMessages}
                         onOpenRecommendation={handleOpenRecommendation}
+                        onOpenFile={handleOpenFile}
                     />
                 </div>
             </RoleBasedGuard>

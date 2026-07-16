@@ -7,12 +7,18 @@
 // ============================================
 
 import { adminDb } from '@/firebase/admin';
-import { RoomBranding, isHexColor } from '@/types/rooms';
+import { RoomBranding } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
 
 function isManager(roomData: FirebaseFirestore.DocumentData, userId: string): boolean {
     return roomData.hostId === userId || (roomData.coHosts ?? []).includes(userId);
+}
+
+// Inlined (not imported from '@/types/rooms', which is a 'use client' module —
+// a server action can't call a client function).
+function isHex(v: string): boolean {
+    return /^#[0-9a-fA-F]{6}$/.test(v);
 }
 
 export async function setRoomBrandingAction(
@@ -32,7 +38,7 @@ export async function setRoomBrandingAction(
 
         const clean: RoomBranding = {};
         if (branding.accentColor) {
-            if (!isHexColor(branding.accentColor)) {
+            if (!isHex(branding.accentColor)) {
                 return { success: false, error: 'Accent must be a #RRGGBB color' };
             }
             clean.accentColor = branding.accentColor;

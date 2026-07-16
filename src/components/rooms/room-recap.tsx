@@ -5,6 +5,7 @@ import {
     LiveRoom,
     RoomRecommendation,
     RoomPoll,
+    RoomFile,
     RECOMMENDATIONS_LABEL,
     RECOMMENDATIONS_DISCLAIMER,
 } from '@/types/rooms';
@@ -22,13 +23,25 @@ import {
     ClipboardList,
     BarChart3,
     Radio,
+    FileText,
+    MessageSquare,
 } from 'lucide-react';
+
+interface RecapMessage {
+    id: string;
+    displayName: string;
+    photoURL?: string;
+    content: string;
+}
 
 interface RoomRecapProps {
     room: LiveRoom;
     recommendations: RoomRecommendation[];
     polls: RoomPoll[];
+    files: RoomFile[];
+    messages: RecapMessage[];
     onOpenRecommendation: (rec: RoomRecommendation) => void;
+    onOpenFile: (file: RoomFile) => void;
 }
 
 function endedDuration(startedAt?: Date, endedAt?: Date): string {
@@ -75,7 +88,7 @@ function RecapCard({ rec, onOpen }: { rec: RoomRecommendation; onOpen: (r: RoomR
     );
 }
 
-export function RoomRecap({ room, recommendations, polls, onOpenRecommendation }: RoomRecapProps) {
+export function RoomRecap({ room, recommendations, polls, files, messages, onOpenRecommendation, onOpenFile }: RoomRecapProps) {
     const closedPolls = polls;
 
     return (
@@ -133,6 +146,34 @@ export function RoomRecap({ room, recommendations, polls, onOpenRecommendation }
                 )}
             </section>
 
+            {/* Files shared */}
+            {files.length > 0 && (
+                <section className="mb-8">
+                    <div className="flex items-center gap-2 mb-3">
+                        <FileText className="h-5 w-5" />
+                        <h2 className="text-lg font-semibold">Files shared</h2>
+                        <Badge variant="secondary">{files.length}</Badge>
+                    </div>
+                    <div className="space-y-2">
+                        {files.map(file => (
+                            <button
+                                key={file.id}
+                                onClick={() => onOpenFile(file)}
+                                className="w-full flex items-center gap-3 rounded-xl border p-3 text-left hover:border-primary/50 hover:bg-muted/30 transition-colors"
+                            >
+                                <div className="h-9 w-9 rounded-lg bg-sky-500/10 flex items-center justify-center shrink-0">
+                                    <FileText className="h-4 w-4 text-sky-600" />
+                                </div>
+                                <span className="flex-1 min-w-0">
+                                    <span className="block text-sm font-medium truncate">{file.name}</span>
+                                    <span className="block text-xs text-muted-foreground">by {file.uploadedByName}</span>
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </section>
+            )}
+
             {/* Poll results */}
             {closedPolls.length > 0 && (
                 <section>
@@ -165,6 +206,31 @@ export function RoomRecap({ room, recommendations, polls, onOpenRecommendation }
                                 </div>
                             );
                         })}
+                    </div>
+                </section>
+            )}
+
+            {/* Conversation history */}
+            {messages.length > 0 && (
+                <section className="mt-8">
+                    <div className="flex items-center gap-2 mb-3">
+                        <MessageSquare className="h-5 w-5" />
+                        <h2 className="text-lg font-semibold">Conversation</h2>
+                        <Badge variant="secondary">{messages.length}</Badge>
+                    </div>
+                    <div className="rounded-xl border p-4 space-y-3">
+                        {messages.map(m => (
+                            <div key={m.id} className="flex items-start gap-2">
+                                <Avatar className="h-7 w-7 shrink-0">
+                                    <AvatarImage src={m.photoURL} />
+                                    <AvatarFallback className="text-[10px]">{m.displayName?.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <p className="text-sm leading-snug min-w-0">
+                                    <span className="font-medium">{m.displayName}</span>{' '}
+                                    <span className="text-muted-foreground">{m.content}</span>
+                                </p>
+                            </div>
+                        ))}
                     </div>
                 </section>
             )}
