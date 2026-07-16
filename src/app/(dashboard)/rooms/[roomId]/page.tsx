@@ -106,6 +106,7 @@ import {
 import {
     setRoomBrandingAction,
     clearRoomBrandingAction,
+    setStudioIdentityAction,
 } from '@/app/actions/room-branding-actions';
 import { BarChart3, ClipboardList } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
@@ -848,14 +849,17 @@ export default function RoomPage() {
     }, [roomId, user?.uid, toast]);
 
     // ── Branding handlers ─────────────────────────────────────
-    const handleSaveBranding = useCallback(async (branding: RoomBranding) => {
+    const handleSaveBranding = useCallback(async (branding: RoomBranding, saveAsIdentity: boolean) => {
         if (!user?.uid) return;
         const result = await setRoomBrandingAction(roomId, user.uid, branding);
         if (!result.success) {
             toast({ title: 'Could not save branding', description: result.error, variant: 'destructive' });
             throw new Error(result.error);
         }
-        toast({ title: 'Branding applied', duration: 2000 });
+        if (saveAsIdentity) {
+            await setStudioIdentityAction(user.uid, branding).catch(() => {});
+        }
+        toast({ title: saveAsIdentity ? 'Branding applied & saved as your identity' : 'Branding applied', duration: 2000 });
     }, [roomId, user?.uid, toast]);
 
     const handleClearBranding = useCallback(async () => {
