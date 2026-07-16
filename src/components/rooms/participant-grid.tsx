@@ -215,7 +215,11 @@ function SpeakerAvatar({
                 )}
             </motion.div>
 
-            <p className="text-center text-sm font-medium mt-3 max-w-[80px] truncate">
+            {/* Extra top gap for the current user so the "You" badge doesn't overlap the name */}
+            <p className={cn(
+                "text-center text-sm font-medium max-w-[7rem] truncate mx-auto",
+                isCurrentUser ? "mt-8" : "mt-3",
+            )}>
                 {participant.displayName.split(' ')[0]}
             </p>
         </div>

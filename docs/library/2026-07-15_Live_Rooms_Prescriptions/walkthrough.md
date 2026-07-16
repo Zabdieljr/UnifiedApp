@@ -28,9 +28,20 @@ bottom control-bar buttons cover everything.
   - **Delete** (`deleteFileAction`) — removes it from the history.
 - Listeners can tap a file to open it, but don't see the manage buttons.
 
+## Podcast recap (ended rooms)
+`RoomRecap` (rendered when `status === 'ended'`) is a per-room summary showing that room's
+**recommendations**, **files shared** (PDFs), **poll results**, and **conversation history** (chat),
+plus host/duration/peak. Reached from the lobby **Past** tab.
+
 ## Speaker tiles
 On-stage speaker avatar/video is ~30% larger (80px → 104px) — `sizeClasses.lg` in
-`participant-grid.tsx`. Applies to both video feeds and the avatar/icon fallback.
+`participant-grid.tsx`. Applies to both video feeds and the avatar/icon fallback. The current user's
+name gets extra top spacing so the "You" badge doesn't overlap it.
+
+## Gotcha: server actions can't call client functions
+`src/types/rooms.ts` is a `'use client'` module, so its *functions* (e.g. `isHexColor`) can't be
+called from a server action — only constants/types can be imported. `room-branding-actions.ts` inlines
+its own hex check for this reason.
 
 ## Branding studio
 - **Where:** the paintbrush button in the Room Board header (host/moderators only) →
