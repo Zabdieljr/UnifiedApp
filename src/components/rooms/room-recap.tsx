@@ -218,7 +218,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                         <h2 className="text-lg font-semibold">Conversation</h2>
                         <Badge variant="secondary">{messages.length}</Badge>
                     </div>
-                    <div className="rounded-xl border p-4 space-y-3">
+                    <div className="rounded-xl border p-4 space-y-3 max-h-96 overflow-y-auto">
                         {messages.map(m => (
                             <div key={m.id} className="flex items-start gap-2">
                                 <Avatar className="h-7 w-7 shrink-0">

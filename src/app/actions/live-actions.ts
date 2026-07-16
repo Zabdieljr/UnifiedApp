@@ -178,7 +178,19 @@ export async function createRoomAction(userId: string, data: CreateRoomData): Pr
         // Enforce max 20 participants
         const maxParticipants = Math.min(data.maxParticipants || ROOM_MAX_PARTICIPANTS, ROOM_MAX_PARTICIPANTS);
 
-        const newRoom = {
+        // Auto-apply the host's saved studio identity (branding) if they have one
+        let branding: { accentColor?: string; logoUrl?: string } | undefined;
+        try {
+            const identityDoc = await adminDb.collection('studio_identities').doc(userId).get();
+            const identity = identityDoc.exists ? identityDoc.data() : null;
+            if (identity && (identity.accentColor || identity.logoUrl)) {
+                branding = {};
+                if (identity.accentColor) branding.accentColor = identity.accentColor;
+                if (identity.logoUrl) branding.logoUrl = identity.logoUrl;
+            }
+        } catch { /* branding is best-effort */ }
+
+        const newRoom: Record<string, any> = {
             id: roomRef.id,
             title: data.title,
             description: data.description,
@@ -204,6 +216,7 @@ export async function createRoomAction(userId: string, data: CreateRoomData): Pr
             handsRaisedCount: 0,
             reactionsCount: 0,
         };
+        if (branding) newRoom.branding = branding;
 
         await roomRef.set(newRoom);
         revalidatePath('/rooms');

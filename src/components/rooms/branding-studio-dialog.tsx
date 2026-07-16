@@ -14,6 +14,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { Loader2, ImagePlus, X, Check, Radio, Crown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -25,7 +26,7 @@ interface BrandingStudioDialogProps {
     roomId: string;
     userId: string;
     branding?: RoomBranding;
-    onSave: (branding: RoomBranding) => Promise<void>;
+    onSave: (branding: RoomBranding, saveAsIdentity: boolean) => Promise<void>;
     onClear: () => Promise<void>;
 }
 
@@ -35,12 +36,14 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
     const [logoUrl, setLogoUrl] = useState(branding?.logoUrl || '');
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [saveAsIdentity, setSaveAsIdentity] = useState(false);
 
     // Sync form when (re)opened
     useEffect(() => {
         if (open) {
             setAccent(branding?.accentColor || BRANDING_ACCENT_PRESETS[0]);
             setLogoUrl(branding?.logoUrl || '');
+            setSaveAsIdentity(false);
         }
     }, [open, branding?.accentColor, branding?.logoUrl]);
 
@@ -67,7 +70,7 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
         }
         setSaving(true);
         try {
-            await onSave({ accentColor: accent, logoUrl: logoUrl || undefined });
+            await onSave({ accentColor: accent, logoUrl: logoUrl || undefined }, saveAsIdentity);
             onOpenChange(false);
         } catch {
             setSaving(false);
@@ -164,6 +167,15 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
                         </div>
                     </div>
                 </div>
+
+                {/* Save as reusable identity */}
+                <label className="flex items-start gap-2 rounded-lg border p-3 cursor-pointer">
+                    <Checkbox checked={saveAsIdentity} onCheckedChange={(v) => setSaveAsIdentity(v === true)} className="mt-0.5" />
+                    <span className="text-sm">
+                        <span className="font-medium">Save as my studio identity</span>
+                        <span className="block text-xs text-muted-foreground">Auto-applies this look to every new room you start.</span>
+                    </span>
+                </label>
 
                 <DialogFooter className="gap-2 sm:justify-between">
                     <Button variant="ghost" onClick={handleClear} disabled={saving} className="text-muted-foreground">

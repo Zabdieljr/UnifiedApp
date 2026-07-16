@@ -54,6 +54,31 @@ export async function setRoomBrandingAction(
     }
 }
 
+/**
+ * Save the caller's personal "studio identity" — branding that auto-applies to
+ * every new room they create (see createRoomAction). Stored at
+ * studio_identities/{uid}.
+ */
+export async function setStudioIdentityAction(
+    userId: string,
+    branding: RoomBranding,
+): Promise<{ success: boolean; error?: string }> {
+    if (!userId) return { success: false, error: 'User ID required' };
+    try {
+        const clean: Record<string, any> = { updatedAt: new Date() };
+        if (branding.accentColor) {
+            if (!isHex(branding.accentColor)) return { success: false, error: 'Accent must be a #RRGGBB color' };
+            clean.accentColor = branding.accentColor;
+        }
+        if (branding.logoUrl) clean.logoUrl = branding.logoUrl.trim();
+        await adminDb.collection('studio_identities').doc(userId).set(clean, { merge: true });
+        return { success: true };
+    } catch (error: any) {
+        console.error('[setStudioIdentityAction] Error:', error);
+        return { success: false, error: error.message };
+    }
+}
+
 export async function clearRoomBrandingAction(
     roomId: string,
     userId: string,

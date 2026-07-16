@@ -30,8 +30,8 @@ bottom control-bar buttons cover everything.
 
 ## Podcast recap (ended rooms)
 `RoomRecap` (rendered when `status === 'ended'`) is a per-room summary showing that room's
-**recommendations**, **files shared** (PDFs), **poll results**, and **conversation history** (chat),
-plus host/duration/peak. Reached from the lobby **Past** tab.
+**recommendations**, **files shared** (PDFs), **poll results**, and **conversation history** (chat,
+in a capped scroll area), plus host/duration/peak. Reached from the lobby **Past** tab.
 
 ## Speaker tiles
 On-stage speaker avatar/video is ~30% larger (80px → 104px) — `sizeClasses.lg` in
@@ -52,8 +52,10 @@ its own hex check for this reason.
   rings** — so the studio and its avatars take the brand. Streams live via the room doc.
 - **Data/actions:** `branding?: RoomBranding` on the room doc; `room-branding-actions.ts`
   (`setRoomBrandingAction` / `clearRoomBrandingAction`), host/moderator gated.
-- **Scope note:** branding is currently **per-room**. A saved per-host "studio identity" that
-  auto-applies to new rooms is a documented follow-up.
+- **Studio identity (saved brand):** the studio dialog has a **"Save as my studio identity"** toggle.
+  When checked, `setStudioIdentityAction` stores the brand at `studio_identities/{uid}`, and
+  `createRoomAction` **auto-applies it to every new room** that host starts. Per-room edits still
+  override just that room without changing the saved identity.
 
 ## Auth model (consistent across all of the above)
 All writes go through **server actions (Admin SDK)**; clients are read-only via Firestore rules
