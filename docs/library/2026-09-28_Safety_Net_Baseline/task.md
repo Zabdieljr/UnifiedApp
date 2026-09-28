@@ -21,10 +21,18 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user d
       duplicates (known: `consultations` is defined twice).
 
 ## Phase 0.5 — Urgent security fix: roles/users *(user-approved 2026-09-28)*
-- [ ] Shared `requireUser` / `requireRole` helper (ID-token based, same as `consent-actions.ts`).
-- [ ] `role-actions.ts`: assign/save/create/delete/seed/migrate require Admin.
-- [ ] `actions.ts`: `createUserAction`, `deleteUserAction` require Admin.
-- [ ] `/api/debug-roles`: delete it or restrict it to Admin.
+- [x] `src/lib/security/require-auth.ts`: `requireUser` / `requireRole` / `requirePermission`.
+      - Verifies the ID token.
+      - Gets the role from fresh custom claims, falling back to `users/{uid}.role`.
+      - Plain module (not `'use server'`), so it can't be called from the browser.
+- [x] `role-actions.ts`: save/seed/create/delete/assign/migrate now take `idToken` first and
+      require **Admin**.
+      - `assignRoleAction` audits the verified caller instead of a client-supplied id.
+      - `getRolesAction`'s auto-seed uses a private helper.
+      - Reads (`getRolesAction`, `getRoleByNameAction`, `checkPermissionAction`) are unchanged.
+- [x] `actions.ts`: `createUserAction` requires `Users.edit`. `deleteUserAction(idToken, uid)`
+      requires `Users.delete` and blocks deleting yourself. Admin is always allowed.
+- [x] `/api/debug-roles` deleted (no callers).
 - [x] Upgraded `next` 16.0.8 → **16.3.6** (exact pin). `npm audit` no longer flags `next`.
       Critical advisories 6 → 5. Typecheck 0 errors, build passes 96/96.
 - [x] Fixed the cold-start bug: `lib/firebase/admin-app.ts` default export is now a Proxy that
@@ -36,8 +44,11 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user d
 - [ ] User: install the Google Cloud CLI, then run `gcloud auth application-default login` and
       `gcloud auth application-default set-quota-project <beza-nexus project id>`.
 - [ ] Re-run the build and confirm the "Could not load the default credentials" errors are gone.
-- [ ] Update the client callers to pass the ID token. Typecheck against the baseline. User
-      manually tests the Users admin page on `beza-nexus` (Google sign-in).
+- [x] Callers updated: users/roles page, create-role-dialog, add-user-dialog,
+      delete-user-dialog. Typecheck 0 errors, build 96/96.
+- [ ] User: manually test before merge. As Admin: add user, delete user, save roles, reset
+      roles, create role. Each should still work. As a non-admin, each should say "Permission
+      denied".
 
 ## Phase 1 — Agent memory & project map (docs only)
 - [ ] Write the root `CLAUDE.md` (stack, commands, conventions, do-not-touch list).

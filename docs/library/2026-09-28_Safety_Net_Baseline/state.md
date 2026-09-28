@@ -140,6 +140,14 @@ so every sync needs care with that file. `staging` needs the same kind of sync.
   service-account JSON path. Local dev uses `gcloud auth application-default login`.
 - **2026-09-28:** Done on `sep28-safety-net` (not committed yet): Next.js upgraded to 16.3.6,
   and the cold-start "default Firebase app does not exist" bug fixed (risks 5 and 7).
+- **2026-09-28:** Environment variables live in **two places**:
+  - **GitHub environments** (secrets for the legacy workflows). Retiring the workflow files
+    does **not** delete these.
+  - **The Firebase App Hosting backend** (console → Settings → Environment), together with
+    `apphosting.yaml`. These are what the live app runs with. Don't change them without asking.
+- **2026-09-28:** Phase 0.5 security fix for roles/users done on `sep28-safety-net`
+  (`require-auth.ts` helper, role + user actions, `/api/debug-roles` removed). Needs a manual
+  test before merge.
 - **2026-09-28:** The test account uses **Google sign-in only**. Consequences:
   - Manual click-throughs: the user signs in themselves (Google's popup can't be scripted
     reliably).
