@@ -133,6 +133,13 @@ so every sync needs care with that file. `staging` needs the same kind of sync.
     that same branch.
   - Reason: Phase 4 changes behavior across about 30 modules. It's safer to do once tests exist,
     and one module at a time.
+- **2026-09-28:** Confirmed in the Firebase console (project "BEZA UNIFIEDAPP"): App Hosting
+  backend **`unifiedapp`** has live branch **`master`**, app root `/`, connected to GitHub
+  `Zabdieljr/UnifiedApp`.
+- **2026-09-28:** Credentials stay **Google ADC only**, locally and in prod. There's no
+  service-account JSON path. Local dev uses `gcloud auth application-default login`.
+- **2026-09-28:** Done on `sep28-safety-net` (not committed yet): Next.js upgraded to 16.3.6,
+  and the cold-start "default Firebase app does not exist" bug fixed (risks 5 and 7).
 - **2026-09-28:** The test account uses **Google sign-in only**. Consequences:
   - Manual click-throughs: the user signs in themselves (Google's popup can't be scripted
     reliably).

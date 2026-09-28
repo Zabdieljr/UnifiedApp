@@ -25,10 +25,17 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user d
 - [ ] `role-actions.ts`: assign/save/create/delete/seed/migrate require Admin.
 - [ ] `actions.ts`: `createUserAction`, `deleteUserAction` require Admin.
 - [ ] `/api/debug-roles`: delete it or restrict it to Admin.
-- [ ] Upgrade `next` to the latest patched 16.x (Server Actions source-exposure advisory).
-      Typecheck + build against the baseline afterwards. Separate PR.
-- [ ] Check prod logs for "default Firebase app does not exist" (cold-start bug, `state.md`
-      risk 7).
+- [x] Upgraded `next` 16.0.8 → **16.3.6** (exact pin). `npm audit` no longer flags `next`.
+      Critical advisories 6 → 5. Typecheck 0 errors, build passes 96/96.
+- [x] Fixed the cold-start bug: `lib/firebase/admin-app.ts` default export is now a Proxy that
+      initializes the default app on first use of `admin.firestore/auth/database/storage/...`.
+      - `firebase/admin.ts` also exports `getAdminApp`.
+      - Two type-only references (`ai-summary/actions.ts`, `topic-actions.ts`) now import from
+        `firebase-admin/firestore`.
+      - Verified: the build log no longer shows "default Firebase app does not exist".
+- [ ] User: install the Google Cloud CLI, then run `gcloud auth application-default login` and
+      `gcloud auth application-default set-quota-project <beza-nexus project id>`.
+- [ ] Re-run the build and confirm the "Could not load the default credentials" errors are gone.
 - [ ] Update the client callers to pass the ID token. Typecheck against the baseline. User
       manually tests the Users admin page on `beza-nexus` (Google sign-in).
 
