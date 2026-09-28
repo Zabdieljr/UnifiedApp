@@ -3,6 +3,7 @@
 'use server';
 
 import admin, { isFirebaseAdminInitialized, adminStorage } from '@/lib/firebase/admin-app';
+import type { Firestore } from 'firebase-admin/firestore';
 import { format } from 'date-fns';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -411,7 +412,7 @@ export async function cloneTopicAction(
  * Creates a mapping of old IDs to new IDs and updates parentId references.
  */
 async function cloneAllSubtopics(
-    db: admin.firestore.Firestore,
+    db: Firestore,
     originalTopicId: string,
     newTopicId: string
 ): Promise<void> {
