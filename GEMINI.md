@@ -8,4 +8,4 @@ All project instructions live in `AGENTS.md` (imported above). Edit that file, n
   for Claude Code, but any AI can follow them: `start-task`, `server-action`, `add-permission`,
   `verify-change`, `ship`.
 - Your plan / task / walkthrough artifacts go in `docs/library/YYYY-MM-DD_Topic_Name/`
-  (AGENTS.md section 8), not only in the IDE's artifact panel.
+  (AGENTS.md section 7), not only in the IDE's artifact panel.

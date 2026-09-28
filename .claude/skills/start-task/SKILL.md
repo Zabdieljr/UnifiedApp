@@ -39,11 +39,17 @@ Create `docs/library/YYYY-MM-DD_Topic_Name/` (today's date, Title_Case_With_Unde
 
 Match the tone of the newest folders, e.g. `2026-07-15_Live_Rooms_Prescriptions/`.
 
-## 4. Ask
-Use AskUserQuestion for real decisions only: scope, UX choices, data shape, anything touching
-the do-not-touch list (AGENTS.md section 9). Put the recommended option first. Record the
-answers under "Decisions locked" in plan.md.
+## 4. Decide, then ask only what you must
+The owner wants you to decide technical matters yourself (AGENTS.md section 1a). Record each
+technical decision and its one-line reason under "Decisions locked" in plan.md.
 
-## 5. Only then implement
+Use AskUserQuestion only for:
+- **product/business intent** the code can't answer (what it should do, who sees it, wording)
+- **hard gates** (live deploy, deleting data, money/secrets, frozen branches)
+
+Put the recommended option first. If there's nothing to ask, don't ask. Proceed and tell the
+owner what you decided.
+
+## 5. Implement
 Work phase by phase and tick items in task.md as you go. When a phase is done, run the
 `verify-change` skill.

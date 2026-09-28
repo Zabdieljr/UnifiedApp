@@ -22,7 +22,8 @@ npm run build          # must pass, and all pages must generate
 ## 2. Diff review
 Run `git diff master...HEAD --stat` and `git diff`, and check:
 - [ ] Only files the task needs. No stray reformatting, renames, or unrelated "improvements".
-- [ ] Nothing from the do-not-touch list (AGENTS.md section 9) unless the user approved it.
+- [ ] No hard-gate changes (AGENTS.md section 1a) without an explicit yes. Any sensitive-area
+      changes (section 8) are flagged in the PR with their own manual test.
 - [ ] Server actions verify the caller with `idToken` and don't trust a passed `userId`.
 - [ ] New collections have `firestore.rules` entries (or a proposed diff is waiting on the
       user).

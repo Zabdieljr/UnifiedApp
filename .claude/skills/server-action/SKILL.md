@@ -36,9 +36,10 @@ from a verified ID token.
   only, and inline small helpers.
 
 ## Firestore rules
-New collection or subcollection: propose a block for `firestore.rules`, for example
-`allow get, list: if request.auth != null; allow write: if false;`. Rules are on the
-do-not-touch list, so **show the diff and get approval**. Add composite indexes to
+New collection or subcollection: add a block to `firestore.rules`, for example
+`allow get, list: if request.auth != null; allow write: if false;`. Rules are a sensitive area
+(AGENTS.md section 8), so keep the change minimal and call it out in the PR. **Deploying** rules
+is a hard gate: never run `firebase deploy` yourself. Add composite indexes to
 `firestore.indexes.json` if you query on multiple fields.
 
 ## Client caller

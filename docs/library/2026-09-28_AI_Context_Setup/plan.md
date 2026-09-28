@@ -33,6 +33,7 @@
 | `.claude/skills/ship/` | Commits, push, PR to `master` with a test checklist, never merge |
 | `.claude/settings.json` | Permission allow/ask rules that enforce the hard gates |
 | `docs/ai/module-map.md` | Feature → routes / components / actions / collections, with hardening status |
+| `docs/ai/architecture.md` | Folder layout, provider chain, RBAC, code templates (on demand, keeps AGENTS.md lean) |
 
 ## Out of scope
 - Tool-specific files beyond Claude and Gemini (Copilot and Cursor already read AGENTS.md).

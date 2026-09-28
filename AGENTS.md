@@ -11,8 +11,7 @@ commerce + learning), built by one developer (Zabdiel) over many months.
 - **Stack:** Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind 3 + shadcn/ui
   (Radix), Firebase (Auth, Firestore, Realtime DB, Storage), Genkit + Gemini, Stripe + NMI,
   Resend, Zustand, Framer Motion.
-- **Size:** about 610 files and 133k lines. **Nobody, human or AI, holds all of it in their head.**
-  Read before you write. See `docs/ai/module-map.md` for where each feature lives.
+- **Size:** about 610 files and 133k lines. Read before you write. See `docs/ai/module-map.md`.
 - **Hosting:** Firebase App Hosting, backend `unifiedapp`, project `beza-nexus`. **Every merge
   to `master` deploys to the LIVE app automatically.**
 
@@ -49,16 +48,17 @@ fair game on a feature branch.
 | **Firebase**: project `beza-nexus` ("BEZA UNIFIEDAPP") | `firebase` CLI 15.x, account `zabdieljr2@gmail.com` for this folder | Firestore, Auth, Storage, RTDB, App Hosting |
 | **App Hosting**: backend `unifiedapp` (us-east4) | Firebase console / CLI | Live URL: https://unifiedapp--beza-nexus.us-east4.hosted.app. Auto-deploys `master` |
 | **Google Cloud** (same project) | `gcloud`: **not installed yet** | Needed for local ADC: `gcloud auth application-default login` |
-| **Payments** | Stripe + NMI dashboards (owner only) | Keys live in env vars only. Never ask for them in chat |
-| **Email**: Resend | Env var `RESEND_API_KEY` | |
-| **AI**: Gemini via Genkit | Env var `GEMINI_API_KEY` | Flows in `src/ai/flows/` |
+| **Stripe, NMI, Resend, Gemini** | Keys in env vars only | Never ask for keys in chat |
 
 Other Firebase projects on the same account (e.g. `mykywa-mobile`, `studio-6890520057-7f8f3`
 "MYKYWA FULL") belong to other apps or clients. **Never run commands against them from this
 repo** unless the owner asks. Always pass or confirm `--project beza-nexus`.
 
-Claude Code also enforces these gates mechanically through `.claude/settings.json`: safe commands
-are pre-approved, and gated ones always prompt.
+**Env vars** live in GitHub environments and in the App Hosting backend (console → Settings →
+Environment), together with `apphosting.yaml`. The live app uses the App Hosting ones. See
+`.env.example` for names.
+
+Claude Code enforces the hard gates through `.claude/settings.json`.
 
 ## 2. Commands
 | Task | Command |
@@ -85,9 +85,9 @@ that needs `gcloud auth application-default login`. Without it, server actions f
    `requireUser` / `requireRole` / `requirePermission` from `@/lib/security/require-auth`.
    A `userId` parameter is a forgeable claim, not an identity. (Many older actions still do
    this. Harden a module when you touch it, but don't mass-migrate without asking.)
-4. **Respect the hard gates** (section 1a) and treat the sensitive areas in section 9 with
+4. **Respect the hard gates** (section 1a) and treat the sensitive areas in section 8 with
    extra care.
-5. **Plan before multi-file work.** Write it in `docs/library/` (section 8). Only pause for the
+5. **Plan before multi-file work.** Write it in `docs/library/` (section 7). Only pause for the
    owner when the plan contains a product decision or a hard gate.
 6. **Match the surrounding code:** same patterns, naming, comment density, and shadcn
    components. Don't add new libraries without asking.
@@ -95,101 +95,28 @@ that needs `gcloud auth application-default login`. Without it, server actions f
    that way.
 8. **Be honest.** If something is untested, unverified, or skipped, say so plainly.
 
-## 4. Architecture
-```
-src/
-  app/
-    page.tsx                 ← login page (brand-aware)
-    (auth)/, register/       ← onboarding & sign-up
-    (dashboard)/<feature>/   ← all signed-in features (layout = sidebar, presence, gates)
-    actions/<domain>-actions.ts  ← server actions (write path)
-    actions.ts               ← LEGACY 2.5k-line monolith of actions: add nothing new here
-    api/                     ← webhooks (stripe, nmi), library pdf-proxy/purchase, user search
-  components/ui/             ← shadcn primitives (use these; don't hand-roll)
-  components/<feature>/      ← feature components
-  firebase/                  ← client SDK + hooks (useUser, useRole, useCollection, useDoc…)
-  firebase/admin.ts          ← Admin SDK (lazy Proxy, ADC only)
-  lib/security/              ← require-auth, rate-limiter, security-logger, threat-response
-  lib/payments/              ← gateway-router, stripe-handler, nmi-handler
-  ai/flows/                  ← Genkit flows
-  types/                     ← shared types (some files are 'use client'!)
-  context/                   ← brand, role, subscription providers
-```
-**Provider chain:** `ThemeProvider → FirebaseClientProvider → BrandProvider` (root), then
-`Cart → Favorites → Subscription → DashboardMain` in the `(dashboard)` layout.
+## 4. Architecture (short; details in `docs/ai/architecture.md`)
+- **Where things live:** `docs/ai/module-map.md` (feature → routes, components, actions,
+  collections).
+- **House pattern:** the client **reads** in real time (`useCollection` / `useDoc` /
+  `onSnapshot`), and **writes** go through **server actions** in
+  `src/app/actions/<domain>-actions.ts` using the Admin SDK. Firestore rules deny client writes
+  for server-owned collections.
+- **RBAC:** defaults are in `role-constants.ts`, live roles in Firestore `roles/`, mirrored to
+  Auth claims. Route gates are in `permission-gate.tsx`, and the sidebar is in
+  `dashboard-nav.tsx`.
 
-**Data flow, the house pattern:**
-- **Reads:** client subscribes in real time: `useCollection` / `useDoc` / `onSnapshot`.
-- **Writes:** client calls a **server action**, which uses the Admin SDK. Firestore rules deny
-  client writes for server-owned collections (`allow write: if false`).
-
-**Roles & permissions (RBAC):**
-- Roles: Admin, Advisor, Moderator, Farmer, Regular, Sponsor, Investor, `pending`, plus custom
-  roles.
-- Defaults are in `src/app/actions/role-constants.ts` (`DEFAULT_ROLES`, `FEATURES_LIST`). Live
-  copies are in Firestore `roles/{name}`, mirrored to Auth custom claims (`role`, `isAdmin`,
-  `isAdvisor`).
-- Client checks: `usePermissions().hasPermission(feature, 'view'|'edit'|'delete')`.
-- Route gates: `src/components/auth/permission-gate.tsx` (`ROUTE_PERMISSION_MAP`).
-- Sidebar: `src/components/dashboard-nav.tsx`.
-
-## 5. Code patterns (copy these)
-
-**Server action**, in `src/app/actions/<domain>-actions.ts`:
-```ts
-'use server';
-import { adminDb } from '@/firebase/admin';
-import { requirePermission } from '@/lib/security/require-auth';
-import { revalidatePath } from 'next/cache';
-
-export async function doThingAction(idToken: string, input: Input): Promise<{ success: boolean; error?: string }> {
-    const caller = await requirePermission(idToken, 'Rooms', 'edit');
-    if ('error' in caller) return { success: false, error: caller.error };
-    try {
-        // validate input (zod for anything non-trivial), then use caller.uid, never a passed-in uid
-        await adminDb.collection('things').doc(input.id).update({ ... });
-        revalidatePath('/things');
-        return { success: true };
-    } catch (error: any) {
-        console.error('[doThingAction] Error:', error);
-        return { success: false, error: error.message };
-    }
-}
-```
-Caller: `const idToken = await user?.getIdToken();` where `const { user } = useUser();` comes
-from `@/firebase`.
-
-**`'use server'` file gotchas:**
-- It may only export **async functions**. No constants, no re-exported values (types are OK).
-- It cannot call functions from a `'use client'` module. `src/types/rooms.ts`, `live.ts`,
-  `messages.ts`, `notifications.ts`, `analytics.ts`, `creator-analytics.ts` and
-  `video-consultation.ts` are `'use client'`. Import **types** from them, but inline any helper
-  logic you need.
-
-**Admin SDK:** import `adminDb` / `adminAuth` / `adminStorage` / `adminRtdb` from
-`@/firebase/admin`. For `FieldValue`, import from `firebase-admin/firestore`. Avoid the legacy
-`admin` namespace default export from `@/lib/firebase/admin-app` in new code.
-
-**Client reads:** `useCollection(query)` / `useDoc(ref)` **require** the ref or query to be
-wrapped in `useMemoFirebase(() => …, [deps])`, otherwise they throw.
-
-**UI:**
-- shadcn from `@/components/ui/*`, icons from `lucide-react`, toasts via
-  `useToast()` (`@/hooks/use-toast`), forms with `react-hook-form` + `zod`.
-- Use the path alias `@/…`, not deep relative imports.
-- Design direction: `prompts/AI_SYSTEM_ROLE.md` (intentional minimalism, library-first).
-
-**Adding a new permission-gated feature** touches 5 places, and missing one causes silent
-lockouts:
-1. The `RolePermissions` interface
-2. **Every** role in `DEFAULT_ROLES`
-3. `FEATURES_LIST`, all three in `role-constants.ts`
-4. `ROUTE_PERMISSION_MAP` in `permission-gate.tsx`
-5. The nav item in `dashboard-nav.tsx`
-
-**New Firestore collection:** add a matching block to `firestore.rules` (read rule, plus
-`allow write: if false` if writes go through server actions) and any composite index to
-`firestore.indexes.json`. A collection without rules is denied in production.
+## 5. Traps a smart newcomer would still hit
+- `'use server'` files may export **only async functions**, and can't call functions from
+  `'use client'` modules. Several files in `src/types/` (e.g. `rooms.ts`) are `'use client'`:
+  import types from them only.
+- `useCollection` / `useDoc` **throw** unless the ref or query is wrapped in
+  `useMemoFirebase`.
+- New permission key → wire it through **5 places** (`add-permission` skill).
+- New Firestore collection → needs a `firestore.rules` block, or production denies it.
+- Admin SDK: import from `@/firebase/admin`, not the legacy `admin` default from
+  `@/lib/firebase/admin-app`.
+- UI: use shadcn (`@/components/ui`), `lucide-react`, `useToast`, and `react-hook-form` + `zod`.
 
 ## 6. Git & deploy workflow
 - **One branch per day**, named `<mon><day>-<topic>` (e.g. `sep28-safety-net`), created from
@@ -203,13 +130,7 @@ lockouts:
 - `.github/workflows/*` deploy workflows are legacy (inactive since Jan 2026). App Hosting
   deploys directly from GitHub.
 
-## 7. Environment & config
-- Env vars live in **GitHub environments** and in the **App Hosting backend** (console → Settings
-  → Environment), together with `apphosting.yaml`. The live app uses the App Hosting ones.
-- Client-exposed vars need the `NEXT_PUBLIC_` prefix. See `.env.example`.
-- Optional: `NEXT_PUBLIC_TURN_*` for Live Rooms WebRTC relay.
-
-## 8. Documentation convention (required for non-trivial work)
+## 7. Documentation convention (required for non-trivial work)
 Every task gets a folder `docs/library/YYYY-MM-DD_Topic_Name/` containing:
 - `plan.md`: the what and why, data model, affected files, phases, decisions locked with the
   user.
@@ -221,7 +142,7 @@ Every task gets a folder `docs/library/YYYY-MM-DD_Topic_Name/` containing:
 Look at the latest folders in `docs/library/` for tone and depth. The newest safety and
 baseline status is in `docs/library/2026-09-28_Safety_Net_Baseline/state.md`.
 
-## 9. Sensitive areas (change carefully, and flag them clearly in the PR)
+## 8. Sensitive areas (change carefully, and flag them clearly in the PR)
 These are allowed on a branch, but mistakes here hurt the most. Keep the diff minimal, explain
 it in the PR, and add a specific manual test for it.
 - **Security rules:** `firestore.rules`, `storage.rules`, `database.rules.json`,
@@ -235,7 +156,7 @@ it in the PR, and add a specific manual test for it.
   `apphosting.yaml`, `.env*`, `.firebaserc`, `firebase.json`, `.github/workflows/*` secrets,
   and the frozen branches.
 
-## 10. Known pitfalls
+## 9. Known pitfalls
 - Most older server actions accept `userId` without verifying it (see rule 3). Tracked in
   `docs/library/2026-09-28_Safety_Net_Baseline/`.
 - `src/app/actions.ts` is a legacy monolith. New actions go in `src/app/actions/`.
@@ -246,5 +167,4 @@ it in the PR, and add a specific manual test for it.
 - `lib/security/safe-action.ts` expects a session cookie that the app never sets. Don't use it.
   Use `require-auth.ts`.
 - `consultations` is defined twice in `firestore.rules` (the second definition wins).
-- Rate limiting is in-memory (per instance).
 - Windows dev machine: use forward-slash paths in scripts and expect CRLF line endings.

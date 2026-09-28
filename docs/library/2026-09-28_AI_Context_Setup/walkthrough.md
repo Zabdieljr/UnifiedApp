@@ -7,7 +7,8 @@ AGENTS.md  ← the ONE file with all project knowledge (edit this one)
  ├─ GEMINI.md  → "@./AGENTS.md" + Gemini extras  (Gemini CLI loads it automatically)
  ├─ .claude/skills/*/SKILL.md   ← step-by-step playbooks (any AI can read them)
  ├─ .claude/settings.json       ← Claude's safety switches (what runs freely vs. asks first)
- └─ docs/ai/module-map.md       ← where each feature's code lives
+ ├─ docs/ai/module-map.md       ← where each feature's code lives
+ └─ docs/ai/architecture.md     ← folder layout + code templates (read on demand)
 ```
 
 ## Per tool
@@ -36,22 +37,6 @@ It **always asks you first** before any of these:
 - installing or removing packages
 - reading `.env` or the service-account file
 
-## Pending: one skill edit needs your OK
-Claude's safety check blocked this change to `.claude/skills/start-task/SKILL.md`, because it
-won't let the AI rewrite its own instructions without you. To apply it, tell Claude "apply the
-start-task edit", or paste it yourself. It replaces section 4:
-
-> ## 4. Decide, then ask only what you must
-> The owner wants you to decide technical matters yourself (AGENTS.md section 1a). Record each
-> technical decision and its one-line reason under "Decisions locked" in plan.md.
->
-> Use AskUserQuestion only for:
-> - product/business intent the code can't answer (what it should do, who sees it, wording)
-> - hard gates (live deploy, deleting data, money/secrets, frozen branches)
->
-> Put the recommended option first. If there's nothing to ask, don't ask. Proceed and tell the
-> owner what you decided.
-
 ## Your one-time setup
 1. Install the Google Cloud CLI: https://cloud.google.com/sdk/docs/install
 2. In a new terminal:
@@ -60,6 +45,13 @@ start-task edit", or paste it yourself. It replaces section 4:
 
 After that, the AI can run the app on your computer and test changes before they reach the
 live site.
+
+## Token cost (measured 2026-09-28)
+- Loaded every session: about 3.4k tokens (AGENTS.md + CLAUDE.md + one-line skill
+  descriptions). Mostly served from the prompt cache.
+- Loaded only when needed: each skill body (about 0.5–0.8k), `module-map.md` (about 2k),
+  `architecture.md` (about 1.5k).
+- `.claude/settings.json`: 0 tokens (the tool enforces it).
 
 ## Keeping it accurate
 When a feature is added or moved, update `docs/ai/module-map.md`. When a rule or convention

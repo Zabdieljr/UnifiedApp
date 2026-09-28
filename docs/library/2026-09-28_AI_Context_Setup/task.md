@@ -13,10 +13,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user
         `unifiedapp`.
 - [x] `.claude/settings.json`: 40 allow rules and 21 ask rules (the hard gates). JSON validated.
 - [x] `docs/ai/module-map.md`.
-- [?] `start-task` skill step 4 still says "ask about anything touching the do-not-touch list".
-      Claude's safety check blocked the edit that would align it with the autonomy policy (an
-      AI editing its own instructions). **The owner should approve that edit.** The intended
-      text is in `walkthrough.md`.
+- [x] Owner approved the `start-task` edit. Step 4 is now "decide, then ask only product intent
+      or hard gates".
+- [x] Trimmed AGENTS.md: architecture tour and code templates moved to `docs/ai/architecture.md`
+      (loads on demand), env section merged into section 1b, sections renumbered, all cross-refs
+      updated.
+      - Always-loaded cost is now ~3.4k tokens (was ~4.5k).
+      - Stale "do-not-touch" wording in skills now points to the hard gates (section 1a) and
+        sensitive areas (section 8).
 - [ ] Owner: install the Google Cloud CLI and run `gcloud auth application-default login`.
 - [ ] Next session: check that Claude Code loads CLAUDE.md → AGENTS.md (run `/memory`) and that
       the skills appear (type `/`).
