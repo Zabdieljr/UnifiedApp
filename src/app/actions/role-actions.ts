@@ -4,6 +4,7 @@ import admin, { adminDb, isFirebaseAdminInitialized } from '@/lib/firebase/admin
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { Role, RolePermissions, Permission, DEFAULT_ROLES } from './role-constants';
+import { requireRole } from '@/lib/security/require-auth';
 
 // Re-export types for convenience (types are stripped at runtime, so this is allowed)
 export type { Role, RolePermissions, Permission };
@@ -31,7 +32,7 @@ export async function getRolesAction(): Promise<{ roles?: Role[]; error?: string
 
         if (rolesSnapshot.empty) {
             // Seed with default roles if none exist
-            await seedRolesAction();
+            await writeDefaultRoles();
             return { roles: DEFAULT_ROLES };
         }
 
@@ -123,10 +124,12 @@ export async function getRoleByNameAction(roleName: string): Promise<{ role?: Ro
 }
 
 // Save all roles to Firestore
-export async function saveRolesAction(roles: Role[]): Promise<{ success?: boolean; error?: string }> {
+export async function saveRolesAction(idToken: string, roles: Role[]): Promise<{ success?: boolean; error?: string }> {
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
 
     try {
         const batch = adminDb.batch();
@@ -152,25 +155,32 @@ export async function saveRolesAction(roles: Role[]): Promise<{ success?: boolea
     }
 }
 
-// Seed default roles
-export async function seedRolesAction(): Promise<{ success?: boolean; error?: string }> {
+// Write DEFAULT_ROLES to Firestore (overwrites existing system role docs)
+async function writeDefaultRoles(): Promise<void> {
+    const batch = adminDb.batch();
+
+    for (const role of DEFAULT_ROLES) {
+        const roleRef = adminDb.collection('roles').doc(role.name);
+        batch.set(roleRef, {
+            ...role,
+            createdAt: admin.firestore.FieldValue.serverTimestamp(),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+    }
+
+    await batch.commit();
+}
+
+// Seed (reset) default roles
+export async function seedRolesAction(idToken: string): Promise<{ success?: boolean; error?: string }> {
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
 
     try {
-        const batch = adminDb.batch();
-
-        for (const role of DEFAULT_ROLES) {
-            const roleRef = adminDb.collection('roles').doc(role.name);
-            batch.set(roleRef, {
-                ...role,
-                createdAt: admin.firestore.FieldValue.serverTimestamp(),
-                updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-            });
-        }
-
-        await batch.commit();
+        await writeDefaultRoles();
         revalidatePath('/users/roles');
         return { success: true };
     } catch (error: any) {
@@ -180,10 +190,12 @@ export async function seedRolesAction(): Promise<{ success?: boolean; error?: st
 }
 
 // Create a new custom role
-export async function createRoleAction(role: Omit<Role, 'id'>): Promise<{ success?: boolean; error?: string }> {
+export async function createRoleAction(idToken: string, role: Omit<Role, 'id'>): Promise<{ success?: boolean; error?: string }> {
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
 
     try {
         // Check if role name already exists
@@ -208,10 +220,12 @@ export async function createRoleAction(role: Omit<Role, 'id'>): Promise<{ succes
 }
 
 // Delete a custom role (cannot delete system roles)
-export async function deleteRoleAction(roleName: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteRoleAction(idToken: string, roleName: string): Promise<{ success?: boolean; error?: string }> {
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
 
     try {
         const roleDoc = await adminDb.collection('roles').doc(roleName).get();
@@ -260,13 +274,17 @@ export async function checkPermissionAction(
 
 // Assign a role to a user (updates both Firestore AND Firebase Auth custom claims)
 export async function assignRoleAction(
+    idToken: string,
     userId: string,
     roleName: string,
-    adminUserId?: string // Optional: track who made the change
 ): Promise<{ success?: boolean; error?: string }> {
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
+    // Audit the VERIFIED caller, never a client-supplied id
+    const adminUserId = caller.uid;
 
     try {
         // Validate that the role exists
@@ -301,11 +319,11 @@ export async function assignRoleAction(
 
         // SECURITY: Log role change to immutable audit trail
         const { logRoleChange } = await import('@/lib/security/security-logger');
-        await logRoleChange(adminUserId || 'system', userId, oldRole, roleName);
+        await logRoleChange(adminUserId, userId, oldRole, roleName);
 
         // SECURITY: Check for suspicious privilege escalation patterns
         const { checkPrivilegeEscalation, handleThreatResponse } = await import('@/lib/security/threat-response');
-        const analysis = await checkPrivilegeEscalation(adminUserId || 'system', userId, roleName);
+        const analysis = await checkPrivilegeEscalation(adminUserId, userId, roleName);
         if (analysis.action === 'BLOCK') {
             return { error: `Security: ${analysis.reason}` };
         }
@@ -326,7 +344,7 @@ export async function assignRoleAction(
 
 // SECURITY: Migrate all existing users' roles to Firebase Auth custom claims
 // Run this once to sync all existing user roles to their Auth tokens
-export async function migrateRolesToCustomClaimsAction(): Promise<{
+export async function migrateRolesToCustomClaimsAction(idToken: string): Promise<{
     success?: boolean;
     migratedCount?: number;
     errors?: string[];
@@ -335,6 +353,8 @@ export async function migrateRolesToCustomClaimsAction(): Promise<{
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
 
     try {
         const usersSnapshot = await adminDb.collection('users').get();

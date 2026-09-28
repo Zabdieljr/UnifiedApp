@@ -15,11 +15,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getRolesAction, saveRolesAction, seedRolesAction, Role, RolePermissions } from '@/app/actions/role-actions';
 import { DEFAULT_ROLES, CommunityActions, FEATURES_LIST } from '@/app/actions/role-constants';
 import { CreateRoleDialog } from '@/components/create-role-dialog';
+import { useUser } from '@/firebase';
 
 type PermissionKey = keyof RolePermissions;
 type Action = 'view' | 'edit' | 'delete';
 
 export default function RolesPage() {
+    const { user } = useUser();
     const [roles, setRoles] = useState<Role[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const { toast } = useToast();
@@ -111,7 +113,9 @@ export default function RolesPage() {
         setError(null);
 
         try {
-            const result = await saveRolesAction(roles);
+            const idToken = await user?.getIdToken();
+            if (!idToken) throw new Error('Not signed in.');
+            const result = await saveRolesAction(idToken, roles);
 
             if (result.error) {
                 throw new Error(result.error);
@@ -140,7 +144,9 @@ export default function RolesPage() {
 
         setIsSaving(true);
         try {
-            const result = await seedRolesAction();
+            const idToken = await user?.getIdToken();
+            if (!idToken) throw new Error('Not signed in.');
+            const result = await seedRolesAction(idToken);
             if (result.error) {
                 throw new Error(result.error);
             }

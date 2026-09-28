@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deleteUserAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { useUser } from '@/firebase';
 
 interface DeleteUserDialogProps {
   uid: string;
@@ -29,12 +30,15 @@ export function DeleteUserDialog({ uid, userName }: DeleteUserDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
+  const { user } = useUser();
 
   const handleDelete = async () => {
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteUserAction(uid);
+      const idToken = await user?.getIdToken();
+      if (!idToken) throw new Error('Not signed in.');
+      const result = await deleteUserAction(idToken, uid);
       if (result.error) {
         setError(result.error);
       } else {

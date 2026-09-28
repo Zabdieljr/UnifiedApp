@@ -5,6 +5,7 @@ import { z } from 'zod';
 import admin, { adminAuth, adminDb, adminStorage, isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
 import { createNotificationAction } from '@/app/actions/notification-actions';
+import { requirePermission } from '@/lib/security/require-auth';
 
 // import { Pest } from '@/app/(dashboard)/pests/page'; // Removed circular dependency
 export interface Pest {
@@ -64,6 +65,7 @@ export type PestIdState = {
 };
 
 const createUserSchema = z.object({
+    idToken: z.string(),
     name: z.string().min(2),
     email: z.string().email(),
     password: z.string().min(6),
@@ -79,7 +81,10 @@ export async function createUserAction(values: z.infer<typeof createUserSchema>)
         };
     }
 
-    const { email, password, name, role } = validatedFields.data;
+    const { idToken, email, password, name } = validatedFields.data;
+
+    const caller = await requirePermission(idToken, 'Users', 'edit');
+    if ('error' in caller) return { error: caller.error };
 
     try {
         const userRecord = await adminAuth.createUser({
@@ -185,9 +190,15 @@ export async function updateUserAction(values: z.infer<typeof updateUserSchema>)
 }
 
 
-export async function deleteUserAction(uid: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteUserAction(idToken: string, uid: string): Promise<{ success?: boolean; error?: string }> {
     if (!uid) {
         return { error: 'User ID is required.' };
+    }
+
+    const caller = await requirePermission(idToken, 'Users', 'delete');
+    if ('error' in caller) return { error: caller.error };
+    if (caller.uid === uid) {
+        return { error: 'You cannot delete your own account here.' };
     }
 
     try {
