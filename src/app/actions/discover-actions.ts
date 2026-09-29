@@ -3,6 +3,7 @@
 import { adminDb } from '@/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -65,8 +66,15 @@ function docToContent(doc: FirebaseFirestore.DocumentSnapshot): DiscoverContent 
 // ─── Actions ──────────────────────────────────────────────────────────────────
 
 export async function getDiscoverContentAction(
-    filters?: { status?: ContentStatus; category?: ContentCategory; isAIGenerated?: boolean }
+    filters?: { status?: ContentStatus; category?: ContentCategory; isAIGenerated?: boolean },
+    idToken?: string
 ): Promise<{ items?: DiscoverContent[]; error?: string }> {
+    // SECURITY: published content is public (the /discover page). Anything else (drafts,
+    // AI-generated review queue) requires Discover Studio access.
+    if (filters?.status !== 'published') {
+        const caller = await requirePermission(idToken, 'Billing', 'view');
+        if ('error' in caller) return { error: caller.error };
+    }
     try {
         let query: FirebaseFirestore.Query = adminDb.collection(COLLECTION).orderBy('updatedAt', 'desc').limit(100);
 
@@ -85,8 +93,11 @@ export async function getDiscoverContentAction(
 }
 
 export async function saveDiscoverContentAction(
+    idToken: string,
     content: Omit<DiscoverContent, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
 ): Promise<{ success?: boolean; id?: string; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         const ref = content.id
             ? adminDb.collection(COLLECTION).doc(content.id)
@@ -128,9 +139,12 @@ export async function saveDiscoverContentAction(
 }
 
 export async function updateContentStatusAction(
+    idToken: string,
     id: string,
     status: ContentStatus
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         const update: Record<string, any> = {
             status,
@@ -148,8 +162,11 @@ export async function updateContentStatusAction(
 }
 
 export async function deleteDiscoverContentAction(
+    idToken: string,
     id: string
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection(COLLECTION).doc(id).delete();
         revalidateAll();
@@ -162,7 +179,7 @@ export async function deleteDiscoverContentAction(
 // ─── AI Payload Ingest ────────────────────────────────────────────────────────
 // Called by external AI agents to push a new asset for review.
 
-export async function ingestAIPayloadAction(payload: {
+export async function ingestAIPayloadAction(idToken: string, payload: {
     title: string;
     type: ContentType;
     category: ContentCategory;
@@ -171,7 +188,9 @@ export async function ingestAIPayloadAction(payload: {
     thumbnailURL?: string;
     rawPayload?: string;
 }): Promise<{ success?: boolean; id?: string; error?: string }> {
-    return saveDiscoverContentAction({
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
+    return saveDiscoverContentAction(idToken, {
         ...payload,
         status: 'review',
         tags: [],

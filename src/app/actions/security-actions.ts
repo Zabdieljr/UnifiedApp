@@ -7,6 +7,7 @@
 
 import { adminDb } from '@/firebase/admin';
 import { SecurityEventCategory, SecurityEventSeverity } from '@/lib/security/security-logger';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export interface SecurityLogEntry {
     id: string;
@@ -35,9 +36,12 @@ export interface SecurityLogFilters {
  * Get security audit log entries (Admin only)
  */
 export async function getSecurityLogsAction(
+    idToken: string,
     filters?: SecurityLogFilters,
     limit: number = 50
 ): Promise<{ logs: SecurityLogEntry[]; error?: string }> {
+    const caller = await requirePermission(idToken, 'SecurityCenter', 'view');
+    if ('error' in caller) return { logs: [], error: caller.error };
     try {
         let query = adminDb.collection('security_audit_log')
             .orderBy('timestamp', 'desc')
@@ -83,7 +87,7 @@ export async function getSecurityLogsAction(
 /**
  * Get security statistics (Admin only)
  */
-export async function getSecurityStatsAction(): Promise<{
+export async function getSecurityStatsAction(idToken: string): Promise<{
     totalEvents: number;
     criticalCount: number;
     warningCount: number;
@@ -91,6 +95,8 @@ export async function getSecurityStatsAction(): Promise<{
     recentActivity: SecurityLogEntry[];
     error?: string;
 }> {
+    const caller = await requirePermission(idToken, 'SecurityCenter', 'view');
+    if ('error' in caller) throw new Error(caller.error);
     try {
         // Get last 100 events for stats
         const snapshot = await adminDb.collection('security_audit_log')
