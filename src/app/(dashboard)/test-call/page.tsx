@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Video, Phone, Search, Loader2, Sparkles, Check, X } from 'lucide-react';
 import { useUser } from '@/firebase';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { useToast } from '@/hooks/use-toast';
 import { createInstantCallAction, getUsersForCallAction } from '@/app/actions/consultation-actions';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -36,7 +37,7 @@ export default function InstantCallPage() {
     // Fetch users on mount
     useEffect(() => {
         async function load() {
-            const { users: fetchedUsers } = await getUsersForCallAction();
+            const { users: fetchedUsers } = await getUsersForCallAction(await getIdTokenOrThrow());
             // Filter out the current user
             const otherUsers = fetchedUsers.filter(u => u.id !== user?.uid);
             setUsers(otherUsers);
@@ -62,8 +63,7 @@ export default function InstantCallPage() {
         setIsCalling(true);
 
         try {
-            const result = await createInstantCallAction({
-                hostId: user.uid,
+            const result = await createInstantCallAction(await getIdTokenOrThrow(), {
                 hostName: user.displayName || 'Host',
                 guestId: selectedUser.id,
                 guestName: selectedUser.name,

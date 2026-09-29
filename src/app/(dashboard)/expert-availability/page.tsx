@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useUser } from '@/firebase';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { AvailabilitySlot, DateOverride, VacationPeriod } from '@/types/video-consultation';
 import {
     getExpertAvailabilityAction,
@@ -193,7 +194,7 @@ export default function ExpertAvailabilityPage() {
                 }))
             );
 
-            const result = await setExpertAvailabilityAction(user.uid, flatSlots, bufferMinutes);
+            const result = await setExpertAvailabilityAction(await getIdTokenOrThrow(), flatSlots, bufferMinutes);
 
             if (result.success) {
                 toast({ title: 'Saved!', description: 'Your availability has been updated.' });
@@ -213,7 +214,7 @@ export default function ExpertAvailabilityPage() {
         const newValue = !acceptingBookings;
         setAcceptingBookings(newValue);
 
-        const result = await toggleAcceptingBookingsAction(user.uid, newValue);
+        const result = await toggleAcceptingBookingsAction(await getIdTokenOrThrow(), newValue);
         if (!result.success) {
             setAcceptingBookings(!newValue); // Revert
             toast({ title: 'Error', description: result.error, variant: 'destructive' });
@@ -237,7 +238,7 @@ export default function ExpertAvailabilityPage() {
             reason: blockReason || undefined
         };
 
-        const result = await addDateOverrideAction(user.uid, override);
+        const result = await addDateOverrideAction(await getIdTokenOrThrow(), override);
         if (result.success) {
             setDateOverrides(prev => [...prev.filter(d => d.date !== dateStr), override]);
             setShowDateBlockerDialog(false);
@@ -252,7 +253,7 @@ export default function ExpertAvailabilityPage() {
     const handleRemoveDateBlock = async (date: string) => {
         if (!user) return;
 
-        const result = await removeDateOverrideAction(user.uid, date);
+        const result = await removeDateOverrideAction(await getIdTokenOrThrow(), date);
         if (result.success) {
             setDateOverrides(prev => prev.filter(d => d.date !== date));
             toast({ title: 'Block Removed', description: 'Date is now available again.' });
@@ -269,7 +270,7 @@ export default function ExpertAvailabilityPage() {
             return;
         }
 
-        const result = await addVacationPeriodAction(user.uid, {
+        const result = await addVacationPeriodAction(await getIdTokenOrThrow(), {
             startDate: format(vacationStart, 'yyyy-MM-dd'),
             endDate: format(vacationEnd, 'yyyy-MM-dd'),
             reason: vacationReason || undefined,
@@ -299,7 +300,7 @@ export default function ExpertAvailabilityPage() {
     const handleRemoveVacation = async (vacationId: string) => {
         if (!user) return;
 
-        const result = await removeVacationPeriodAction(user.uid, vacationId);
+        const result = await removeVacationPeriodAction(await getIdTokenOrThrow(), vacationId);
         if (result.success) {
             setVacationPeriods(prev => prev.filter(v => v.id !== vacationId));
             toast({ title: 'Vacation Removed' });

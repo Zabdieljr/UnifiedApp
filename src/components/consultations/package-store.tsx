@@ -245,7 +245,7 @@ export function PackageStore() {
                 const [pkgResult, userPkgResult, creditsResult, statsResult] = await Promise.all([
                     getAvailablePackagesAction(),
                     getUserPackagesAction(await getIdTokenOrThrow()),
-                    getUserCreditsAction(user.uid),
+                    getUserCreditsAction(await getIdTokenOrThrow()),
                     getPackageStatsAction(await getIdTokenOrThrow()),
                 ]);
 
@@ -287,7 +287,7 @@ export function PackageStore() {
                 // Refresh data
                 const [userPkgResult, creditsResult, statsResult] = await Promise.all([
                     getUserPackagesAction(await getIdTokenOrThrow()),
-                    getUserCreditsAction(user.uid),
+                    getUserCreditsAction(await getIdTokenOrThrow()),
                     getPackageStatsAction(await getIdTokenOrThrow()),
                 ]);
                 setUserPackages(userPkgResult.packages);

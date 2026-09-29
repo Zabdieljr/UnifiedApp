@@ -1,4 +1,7 @@
-'use server';
+// SECURITY: deliberately NOT a 'use server' module. These functions are only called from other
+// server code (consultation-actions) and a future cron job; as server actions they were public
+// endpoints that let anyone create/cancel reminders and read clients' and experts' emails.
+// Do not import this file from client components.
 
 import { adminDb } from '@/firebase/admin';
 import { addMinutes, subMinutes, subHours, format, parseISO } from 'date-fns';

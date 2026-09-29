@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { getConsultantAnalyticsAction } from '@/app/actions/consultation-actions';
 import { Loader2, DollarSign, Calendar, Star, Users } from 'lucide-react';
@@ -20,7 +21,7 @@ export function ConsultantReports({ userId }: ConsultantReportsProps) {
 
         async function loadStats() {
             try {
-                const data = await getConsultantAnalyticsAction(userId);
+                const data = await getConsultantAnalyticsAction(await getIdTokenOrThrow(), userId);
                 setStats(data);
             } catch (error) {
                 console.error(error);

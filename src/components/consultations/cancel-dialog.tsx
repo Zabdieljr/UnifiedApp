@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { useRouter } from 'next/navigation';
 import {
     Dialog,
@@ -68,7 +69,7 @@ export function CancelDialog({
         try {
             const result = await cancelConsultationAction(
                 consultationId,
-                userId,
+                await getIdTokenOrThrow(),
                 reason || undefined,
                 true
             );

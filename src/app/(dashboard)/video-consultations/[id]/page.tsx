@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser, db } from '@/firebase';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import {
     getConsultationByIdAction,
     startSessionAction,
@@ -85,7 +86,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         async function load() {
             if (!user) return;
             try {
-                const { consultation, error } = await getConsultationByIdAction(id);
+                const { consultation, error } = await getConsultationByIdAction(await getIdTokenOrThrow(), id);
                 if (error || !consultation) {
                     toast({ title: 'Error', description: 'Consultation not found', variant: 'destructive' });
                     router.push('/video-consultations');
@@ -191,7 +192,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
                             sessionStartedRef.current = true;
                             const now = new Date();
                             setSessionStartTime(now);
-                            startSessionAction(id).catch(console.error);
+                            getIdTokenOrThrow().then(t => startSessionAction(t, id)).catch(console.error);
                             console.log('[Session] Started at:', now);
                         }
                     } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
@@ -398,7 +399,7 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
         setFinalDuration(duration);
 
         // End session in Firestore
-        await endSessionAction(id, duration);
+        await endSessionAction(await getIdTokenOrThrow(), id, duration);
 
         // Clean up Firestore signaling data
         if (db) {
@@ -433,12 +434,10 @@ export default function VideoCallPage({ params }: { params: Promise<{ id: string
     const handleRatingSubmit = async (rating: number, feedback?: string) => {
         if (!user || !consultation) return;
 
-        await submitSessionRatingAction({
+        await submitSessionRatingAction(await getIdTokenOrThrow(), {
             consultationId: id,
             rating,
             feedback,
-            raterUserId: user.uid,
-            raterRole: 'client',
         });
 
         toast({ title: 'Thank you!', description: 'Your feedback has been submitted.' });

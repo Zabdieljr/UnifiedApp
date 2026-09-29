@@ -6,6 +6,27 @@ import { Consultation, ConsultantProfile, BookingRequest, Booking } from '@/type
 import { FieldValue, Transaction, Timestamp } from 'firebase-admin/firestore';
 import { createNotificationAction } from '@/app/actions/notification-actions';
 import { addMinutes } from 'date-fns';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
+
+/**
+ * SECURITY: verify the caller and that they are a participant of the consultation
+ * (client or consultant) or an Admin. Returns the caller and the consultation data.
+ */
+async function requireParticipant(
+    idToken: string,
+    consultationId: string,
+): Promise<{ uid: string; role: string; data: FirebaseFirestore.DocumentData } | { error: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return caller;
+    if (!consultationId) return { error: 'Consultation ID required' };
+    const snap = await adminDb.collection('consultations').doc(consultationId).get();
+    if (!snap.exists) return { error: 'Consultation not found' };
+    const data = snap.data()!;
+    if (data.clientId !== caller.uid && data.consultantId !== caller.uid && caller.role !== 'Admin') {
+        return { error: 'Permission denied.' };
+    }
+    return { ...caller, data };
+}
 
 
 export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[], error?: string }> {
@@ -46,7 +67,10 @@ export async function getExpertsAction(): Promise<{ experts: ConsultantProfile[]
     }
 }
 
-export async function getUserCreditsAction(userId: string): Promise<{ credits: number, error?: string }> {
+export async function getUserCreditsAction(idToken: string): Promise<{ credits: number, error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { credits: 0, error: caller.error };
+    const userId = caller.uid;
     try {
         const userDoc = await adminDb.collection('users').doc(userId).get();
         if (!userDoc.exists) {
@@ -60,7 +84,10 @@ export async function getUserCreditsAction(userId: string): Promise<{ credits: n
     }
 }
 
-export async function getUserConsultationsAction(userId: string): Promise<{ consultations: Consultation[], error?: string }> {
+export async function getUserConsultationsAction(idToken: string): Promise<{ consultations: Consultation[], error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { consultations: [], error: caller.error };
+    const userId = caller.uid;
     console.log('[getUserConsultationsAction] Fetching for userId:', userId);
     try {
         // Fetch consultations where user is the client
@@ -110,7 +137,9 @@ export async function getUserConsultationsAction(userId: string): Promise<{ cons
     }
 }
 
-export async function getConsultationByIdAction(consultationId: string): Promise<{ consultation?: Consultation, error?: string }> {
+export async function getConsultationByIdAction(idToken: string, consultationId: string): Promise<{ consultation?: Consultation, error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { error: caller.error };
     try {
         console.log(`[getConsultationById] Looking up: ${consultationId}`);
         const doc = await adminDb.collection('consultations').doc(consultationId).get();
@@ -140,9 +169,12 @@ export async function getConsultationByIdAction(consultationId: string): Promise
 }
 
 export async function promoteToExpertAction(
+    idToken: string,
     userId: string,
     profile: Partial<ConsultantProfile>
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         const userRef = adminDb.collection('users').doc(userId);
         const userDoc = await userRef.get();
@@ -182,9 +214,22 @@ export async function promoteToExpertAction(
     }
 }
 
-export async function bookConsultationAction(data: BookingRequest & { userId: string, userName: string }): Promise<{ success: boolean, consultationId?: string, error?: string }> {
+export async function bookConsultationAction(idToken: string, data: BookingRequest & { userName: string }): Promise<{ success: boolean, consultationId?: string, error?: string }> {
+    // SECURITY: the client is the verified caller, never a client-sent id
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
-        const { userId, userName, consultantId, scheduledAt, duration, topic, description, timezone, paymentMethod = 'credits', paymentDetails } = data;
+        const { userName, consultantId, scheduledAt, duration, topic, description, timezone, paymentMethod = 'credits', paymentDetails } = data;
+
+        // SECURITY: only real payment paths; any other value used to skip payment entirely.
+        // Duration drives the price, so it must be a sane positive number (0 used to cost 0).
+        if (paymentMethod !== 'credits' && paymentMethod !== 'card') {
+            return { success: false, error: 'Invalid payment method' };
+        }
+        if (!Number.isFinite(duration) || duration < 15 || duration > 240) {
+            return { success: false, error: 'Invalid session duration' };
+        }
 
         // 1. Fetch Expert Data from Firestore (Real Data)
         const expertDoc = await adminDb.collection('users').doc(consultantId).get();
@@ -405,10 +450,13 @@ export async function bookConsultationAction(data: BookingRequest & { userId: st
  */
 export async function rescheduleConsultationAction(
     consultationId: string,
-    userId: string,
+    idToken: string,
     newScheduledAt: Date,
     reason?: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const consultationRef = adminDb.collection('consultations').doc(consultationId);
         const consultationDoc = await consultationRef.get();
@@ -517,10 +565,13 @@ export async function rescheduleConsultationAction(
  */
 export async function cancelConsultationAction(
     consultationId: string,
-    userId: string,
+    idToken: string,
     reason?: string,
     processRefund: boolean = true
 ): Promise<{ success: boolean; refundedCredits?: number; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const consultationRef = adminDb.collection('consultations').doc(consultationId);
         const consultationDoc = await consultationRef.get();
@@ -639,9 +690,14 @@ export async function cancelConsultationAction(
 }
 
 export async function updateConsultantProfileAction(
+    idToken: string,
     userId: string,
     profileData: ConsultantProfile
 ): Promise<{ success: boolean; error?: string }> {
+    // SECURITY: experts edit their own profile; Admin can edit anyone's
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    if (caller.uid !== userId && caller.role !== 'Admin') return { success: false, error: 'Permission denied.' };
     try {
         const userRef = adminDb.collection('users').doc(userId);
 
@@ -663,8 +719,12 @@ export async function updateConsultantProfileAction(
     }
 }
 
-export async function getConsultantAnalyticsAction(consultantId: string) {
+export async function getConsultantAnalyticsAction(idToken: string, consultantId: string) {
     try {
+        // SECURITY: an expert sees their own analytics; Admin can see anyone's
+        const caller = await requireUser(idToken);
+        if ('error' in caller) throw new Error(caller.error);
+        if (caller.uid !== consultantId && caller.role !== 'Admin') throw new Error('Permission denied.');
         // 1. Fetch Completed Consultations for Stats
         const completedSnapshot = await adminDb.collection('consultations')
             .where('consultantId', '==', consultantId)
@@ -748,13 +808,15 @@ export async function getConsultantAnalyticsAction(consultantId: string) {
  * Create an instant video call (bypasses booking flow)
  * For admins/testing purposes
  */
-export async function createInstantCallAction(data: {
-    hostId: string;
+export async function createInstantCallAction(idToken: string, data: {
     hostName: string;
     guestId: string;
     guestName: string;
     topic?: string;
 }): Promise<{ success: boolean; consultationId?: string; error?: string }> {
+    // SECURITY: the host is the verified caller, and instant calls are a permission-gated feature
+    const caller = await requirePermission(idToken, 'InstantCall', 'edit');
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         const now = new Date();
 
@@ -766,7 +828,7 @@ export async function createInstantCallAction(data: {
             id: consultationId,
             type: 'one-on-one',
             status: 'waiting', // Ready to join immediately
-            consultantId: data.hostId,
+            consultantId: caller.uid,
             consultantName: data.hostName,
             clientId: data.guestId,
             clientName: data.guestName,
@@ -803,7 +865,9 @@ export async function createInstantCallAction(data: {
 /**
  * Get users list for the instant call picker
  */
-export async function getUsersForCallAction(): Promise<{ users: { id: string; name: string; photoURL?: string }[]; error?: string }> {
+export async function getUsersForCallAction(idToken: string): Promise<{ users: { id: string; name: string; photoURL?: string }[]; error?: string }> {
+    const caller = await requirePermission(idToken, 'InstantCall', 'view');
+    if ('error' in caller) return { users: [], error: caller.error };
     try {
         // Get up to 50 users (for the picker dropdown)
         const usersSnapshot = await adminDb.collection('users')
@@ -833,7 +897,9 @@ export async function getUsersForCallAction(): Promise<{ users: { id: string; na
 /**
  * Start the session timer - records the actual start time
  */
-export async function startSessionAction(consultationId: string): Promise<{ success: boolean; error?: string }> {
+export async function startSessionAction(idToken: string, consultationId: string): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         if (!consultationId) {
             return { success: false, error: 'Consultation ID is required' };
@@ -856,9 +922,12 @@ export async function startSessionAction(consultationId: string): Promise<{ succ
  * End the session - records end time and calculates duration
  */
 export async function endSessionAction(
+    idToken: string,
     consultationId: string,
     actualDurationSeconds: number
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         if (!consultationId) {
             return { success: false, error: 'Consultation ID is required' };
@@ -881,15 +950,21 @@ export async function endSessionAction(
 /**
  * Submit a rating for a completed session
  */
-export async function submitSessionRatingAction(params: {
+export async function submitSessionRatingAction(idToken: string, params: {
     consultationId: string;
     rating: number;
     feedback?: string;
-    raterUserId: string;
-    raterRole: 'client' | 'host';
 }): Promise<{ success: boolean; error?: string }> {
+    // SECURITY: only participants rate, as themselves; the role comes from the consultation
+    const caller = await requireParticipant(idToken, params.consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
+    if (!Number.isFinite(params.rating) || params.rating < 1 || params.rating > 5) {
+        return { success: false, error: 'Rating must be between 1 and 5' };
+    }
     try {
-        const { consultationId, rating, feedback, raterUserId, raterRole } = params;
+        const { consultationId, rating, feedback } = params;
+        const raterUserId = caller.uid;
+        const raterRole: 'client' | 'host' = caller.data.clientId === caller.uid ? 'client' : 'host';
 
         if (!consultationId || !rating || rating < 1 || rating > 5) {
             return { success: false, error: 'Invalid rating data' };
@@ -948,10 +1023,13 @@ export async function submitSessionRatingAction(params: {
 /**
  * Get session history for a user (as client or host)
  */
-export async function getSessionHistoryAction(userId: string, role: 'client' | 'host', limit = 20): Promise<{
+export async function getSessionHistoryAction(idToken: string, role: 'client' | 'host', limit = 20): Promise<{
     sessions: any[];
     error?: string;
 }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { sessions: [], error: caller.error };
+    const userId = caller.uid;
     try {
         if (!userId) {
             return { sessions: [], error: 'User ID is required' };
@@ -987,7 +1065,7 @@ export async function getSessionHistoryAction(userId: string, role: 'client' | '
 /**
  * Get earnings summary for an expert
  */
-export async function getExpertEarningsAction(expertId: string): Promise<{
+export async function getExpertEarningsAction(idToken: string): Promise<{
     totalEarnings: number;
     thisMonthEarnings: number;
     totalSessions: number;
@@ -995,6 +1073,9 @@ export async function getExpertEarningsAction(expertId: string): Promise<{
     avgRating: number;
     error?: string;
 }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { totalEarnings: 0, thisMonthEarnings: 0, totalSessions: 0, thisMonthSessions: 0, avgRating: 0, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return {
@@ -1066,7 +1147,9 @@ export async function getExpertEarningsAction(expertId: string): Promise<{
 /**
  * Archive a consultation (soft delete - moves to archived status)
  */
-export async function archiveConsultationAction(consultationId: string): Promise<{ success: boolean; error?: string }> {
+export async function archiveConsultationAction(idToken: string, consultationId: string): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         if (!consultationId) {
             return { success: false, error: 'Consultation ID is required' };
@@ -1089,7 +1172,9 @@ export async function archiveConsultationAction(consultationId: string): Promise
 /**
  * Permanently delete a consultation
  */
-export async function deleteConsultationAction(consultationId: string): Promise<{ success: boolean; error?: string }> {
+export async function deleteConsultationAction(idToken: string, consultationId: string): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         if (!consultationId) {
             return { success: false, error: 'Consultation ID is required' };
@@ -1109,7 +1194,9 @@ export async function deleteConsultationAction(consultationId: string): Promise<
 /**
  * Bulk delete multiple consultations
  */
-export async function bulkDeleteConsultationsAction(consultationIds: string[]): Promise<{ success: boolean; deletedCount: number; error?: string }> {
+export async function bulkDeleteConsultationsAction(idToken: string, consultationIds: string[]): Promise<{ success: boolean; deletedCount: number; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, deletedCount: 0, error: caller.error };
     try {
         if (!consultationIds || consultationIds.length === 0) {
             return { success: false, deletedCount: 0, error: 'No consultation IDs provided' };
@@ -1134,9 +1221,12 @@ export async function bulkDeleteConsultationsAction(consultationIds: string[]): 
  * Mark a consultation as completed manually
  */
 export async function markConsultationCompleteAction(
+    idToken: string,
     consultationId: string,
     actualDurationSeconds?: number
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         if (!consultationId) {
             return { success: false, error: 'Consultation ID is required' };
@@ -1168,14 +1258,17 @@ export async function markConsultationCompleteAction(
 /**
  * Add a note/comment to a consultation
  */
-export async function addConsultationNoteAction(params: {
+export async function addConsultationNoteAction(idToken: string, params: {
     consultationId: string;
     note: string;
-    userId: string;
     userName: string;
 }): Promise<{ success: boolean; noteId?: string; error?: string }> {
+    // SECURITY: only participants add notes, and the author is the verified caller
+    const caller = await requireParticipant(idToken, params.consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
-        const { consultationId, note, userId, userName } = params;
+        const { consultationId, note, userName } = params;
+        const userId = caller.uid;
 
         if (!consultationId || !note) {
             return { success: false, error: 'Consultation ID and note are required' };
@@ -1210,10 +1303,12 @@ export async function addConsultationNoteAction(params: {
 /**
  * Get notes for a consultation
  */
-export async function getConsultationNotesAction(consultationId: string): Promise<{
+export async function getConsultationNotesAction(idToken: string, consultationId: string): Promise<{
     notes: Array<{ id: string; content: string; authorName: string; createdAt: Date }>;
     error?: string;
 }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { notes: [], error: caller.error };
     try {
         if (!consultationId) {
             return { notes: [], error: 'Consultation ID is required' };
@@ -1247,9 +1342,12 @@ export async function getConsultationNotesAction(consultationId: string): Promis
  * Update consultation status
  */
 export async function updateConsultationStatusAction(
+    idToken: string,
     consultationId: string,
     status: 'scheduled' | 'waiting' | 'in-progress' | 'completed' | 'cancelled' | 'no-show' | 'archived'
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireParticipant(idToken, consultationId);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         if (!consultationId || !status) {
             return { success: false, error: 'Consultation ID and status are required' };
@@ -1272,7 +1370,7 @@ export async function updateConsultationStatusAction(
 /**
  * Send booking confirmation email
  */
-export async function sendBookingConfirmationEmailAction(params: {
+export async function sendBookingConfirmationEmailAction(idToken: string, params: {
     consultationId: string;
     clientEmail: string;
     clientName: string;
@@ -1281,6 +1379,9 @@ export async function sendBookingConfirmationEmailAction(params: {
     duration: number;
     topic: string;
 }): Promise<{ success: boolean; error?: string }> {
+    // SECURITY: sends email to an arbitrary address; unused by the app, so Admin-only
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         const { clientEmail, clientName, expertName, scheduledAt, duration, topic, consultationId } = params;
 

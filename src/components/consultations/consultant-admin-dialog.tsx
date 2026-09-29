@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { ConsultantProfile } from '@/types/video-consultation';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -30,7 +31,7 @@ export function ConsultantAdminDialog({ consultant: initialData, open, onClose, 
     const handleSaveProfile = async () => {
         setIsSaving(true);
         try {
-            const result = await updateConsultantProfileAction(consultant.userId, consultant);
+            const result = await updateConsultantProfileAction(await getIdTokenOrThrow(), consultant.userId, consultant);
             if (result.success) {
                 toast({ title: 'Profile Updated', description: 'Consultant details saved.' });
                 if (onUpdate) onUpdate();

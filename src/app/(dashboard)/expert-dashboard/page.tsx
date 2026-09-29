@@ -54,8 +54,8 @@ export default function ExpertDashboardPage() {
 
             try {
                 const [earningsResult, consultationsResult] = await Promise.all([
-                    getExpertEarningsAction(user.uid),
-                    getUserConsultationsAction(user.uid),
+                    getExpertEarningsAction(await user.getIdToken()),
+                    getUserConsultationsAction(await user.getIdToken()),
                 ]);
 
                 setEarnings(earningsResult);

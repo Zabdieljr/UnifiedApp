@@ -6,6 +6,7 @@ import { addMinutes, format, isSameDay, parse, startOfDay, endOfDay, isWithinInt
 // @ts-ignore
 import { toZonedTime, fromZonedTime } from 'date-fns-tz';
 import { revalidatePath } from 'next/cache';
+import { requireUser } from '@/lib/security/require-auth';
 
 /**
  * Get consultant's availability schedule
@@ -39,11 +40,14 @@ export async function getConsultantAvailabilityAction(userId: string) {
  * Update consultant's availability schedule
  */
 export async function updateConsultantAvailabilityAction(
-    userId: string,
+    idToken: string,
     availability: AvailabilitySlot[],
     timezone: string
 ) {
-    if (!userId) return { success: false, error: 'Unauthorized' };
+    // SECURITY: an expert can only change their own availability
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
 
     try {
         await adminDb.collection('users').doc(userId).update({
@@ -61,8 +65,10 @@ export async function updateConsultantAvailabilityAction(
 /**
  * Add an availability exception (e.g. day off)
  */
-export async function addAvailabilityExceptionAction(userId: string, exception: AvailabilityException) {
-    if (!userId) return { success: false, error: 'Unauthorized' };
+export async function addAvailabilityExceptionAction(idToken: string, exception: AvailabilityException) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
 
     try {
         // Using read-modify-write pattern for safety
@@ -386,10 +392,13 @@ export async function getExpertAvailabilityAction(expertId: string): Promise<{
  * Set expert's availability schedule
  */
 export async function setExpertAvailabilityAction(
-    expertId: string,
+    idToken: string,
     availability: AvailabilitySlot[],
     bufferMinutes: number = 15
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
@@ -419,9 +428,12 @@ export async function setExpertAvailabilityAction(
  * Add or update a date override for an expert
  */
 export async function addDateOverrideAction(
-    expertId: string,
+    idToken: string,
     override: DateOverride
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
@@ -465,9 +477,12 @@ export async function addDateOverrideAction(
  * Remove a date override
  */
 export async function removeDateOverrideAction(
-    expertId: string,
+    idToken: string,
     date: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
@@ -509,9 +524,12 @@ export async function removeDateOverrideAction(
  * Add a vacation period
  */
 export async function addVacationPeriodAction(
-    expertId: string,
+    idToken: string,
     vacation: Omit<VacationPeriod, 'id' | 'createdAt'>
 ): Promise<{ success: boolean; vacationId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
@@ -555,10 +573,13 @@ export async function addVacationPeriodAction(
  * Update a vacation period (e.g., toggle active status)
  */
 export async function updateVacationPeriodAction(
-    expertId: string,
+    idToken: string,
     vacationId: string,
     updates: Partial<VacationPeriod>
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId || !vacationId) {
             return { success: false, error: 'Expert ID and Vacation ID required' };
@@ -598,9 +619,12 @@ export async function updateVacationPeriodAction(
  * Remove a vacation period
  */
 export async function removeVacationPeriodAction(
-    expertId: string,
+    idToken: string,
     vacationId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId || !vacationId) {
             return { success: false, error: 'Expert ID and Vacation ID required' };
@@ -642,9 +666,12 @@ export async function removeVacationPeriodAction(
  * Toggle accepting bookings on/off
  */
 export async function toggleAcceptingBookingsAction(
-    expertId: string,
+    idToken: string,
     accepting: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
@@ -669,9 +696,12 @@ export async function toggleAcceptingBookingsAction(
  * Update buffer time between consultations
  */
 export async function updateBufferTimeAction(
-    expertId: string,
+    idToken: string,
     bufferMinutes: number
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
@@ -700,9 +730,12 @@ export async function updateBufferTimeAction(
  * Set maximum daily consultations limit
  */
 export async function setMaxDailyConsultationsAction(
-    expertId: string,
+    idToken: string,
     maxConsultations: number | null
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const expertId = caller.uid;
     try {
         if (!expertId) {
             return { success: false, error: 'Expert ID required' };
