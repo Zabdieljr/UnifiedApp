@@ -27,7 +27,7 @@ Legend: `[x]` done · `[ ]` todo
       never happens with live Firestore listeners). Fixed with `openAndSettle` (load + 5s).
 
 ## Next
-- [ ] Confirm the faster run time (target under 8 min).
+- [x] Faster run confirmed: **24/24 passed in 3.0 min** (2026-09-29).
 - [ ] Flow tests (write paths, tagged `[E2E]`, cleaned up):
       - Live Room: create → chat → poll → end
       - Community post create/delete
