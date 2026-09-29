@@ -10,6 +10,7 @@ import {
     sendSupportConfirmationToUserAction,
 } from './email-actions';
 import { requirePermission } from '@/lib/security/require-auth';
+import { checkActionLimit, getClientIp } from '@/lib/security/action-limits';
 
 // ============================================
 // Zod Schemas
@@ -43,6 +44,12 @@ export async function submitContactFormAction(data: ContactFormInput) {
                 error: Object.values(errors).flat().join(', ') || 'Invalid form data.',
             };
         }
+
+        // Public form that sends email: limit per IP, plus a global cap (IPs can be spoofed)
+        const limited =
+            (await checkActionLimit('contactFormIp', await getClientIp())) ||
+            (await checkActionLimit('contactFormGlobal', 'global'));
+        if (limited) return { error: limited };
 
         const { name, email, subject, message } = validatedFields.data;
 

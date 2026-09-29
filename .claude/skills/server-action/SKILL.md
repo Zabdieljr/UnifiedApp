@@ -29,6 +29,10 @@ from a verified ID token.
    `console.error('[actionName] Error:', error)`.
 6. Serialize Timestamps (`.toDate().toISOString()`) before returning them to the client.
 7. Call `revalidatePath(...)` for any server-rendered page that shows the data.
+8. If the action costs money (Gemini, email) or creates user content, rate-limit it right after
+   auth: `const limited = await checkActionLimit('ai', caller.uid); if (limited) return { success: false, error: limited };`
+   (`@/lib/security/action-limits`). Public actions limit by `await getClientIp()`, plus a
+   `'global'` cap if they send email. Add a new entry to `ACTION_LIMITS` if none fits.
 
 ## `'use server'` constraints
 - Export only async functions (types are fine). Put constants in a non-`'use server'` module.
