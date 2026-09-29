@@ -44,12 +44,16 @@ is a hard gate: never run `firebase deploy` yourself. Add composite indexes to
 
 ## Client caller
 ```ts
-const { user } = useUser();            // from '@/firebase'
-const idToken = await user?.getIdToken();
-if (!idToken) throw new Error('Not signed in.');
-const result = await doThingAction(idToken, input);
+import { getIdTokenOrThrow } from '@/firebase/id-token';   // works anywhere in client code
+const result = await doThingAction(await getIdTokenOrThrow(), input);
 ```
-Find **every** caller with grep before changing a signature. Typecheck catches the missed ones.
+(Inside a component that already has `const { user } = useUser()`, `await user.getIdToken()`
+is fine too.)
+
+Find **every** caller with grep before changing a signature. ⚠️ **Typecheck does NOT catch
+`userId: string` → `idToken: string` swaps**, because both are strings, so `action(user.uid)`
+still compiles and then fails at runtime. After the change, grep for the function name
+followed by `(user.uid` / `(userId` and fix each one.
 
 ## Hardening an existing action
 Change the signature so `userId` becomes `idToken` and derive the uid from it. Keep the rest of

@@ -14,7 +14,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on owner
       was simulated locally without `.env` and passes.
 
 ## Stage 2 — Security sweep
-- [ ] Money modules (subscription / credit / package / plan / library purchase)
+- [~] Money modules: code done on `sep29-security-money` (see `2026-09-29_Security_Money/`).
+      Waiting on merge approval + a rules deploy decision.
 - [ ] Live Rooms & streams
 - [ ] Consultations / bookings / availability
 - [ ] Community / chat / bookmarks / notifications / reports
