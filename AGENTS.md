@@ -50,6 +50,9 @@ fair game on a feature branch.
 | **Google Cloud** (same project) | `gcloud`: **not installed yet** | Needed for local ADC: `gcloud auth application-default login` |
 | **Stripe, NMI, Resend, Gemini** | Keys in env vars only | Never ask for keys in chat |
 
+The live `beza-nexus` app is currently **white-labelled as "CurrentHire"** (brand config lives in
+Firestore). That's intentional and not a sign of the wrong project.
+
 Other Firebase projects on the same account (e.g. `mykywa-mobile`, `studio-6890520057-7f8f3`
 "MYKYWA FULL") belong to other apps or clients. **Never run commands against them from this
 repo** unless the owner asks. Always pass or confirm `--project beza-nexus`.
