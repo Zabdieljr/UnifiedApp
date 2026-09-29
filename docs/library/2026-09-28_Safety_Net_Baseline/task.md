@@ -46,10 +46,20 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user d
 - [ ] Re-run the build and confirm the "Could not load the default credentials" errors are gone.
 - [x] Callers updated: users/roles page, create-role-dialog, add-user-dialog,
       delete-user-dialog. Typecheck 0 errors, build 96/96.
-- [ ] User: manually test before merge. As Admin: add user, delete user, save roles, reset
-      roles, create role. Each should still work. As a non-admin, each should say "Permission
-      denied".
-
+- [x] Owner tested locally on 2026-09-29 against live beza-nexus data. The server log confirms
+      each action verified the Admin ID token:
+      - `saveRolesAction` ✅
+      - `createUserAction` ✅ (test user "Will Del3ete")
+      - `deleteUserAction` ✅
+      - Not exercised: create role, and the non-admin denial path (no second account).
+- [x] **PR #146 merged to `master` on 2026-09-29 (merge `2ccbf16`). The rollout was live about 6
+      min later.**
+      - Live checks: `/`, `/register`, `/community`, `/users`, `/users/roles`, `/academy`,
+        `/shop` all return 200.
+      - `/api/debug-roles` now returns **404** (it returned 200, exposing user emails/roles,
+        right before the merge).
+      - Note: `/_next/image` returns 404 on App Hosting for every remote host (pre-existing,
+        platform behavior), so image fixes on live must be checked visually.
 - [x] Fixed a pre-existing bug found 2026-09-29 while testing locally: Academy seed data uses
       the avatar `https://github.com/shadcn.png`, but `github.com` wasn't in `next.config.mjs`
       `images.remotePatterns`.

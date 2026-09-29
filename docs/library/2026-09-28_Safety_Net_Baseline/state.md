@@ -154,6 +154,9 @@ so every sync needs care with that file. `staging` needs the same kind of sync.
   - Build now reads live Firestore with no credential errors (typecheck 0, build 96/96).
   - The only local limitation: Storage signed URLs need a service account, so signed-URL
     uploads in topics/subtopics/actions.ts fail locally. Expected; it works in prod.
+- **2026-09-29:** PR #146 is live: Next 16.3.6, the admin cold-start fix, the role/user auth
+  fix, `/api/debug-roles` removed, the github.com image host allowed, and the AI context files.
+  Phase 0.5 is complete. Work continues on daily branch `sep29-post-merge`.
 - **2026-09-28:** The test account uses **Google sign-in only**. Consequences:
   - Manual click-throughs: the user signs in themselves (Google's popup can't be scripted
     reliably).
