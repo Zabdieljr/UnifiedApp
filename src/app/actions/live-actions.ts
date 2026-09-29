@@ -6,10 +6,19 @@ import { LiveRoom, CreateRoomData, ROOM_MAX_PARTICIPANTS, ModerationReason, Mode
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
 import { createNotificationAction } from '@/app/actions/notification-actions';
+import { requireUser } from '@/lib/security/require-auth';
 
 // ============================================
 // Live Stream Actions
 // ============================================
+
+/** SECURITY: host, co-host (moderator), or Admin of the room. */
+async function isRoomManagerOrAdmin(roomId: string, uid: string, role: string): Promise<boolean> {
+    if (role === 'Admin') return true;
+    const snap = await adminDb.collection('rooms').doc(roomId).get();
+    const data = snap.data();
+    return !!data && (data.hostId === uid || (data.coHosts ?? []).includes(uid));
+}
 
 export async function getLiveStreamsAction(): Promise<LiveStream[]> {
     try {
@@ -148,7 +157,10 @@ export async function getLiveRoomsAction(): Promise<LiveRoom[]> {
     }
 }
 
-export async function createRoomAction(userId: string, data: CreateRoomData): Promise<{ success: boolean; roomId?: string; error?: string }> {
+export async function createRoomAction(idToken: string, data: CreateRoomData): Promise<{ success: boolean; roomId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!userId) return { success: false, error: 'User ID required' };
 
     try {
@@ -249,7 +261,10 @@ export async function getRoomByIdAction(roomId: string): Promise<LiveRoom | null
 }
 
 
-export async function joinRoomAction(roomId: string, userId: string): Promise<{ success: boolean; error?: string }> {
+export async function joinRoomAction(roomId: string, idToken: string): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -333,7 +348,10 @@ export async function joinRoomAction(roomId: string, userId: string): Promise<{ 
     }
 }
 
-export async function leaveRoomAction(roomId: string, userId: string): Promise<{ success: boolean; error?: string }> {
+export async function leaveRoomAction(roomId: string, idToken: string): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -394,9 +412,12 @@ export interface RoomChatMessage {
 
 export async function sendRoomChatAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     content: string
 ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId || !content.trim()) {
         return { success: false, error: 'Room ID, User ID, and content required' };
     }
@@ -467,9 +488,12 @@ export async function getRoomChatAction(roomId: string, limit: number = 50): Pro
 
 export async function raiseHandAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     raise: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -509,8 +533,11 @@ export async function raiseHandAction(
 export async function promoteToSpeakerAction(
     roomId: string,
     userId: string,
-    hostId: string
+    idToken: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !userId || !hostId) {
         return { success: false, error: 'Room ID, User ID, and Host ID required' };
     }
@@ -566,8 +593,11 @@ export async function promoteToSpeakerAction(
 export async function demoteToListenerAction(
     roomId: string,
     userId: string,
-    hostId: string
+    idToken: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !userId || !hostId) {
         return { success: false, error: 'Room ID, User ID, and Host ID required' };
     }
@@ -625,8 +655,11 @@ export async function demoteToListenerAction(
 
 export async function endRoomAction(
     roomId: string,
-    hostId: string
+    idToken: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !hostId) {
         return { success: false, error: 'Room ID and Host ID required' };
     }
@@ -661,9 +694,12 @@ export async function endRoomAction(
 }
 
 export async function sendReactionAction(
+    idToken: string,
     roomId: string,
     emoji: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
     if (!roomId || !emoji) {
         return { success: false, error: 'Room ID and emoji required' };
     }
@@ -697,9 +733,12 @@ function isAuthorizedModerator(roomData: FirebaseFirestore.DocumentData, callerI
 
 export async function assignModeratorAction(
     roomId: string,
-    hostId: string,
+    idToken: string,
     targetUserId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !hostId || !targetUserId) {
         return { success: false, error: 'Room ID, Host ID, and Target User ID required' };
     }
@@ -754,9 +793,12 @@ export async function assignModeratorAction(
 
 export async function removeModeratorAction(
     roomId: string,
-    hostId: string,
+    idToken: string,
     targetUserId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !hostId || !targetUserId) {
         return { success: false, error: 'Room ID, Host ID, and Target User ID required' };
     }
@@ -806,9 +848,12 @@ export async function removeModeratorAction(
 export async function muteParticipantAction(
     roomId: string,
     targetUserId: string,
-    hostId: string,
+    idToken: string,
     mute: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !targetUserId || !hostId) {
         return { success: false, error: 'Room ID, Target User ID, and Host ID required' };
     }
@@ -861,8 +906,11 @@ export async function muteParticipantAction(
 export async function removeParticipantAction(
     roomId: string,
     targetUserId: string,
-    hostId: string
+    idToken: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !targetUserId || !hostId) {
         return { success: false, error: 'Room ID, Target User ID, and Host ID required' };
     }
@@ -915,11 +963,14 @@ export async function removeParticipantAction(
 export async function kickParticipantAction(
     roomId: string,
     targetUserId: string,
-    hostId: string,
+    idToken: string,
     reason: ModerationReason,
     customNote?: string,
     banFromRoom: boolean = false
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !targetUserId || !hostId || !reason) {
         return { success: false, error: 'Room ID, Target User ID, Host ID, and reason required' };
     }
@@ -1009,9 +1060,12 @@ export async function kickParticipantAction(
 
 export async function inviteUserToRoomAction(
     roomId: string,
-    hostId: string,
+    idToken: string,
     inviteeId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !hostId || !inviteeId) {
         return { success: false, error: 'Room ID, Host ID, and Invitee ID required' };
     }
@@ -1070,8 +1124,12 @@ export async function inviteUserToRoomAction(
 }
 
 export async function getRoomModerationLogsAction(
+    idToken: string,
     roomId: string
 ): Promise<ModerationLogEntry[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    if (!(await isRoomManagerOrAdmin(roomId, caller.uid, caller.role))) return [];
     if (!roomId) return [];
 
     try {
@@ -1103,9 +1161,12 @@ export async function getRoomModerationLogsAction(
 
 export async function unbanUserAction(
     roomId: string,
-    hostId: string,
+    idToken: string,
     targetUserId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !hostId || !targetUserId) {
         return { success: false, error: 'Room ID, Host ID, and Target User ID required' };
     }
@@ -1143,8 +1204,11 @@ export async function unbanUserAction(
 
 export async function requestToJoinRoomAction(
     roomId: string,
-    userId: string
+    idToken: string
 ): Promise<{ success: boolean; error?: string; alreadyInvited?: boolean }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) {
         return { success: false, error: 'Room ID and User ID required' };
     }
@@ -1206,10 +1270,13 @@ export async function requestToJoinRoomAction(
 
 export async function respondToJoinRequestAction(
     roomId: string,
-    hostId: string,
+    idToken: string,
     requestUserId: string,
     approve: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const hostId = caller.uid;
     if (!roomId || !hostId || !requestUserId) {
         return { success: false, error: 'Room ID, Host ID, and Request User ID required' };
     }
@@ -1266,8 +1333,12 @@ export async function respondToJoinRequestAction(
 }
 
 export async function getJoinRequestsAction(
+    idToken: string,
     roomId: string
 ): Promise<JoinRequest[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    if (!(await isRoomManagerOrAdmin(roomId, caller.uid, caller.role))) return [];
     if (!roomId) return [];
 
     try {

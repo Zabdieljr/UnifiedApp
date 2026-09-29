@@ -19,6 +19,7 @@ import {
     getJoinRequestsAction,
     respondToJoinRequestAction
 } from '@/app/actions/live-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface JoinRequestsPopoverProps {
     roomId: string;
@@ -47,7 +48,7 @@ export function JoinRequestsPopover({
 
         const fetchRequests = async () => {
             try {
-                const data = await getJoinRequestsAction(roomId);
+                const data = await getJoinRequestsAction(await getIdTokenOrThrow(), roomId);
                 setRequests(data);
             } catch (error) {
                 console.error('Error fetching join requests:', error);
@@ -69,7 +70,7 @@ export function JoinRequestsPopover({
 
         setRespondingTo(userId);
         try {
-            const result = await respondToJoinRequestAction(roomId, currentUserId, userId, approve);
+            const result = await respondToJoinRequestAction(roomId, await getIdTokenOrThrow(), userId, approve);
             if (result.success) {
                 // Remove from local state
                 setRequests(prev => prev.filter(r => r.userId !== userId));

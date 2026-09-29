@@ -110,6 +110,7 @@ import {
 } from '@/app/actions/room-branding-actions';
 import { BarChart3, ClipboardList } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Chat message type (re-export from actions for convenience)
 type ChatMessage = RoomChatMessage;
@@ -394,7 +395,7 @@ export default function RoomPage() {
             hasJoined.current = true;
             setIsLoading(true);
             try {
-                await joinRoomAction(roomId, user.uid!);
+                await joinRoomAction(roomId, await getIdTokenOrThrow());
             } catch (e) {
                 console.error('[RoomPage] joinRoomAction error:', e);
             } finally {
@@ -584,7 +585,7 @@ export default function RoomPage() {
         const newState = !controls.isHandRaised;
         setControls(prev => ({ ...prev, isHandRaised: newState }));
 
-        const result = await raiseHandAction(roomId, user.uid, newState);
+        const result = await raiseHandAction(roomId, await getIdTokenOrThrow(), newState);
         if (result.success) {
             toast({
                 title: newState ? 'Hand raised' : 'Hand lowered',
@@ -598,7 +599,7 @@ export default function RoomPage() {
     }, [controls.isHandRaised, roomId, user?.uid, toast]);
 
     const handleReaction = useCallback(async (emoji: string) => {
-        await sendReactionAction(roomId, emoji);
+        await sendReactionAction(await getIdTokenOrThrow(), roomId, emoji);
         toast({
             title: `You reacted ${emoji}`,
             duration: 1500,
@@ -616,7 +617,7 @@ export default function RoomPage() {
 
     const handleLeaveRoom = useCallback(async () => {
         if (user?.uid) {
-            await leaveRoomAction(roomId, user.uid);
+            await leaveRoomAction(roomId, await getIdTokenOrThrow());
         }
         toast({
             title: 'Left the room',
@@ -628,7 +629,7 @@ export default function RoomPage() {
     const handlePromoteToSpeaker = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !(isHost || isModerator)) return;
 
-        const result = await promoteToSpeakerAction(roomId, targetUserId, user.uid);
+        const result = await promoteToSpeakerAction(roomId, targetUserId, await getIdTokenOrThrow());
         if (result.success) {
             toast({ title: 'Promoted to speaker', description: 'User is now a speaker' });
             // onSnapshot handles the UI update automatically
@@ -644,7 +645,7 @@ export default function RoomPage() {
     const handleDemoteToListener = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !(isHost || isModerator)) return;
 
-        const result = await demoteToListenerAction(roomId, targetUserId, user.uid);
+        const result = await demoteToListenerAction(roomId, targetUserId, await getIdTokenOrThrow());
         if (result.success) {
             toast({ title: 'Demoted to listener', description: 'User is now a listener' });
             // onSnapshot handles the UI update automatically
@@ -660,7 +661,7 @@ export default function RoomPage() {
     const handleMuteParticipant = useCallback(async (targetUserId: string, mute: boolean) => {
         if (!user?.uid || !(isHost || isModerator)) return;
 
-        const result = await muteParticipantAction(roomId, targetUserId, user.uid, mute);
+        const result = await muteParticipantAction(roomId, targetUserId, await getIdTokenOrThrow(), mute);
         if (result.success) {
             toast({ title: mute ? 'Participant muted' : 'Participant unmuted', duration: 2000 });
             // onSnapshot handles the UI update automatically
@@ -697,7 +698,7 @@ export default function RoomPage() {
         const result = await kickParticipantAction(
             roomId,
             kickTargetUser.id,
-            user.uid,
+            await getIdTokenOrThrow(),
             reason,
             customNote,
             ban
@@ -722,7 +723,7 @@ export default function RoomPage() {
     const handleInviteUser = useCallback(async (inviteeId: string) => {
         if (!user?.uid || !isHost) return;
 
-        const result = await inviteUserToRoomAction(roomId, user.uid, inviteeId);
+        const result = await inviteUserToRoomAction(roomId, await getIdTokenOrThrow(), inviteeId);
         if (result.success) {
             toast({ title: 'Invitation sent', description: 'User can now join this room', duration: 2000 });
             // onSnapshot handles the UI update automatically
@@ -737,7 +738,7 @@ export default function RoomPage() {
 
     const handleAssignModerator = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !isHost) return;
-        const result = await assignModeratorAction(roomId, user.uid, targetUserId);
+        const result = await assignModeratorAction(roomId, await getIdTokenOrThrow(), targetUserId);
         if (result.success) {
             toast({ title: 'Moderator assigned', duration: 2000 });
         } else {
@@ -747,7 +748,7 @@ export default function RoomPage() {
 
     const handleRemoveModerator = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !isHost) return;
-        const result = await removeModeratorAction(roomId, user.uid, targetUserId);
+        const result = await removeModeratorAction(roomId, await getIdTokenOrThrow(), targetUserId);
         if (result.success) {
             toast({ title: 'Moderator removed', duration: 2000 });
         } else {
@@ -758,7 +759,7 @@ export default function RoomPage() {
     const handleSendMessage = useCallback(async (content: string) => {
         if (!user?.uid) return;
         // onSnapshot delivers the message to all clients (including sender) in real-time
-        const result = await sendRoomChatAction(roomId, user.uid, content);
+        const result = await sendRoomChatAction(roomId, await getIdTokenOrThrow(), content);
         if (!result.success) {
             toast({ title: 'Error sending message', variant: 'destructive' });
         }
@@ -767,7 +768,7 @@ export default function RoomPage() {
     // ── Poll handlers ─────────────────────────────────────────
     const handleCreatePoll = useCallback(async (question: string, options: string[]) => {
         if (!user?.uid) return;
-        const result = await createPollAction(roomId, user.uid, question, options);
+        const result = await createPollAction(roomId, await getIdTokenOrThrow(), question, options);
         if (!result.success) {
             toast({ title: 'Could not create poll', description: result.error, variant: 'destructive' });
             throw new Error(result.error); // keep the dialog open on failure
@@ -777,7 +778,7 @@ export default function RoomPage() {
 
     const handleVotePoll = useCallback(async (pollId: string, optionId: string) => {
         if (!user?.uid) return;
-        const result = await voteInPollAction(roomId, pollId, user.uid, optionId);
+        const result = await voteInPollAction(roomId, pollId, await getIdTokenOrThrow(), optionId);
         if (!result.success) {
             toast({ title: 'Could not record vote', description: result.error, variant: 'destructive' });
         }
@@ -785,7 +786,7 @@ export default function RoomPage() {
 
     const handleClosePoll = useCallback(async (pollId: string) => {
         if (!user?.uid) return;
-        const result = await closePollAction(roomId, pollId, user.uid);
+        const result = await closePollAction(roomId, pollId, await getIdTokenOrThrow());
         if (!result.success) {
             toast({ title: 'Could not close poll', description: result.error, variant: 'destructive' });
         }
@@ -793,7 +794,7 @@ export default function RoomPage() {
 
     const handleDeletePoll = useCallback(async (pollId: string) => {
         if (!user?.uid) return;
-        const result = await deletePollAction(roomId, pollId, user.uid);
+        const result = await deletePollAction(roomId, pollId, await getIdTokenOrThrow());
         if (!result.success) {
             toast({ title: 'Could not delete poll', description: result.error, variant: 'destructive' });
         }
@@ -802,7 +803,7 @@ export default function RoomPage() {
     // ── Recommendations board handlers ────────────────────────
     const handlePinRecommendation = useCallback(async (payload: PinRecommendationPayload) => {
         if (!user?.uid) return;
-        const result = await pinRecommendationAction(roomId, user.uid, payload);
+        const result = await pinRecommendationAction(roomId, await getIdTokenOrThrow(), payload);
         if (!result.success) {
             toast({ title: 'Could not add', description: result.error, variant: 'destructive' });
             throw new Error(result.error); // keep the dialog open on failure
@@ -812,7 +813,7 @@ export default function RoomPage() {
 
     const handleEditRecommendation = useCallback(async (recId: string, patch: { title?: string; url?: string; note?: string }) => {
         if (!user?.uid) return;
-        const result = await editRecommendationAction(roomId, recId, user.uid, patch);
+        const result = await editRecommendationAction(roomId, recId, await getIdTokenOrThrow(), patch);
         if (!result.success) {
             toast({ title: 'Could not update', description: result.error, variant: 'destructive' });
         }
@@ -820,14 +821,14 @@ export default function RoomPage() {
 
     const handleRemoveRecommendation = useCallback(async (recId: string) => {
         if (!user?.uid) return;
-        const result = await unpinRecommendationAction(roomId, recId, user.uid);
+        const result = await unpinRecommendationAction(roomId, recId, await getIdTokenOrThrow());
         if (!result.success) {
             toast({ title: 'Could not remove', description: result.error, variant: 'destructive' });
         }
     }, [roomId, user?.uid, toast]);
 
     const handleOpenRecommendation = useCallback((rec: RoomRecommendation) => {
-        trackRecommendationClickAction(roomId, rec.id).catch(() => {});
+        getIdTokenOrThrow().then(t => trackRecommendationClickAction(t, roomId, rec.id)).catch(() => {});
         if (rec.url.startsWith('/')) {
             router.push(rec.url); // internal shop product
         } else {
@@ -842,7 +843,7 @@ export default function RoomPage() {
 
     const handleDeleteFile = useCallback(async (file: RoomFile) => {
         if (!user?.uid) return;
-        const result = await deleteFileAction(roomId, user.uid, file.id);
+        const result = await deleteFileAction(roomId, await getIdTokenOrThrow(), file.id);
         if (!result.success) {
             toast({ title: 'Could not delete file', description: result.error, variant: 'destructive' });
         }
@@ -851,20 +852,20 @@ export default function RoomPage() {
     // ── Branding handlers ─────────────────────────────────────
     const handleSaveBranding = useCallback(async (branding: RoomBranding, saveAsIdentity: boolean) => {
         if (!user?.uid) return;
-        const result = await setRoomBrandingAction(roomId, user.uid, branding);
+        const result = await setRoomBrandingAction(roomId, await getIdTokenOrThrow(), branding);
         if (!result.success) {
             toast({ title: 'Could not save branding', description: result.error, variant: 'destructive' });
             throw new Error(result.error);
         }
         if (saveAsIdentity) {
-            await setStudioIdentityAction(user.uid, branding).catch(() => {});
+            await setStudioIdentityAction(await getIdTokenOrThrow(), branding).catch(() => {});
         }
         toast({ title: saveAsIdentity ? 'Branding applied & saved as your identity' : 'Branding applied', duration: 2000 });
     }, [roomId, user?.uid, toast]);
 
     const handleClearBranding = useCallback(async () => {
         if (!user?.uid) return;
-        const result = await clearRoomBrandingAction(roomId, user.uid);
+        const result = await clearRoomBrandingAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
             toast({ title: 'Could not reset branding', description: result.error, variant: 'destructive' });
         }
@@ -873,7 +874,7 @@ export default function RoomPage() {
     // ── Shared stage (PDF / screen) handlers ──────────────────
     const handleStagePageChange = useCallback(async (page: number) => {
         if (!user?.uid) return;
-        const result = await setStagePdfPageAction(roomId, user.uid, page);
+        const result = await setStagePdfPageAction(roomId, await getIdTokenOrThrow(), page);
         if (!result.success) {
             toast({ title: 'Could not change page', description: result.error, variant: 'destructive' });
         }
@@ -905,7 +906,7 @@ export default function RoomPage() {
         }
 
         stopLocalVideo(); // replace any prior camera/screen (one video slot)
-        if (videoMode === 'camera') setCameraStateAction(roomId, user.uid, false).catch(() => {});
+        if (videoMode === 'camera') getIdTokenOrThrow().then(t => setCameraStateAction(roomId, t, false)).catch(() => {});
         setLocalVideoStream(media);
         setVideoMode('screen');
         screenTrackRef.current = track;
@@ -914,10 +915,10 @@ export default function RoomPage() {
             screenTrackRef.current = null;
             setLocalVideoStream(prev => { prev?.getTracks().forEach(t => t.stop()); return null; });
             setVideoMode('off');
-            clearStageAction(roomId, user.uid!).catch(() => {});
+            getIdTokenOrThrow().then(t => clearStageAction(roomId, t)).catch(() => {});
         };
 
-        const result = await startScreenShareAction(roomId, user.uid);
+        const result = await startScreenShareAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
             track.onended = null;
             media.getTracks().forEach(t => t.stop());
@@ -940,7 +941,7 @@ export default function RoomPage() {
     const handlePresentFile = useCallback(async (file: RoomFile) => {
         if (!user?.uid) return;
         releaseScreenIfActive(); // PDF takes the stage; keep the camera tile
-        const result = await presentFileAction(roomId, user.uid, file.id);
+        const result = await presentFileAction(roomId, await getIdTokenOrThrow(), file.id);
         if (!result.success) {
             toast({ title: 'Could not present file', description: result.error, variant: 'destructive' });
         } else {
@@ -952,7 +953,7 @@ export default function RoomPage() {
     const handleStopStage = useCallback(async () => {
         if (!user?.uid) return;
         releaseScreenIfActive();
-        const result = await clearStageAction(roomId, user.uid);
+        const result = await clearStageAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
             toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
         }
@@ -961,7 +962,7 @@ export default function RoomPage() {
     const handleOpenWhiteboard = useCallback(async () => {
         if (!user?.uid) return;
         releaseScreenIfActive(); // whiteboard takes the stage; keep the camera tile
-        const result = await startWhiteboardAction(roomId, user.uid);
+        const result = await startWhiteboardAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
             toast({ title: 'Could not open whiteboard', description: result.error, variant: 'destructive' });
         }
@@ -974,7 +975,7 @@ export default function RoomPage() {
         if (videoMode === 'camera') {
             stopLocalVideo();
             setVideoMode('off');
-            setCameraStateAction(roomId, user.uid, false).catch(() => {});
+            getIdTokenOrThrow().then(t => setCameraStateAction(roomId, t, false)).catch(() => {});
             return;
         }
 
@@ -993,7 +994,7 @@ export default function RoomPage() {
         stopLocalVideo();
         setLocalVideoStream(media);
         setVideoMode('camera');
-        const result = await setCameraStateAction(roomId, user.uid, true);
+        const result = await setCameraStateAction(roomId, await getIdTokenOrThrow(), true);
         if (!result.success) {
             media.getTracks().forEach(t => t.stop());
             setLocalVideoStream(null);

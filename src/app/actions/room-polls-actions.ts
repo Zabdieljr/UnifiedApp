@@ -15,6 +15,7 @@ import {
     POLL_MAX_OPTION_LENGTH,
 } from '@/types/rooms';
 import { applyPollVote } from '@/lib/rooms/poll-utils';
+import { requireUser } from '@/lib/security/require-auth';
 
 /** Host or assigned moderator (coHost) may manage polls. */
 function isAuthorizedModerator(roomData: FirebaseFirestore.DocumentData, callerId: string): boolean {
@@ -30,10 +31,13 @@ function isRoomMember(roomData: FirebaseFirestore.DocumentData, userId: string):
 
 export async function createPollAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     question: string,
     optionTexts: string[],
 ): Promise<{ success: boolean; pollId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     const cleanQuestion = (question ?? '').trim();
@@ -92,9 +96,12 @@ export async function createPollAction(
 export async function voteInPollAction(
     roomId: string,
     pollId: string,
-    userId: string,
+    idToken: string,
     optionId: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !pollId || !userId || !optionId) {
         return { success: false, error: 'Room ID, Poll ID, User ID, and option required' };
     }
@@ -141,8 +148,11 @@ export async function voteInPollAction(
 export async function closePollAction(
     roomId: string,
     pollId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !pollId || !userId) {
         return { success: false, error: 'Room ID, Poll ID, and User ID required' };
     }
@@ -167,8 +177,11 @@ export async function closePollAction(
 export async function deletePollAction(
     roomId: string,
     pollId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !pollId || !userId) {
         return { success: false, error: 'Room ID, Poll ID, and User ID required' };
     }
