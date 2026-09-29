@@ -5,8 +5,11 @@ import { adminDb } from "@/lib/firebase/admin-app";
 import { detectSecurityThreatsFlow, writeSecurityLog } from "@/ai/flows/detect-security-threats";
 import type { DetectThreatsInput } from "@/ai/flows/detect-security-threats";
 import { revalidatePath } from "next/cache";
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
-export async function analyzeSecurityAction(userId: string) {
+export async function analyzeSecurityAction(idToken: string, userId: string) {
+  const caller = await requirePermission(idToken, 'SecurityCenter', 'view');
+  if ('error' in caller) return { error: caller.error };
   if (!userId) {
     return { error: 'User ID must be provided.' };
   }

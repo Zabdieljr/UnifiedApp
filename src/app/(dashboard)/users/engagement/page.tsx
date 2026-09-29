@@ -13,6 +13,7 @@ import { Loader2, Sparkles, AlertTriangle, Send, Mail } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { generateReEngagementMessageAction } from './actions';
 import { Textarea } from '@/components/ui/textarea';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   userName: z.string().min(1, 'Please enter a user name.'),
@@ -38,7 +39,7 @@ export default function EngagementHelperPage() {
     setGeneratedMessage(null);
 
     try {
-      const result = await generateReEngagementMessageAction(values);
+      const result = await generateReEngagementMessageAction(await getIdTokenOrThrow(), values);
       if (result.error) {
         setError(result.error);
       } else if (result.message) {

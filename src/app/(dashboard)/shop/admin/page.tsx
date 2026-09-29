@@ -15,6 +15,7 @@ import type { Order, Product } from '@/lib/shop/products';
 
 import { useUser } from '@/firebase/auth/use-user';
 import { RouteGuard } from '@/components/auth/route-guard';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const DEFAULT_KNOWLEDGE_BASE = `
 Premium Select Naturals is a family-owned American company dedicated to providing the highest quality natural products.
@@ -54,7 +55,7 @@ export default function AdminPage() {
   const handleSave = async () => {
     setIsLoading(true);
     try {
-      const result = await processKnowledgeBase({ documentContent: knowledgeBase });
+      const result = await processKnowledgeBase(await getIdTokenOrThrow(), { documentContent: knowledgeBase });
       if (result.success) {
         localStorage.setItem('aetheria_knowledge_base', knowledgeBase);
         toast({
@@ -97,7 +98,7 @@ export default function AdminPage() {
     setIsRepairing(true);
     try {
       const { setUserRole } = await import('@/ai/flows/set-user-role');
-      const result = await setUserRole({
+      const result = await setUserRole(await getIdTokenOrThrow(), {
         userId: user.uid,
         email: user.email || '',
         role: 'admin'

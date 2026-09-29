@@ -24,6 +24,7 @@ import { setUserRole } from '@/ai/flows/set-user-role';
 import { collection, query, where, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import { updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { formatDistanceToNow } from 'date-fns';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 type RoleRequest = {
   id: string;
@@ -59,11 +60,10 @@ export default function AdminRolesPage() {
 
     try {
       if (newStatus === 'approved') {
-        const roleResult = await setUserRole({
+        const roleResult = await setUserRole(await getIdTokenOrThrow(), {
           userId: request.uid,
           email: request.email,
           role: request.role as 'admin' | 'affiliate' | 'user',
-          requestingUserId: adminUser.uid,
         });
 
         if (!roleResult.success) {

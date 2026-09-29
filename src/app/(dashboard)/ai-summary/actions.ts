@@ -6,6 +6,7 @@ import admin, { isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import type { Query } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { Post } from '@/components/community/post-card';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const SummaryFormSchema = z.object({
   topicId: z.string().default('all'),
@@ -53,6 +54,8 @@ export async function getSummaryAction(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
+  const caller = await requirePermission(formData.get('idToken') as string, 'AI', 'view');
+  if ('error' in caller) return { message: caller.error };
   const validatedFields = SummaryFormSchema.safeParse({
     topicId: formData.get('topicId'),
   });

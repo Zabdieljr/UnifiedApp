@@ -9,6 +9,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const KnowledgeBaseInputSchema = z.object({
   documentContent: z
@@ -27,7 +28,9 @@ const KnowledgeBaseOutputSchema = z.object({
 
 export type KnowledgeBaseOutput = z.infer<typeof KnowledgeBaseOutputSchema>;
 
-export async function processKnowledgeBase(input: KnowledgeBaseInput): Promise<KnowledgeBaseOutput> {
+export async function processKnowledgeBase(idToken: string, input: KnowledgeBaseInput): Promise<KnowledgeBaseOutput> {
+  const caller = await requireRole(idToken, ['Admin']);
+  if ('error' in caller) throw new Error(caller.error);
   return knowledgeBaseFlow(input);
 }
 

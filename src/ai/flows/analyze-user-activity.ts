@@ -1,5 +1,5 @@
-
-'use server';
+// SECURITY: deliberately NOT a 'use server' module: only the User Analysis server action calls it (it writes user data).
+// Do not import this file from client components.
 
 /**
  * @fileOverview AI flow for analyzing user activity to classify behavior and suggest roles.

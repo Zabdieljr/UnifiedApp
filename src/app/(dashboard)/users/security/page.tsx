@@ -19,6 +19,7 @@ import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AuditLogViewer } from '@/components/security/audit-log-viewer';
 import { SecurityAlertsFeed } from '@/components/security/security-alerts-feed';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   userId: z.string().min(1, 'Please enter a User ID.'),
@@ -60,7 +61,7 @@ export default function SecurityAnalysisPage() {
     setAnalysisResult(null);
 
     try {
-      const result = await analyzeSecurityAction(values.userId);
+      const result = await analyzeSecurityAction(await getIdTokenOrThrow(), values.userId);
       if (result.error) {
         setError(result.error);
       } else if (result.analysis) {

@@ -11,6 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Wand2, Sparkles, AlertTriangle } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { marked } from 'marked';
+import { withIdToken } from '@/firebase/id-token';
+
+// Adds the caller's ID token to the FormData (the server action verifies it)
+const getAdviceWithToken = withIdToken<FormState>(getAdviceAction);
 
 function SubmitButton() {
     // Note: useFormStatus is not used here because we are in a parent component
@@ -26,7 +30,7 @@ function SubmitButton() {
 
 
 export function ConsultantForm() {
-    const [state, formAction, isPending] = useActionState<FormState, FormData>(getAdviceAction, { message: '' });
+    const [state, formAction, isPending] = useActionState<FormState, FormData>(getAdviceWithToken, { message: '' });
     const adviceCardRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {

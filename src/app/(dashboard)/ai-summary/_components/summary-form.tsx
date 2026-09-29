@@ -15,6 +15,10 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getAllTopicsWithSubtopicsAction } from '@/app/actions';
 import { Topic, SubTopicWithChildren } from '@/app/actions/topic-actions';
+import { withIdToken } from '@/firebase/id-token';
+
+// Adds the caller's ID token to the FormData (the server action verifies it)
+const getSummaryWithToken = withIdToken<FormState>(getSummaryAction);
 
 const formSchema = z.object({
     topicId: z.string().default('all'),
@@ -45,7 +49,7 @@ const SummaryResultCard = ({ summary }: { summary: string }) => {
 
 
 export function SummaryForm() {
-    const [state, formAction, isPending] = useActionState<FormState, FormData>(getSummaryAction, { message: '' });
+    const [state, formAction, isPending] = useActionState<FormState, FormData>(getSummaryWithToken, { message: '' });
     const [topicTree, setTopicTree] = useState<(Topic & { subTopics?: SubTopicWithChildren[] })[]>([]);
     const [isLoadingTopics, setIsLoadingTopics] = useState(true);
 

@@ -1,5 +1,5 @@
-
-'use server';
+// SECURITY: deliberately NOT a 'use server' module: only the AI Consultant server action calls it.
+// Do not import this file from client components.
 
 /**
  * @fileOverview AI chatbot providing farming advice based on region and crop types.

@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { answerCustomerInquiry } from '@/ai/flows/chatbot-answers-customer-inquiries';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface Message {
   role: 'user' | 'assistant';
@@ -102,7 +103,7 @@ export default function Chatbot() {
     setIsLoading(true);
 
     try {
-      const response = await answerCustomerInquiry({ question: input, knowledgeBase });
+      const response = await answerCustomerInquiry(await getIdTokenOrThrow(), { question: input, knowledgeBase });
       const assistantMessage: Message = { role: 'assistant', content: response.answer };
       setMessages(prev => [...prev, assistantMessage]);
     } catch (error) {

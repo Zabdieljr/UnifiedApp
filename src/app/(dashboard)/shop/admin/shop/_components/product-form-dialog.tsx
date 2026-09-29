@@ -46,6 +46,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ProductFormDialogProps {
   isOpen: boolean;
@@ -180,7 +181,7 @@ export function ProductFormDialog({
       return;
     }
     try {
-      const result = await generateProductDescription({
+      const result = await generateProductDescription(await getIdTokenOrThrow(), {
         productName: name,
         productCategory: categoryName,
         keyFeatures: keyFeatures,
