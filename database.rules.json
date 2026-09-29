@@ -1,17 +1,24 @@
 {
   "rules": {
-    // Only authenticated users can read or write data
-    ".read": "auth != null",
-    ".write": "auth != null",
+    // Default deny. There is deliberately NO root ".read"/".write": in RTDB a grant on a parent
+    // cannot be revoked by a child rule, so a root grant would expose every chat.
+    // Server actions use the Admin SDK and bypass these rules.
     "chats": {
       "$chatId": {
-        // A user can read/write a chat's messages if they are a participant
+        // A user can read a chat's messages if they are a participant
         "messages": {
           ".read": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
-          ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()",
           "$messageId": {
+            // Participants send messages as themselves; only the sender can edit or delete one
+            ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists() && (data.exists() ? data.child('senderId').val() === auth.uid : newData.child('senderId').val() === auth.uid)",
             // Validate message structure
-            ".validate": "newData.hasChildren(['senderId', 'content', 'timestamp']) && (data.exists() ? newData.child('senderId').val() === data.child('senderId').val() : newData.child('senderId').val() === auth.uid)"
+            ".validate": "newData.hasChildren(['senderId', 'content', 'timestamp']) && (data.exists() ? newData.child('senderId').val() === data.child('senderId').val() : newData.child('senderId').val() === auth.uid)",
+            "readBy": {
+              // Read receipts: each participant marks messages read for themselves only
+              "$uid": {
+                ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists() && $uid === auth.uid"
+              }
+            }
           }
         },
         "metadata": {
@@ -23,10 +30,25 @@
     },
     "chatRooms": {
       "$chatId": {
-        // A user can read/write a chat room's metadata if they are a participant
+        // Chat rooms (and participantIds) are created by server actions. Participants may read
+        // the room and update only the fields the chat UI writes.
         ".read": "data.child('participantIds').child(auth.uid).exists()",
-        // Allow creation if the user is one of the participants
-        ".write": "!data.exists() && newData.child('participantIds').child(auth.uid).exists() || data.child('participantIds').child(auth.uid).exists()"
+        "lastMessage": {
+          ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()"
+        },
+        "updatedAt": {
+          ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()"
+        },
+        "unreadCounts": {
+          "$uid": {
+            ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists()"
+          }
+        },
+        "typing": {
+          "$uid": {
+            ".write": "root.child('chatRooms').child($chatId).child('participantIds').child(auth.uid).exists() && $uid === auth.uid"
+          }
+        }
       }
     },
     "userChats": {
@@ -50,9 +72,6 @@
         // Written directly from the client (use-room-whiteboard). Any authed
         // participant may draw/erase; each stroke is validated for structure and
         // must be stamped with the author's own uid (prevents author spoofing).
-        // NOTE: the load-bearing top-level ".write": "auth != null" above still
-        // governs WHO can write here; a stricter default-deny lockdown of the
-        // whole RTDB is a documented follow-up (needs emulator testing).
         "whiteboard": {
           "strokes": {
             ".read": "auth != null",

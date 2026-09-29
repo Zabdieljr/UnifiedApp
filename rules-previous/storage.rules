@@ -1,0 +1,93 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // ============================================
+    // SECURITY: Default deny. Only specific paths are public.
+    // ============================================
+    // Removed: allow read; (was allowing all objects to be publicly readable)
+    
+    // Public assets: Brand logos, product images, testimonials
+    match /brand/{allPaths=**} {
+      allow read;
+    }
+    match /products/{allPaths=**} {
+      allow read;
+    }
+    match /studio/{allPaths=**} {
+      allow read; // Hero images, shop assets
+    }
+    
+    // Authenticated-only reads for other paths
+    match /{allPaths=**} {
+      allow read: if request.auth != null;
+    }
+
+    // Users can only write to their own avatar directory.
+    match /avatars/{userId}/{allPaths=**} {
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Authenticated users can upload images for topics and sub-topics.
+    match /topics/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Authenticated users can upload images for main content items.
+    match /contents/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Authenticated users can upload logos for sponsors.
+    match /sponsors/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Users can only write media to their own post directory.
+    match /posts/{userId}/{allPaths=**} {
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // Users can write media to chat directories (structured by chatId).
+    match /chat/{chatId}/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+    
+    // Allow admins/devs to use the test upload feature.
+    match /test-uploads/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Studio uploads (hero images, shop configuration assets)
+    match /studio/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Product images
+    match /products/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Ingredients images
+    match /ingredients/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Brand assets (logos, favicons)
+    match /brand/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+
+    // Document Library PDFs (admin uploads)
+    match /library/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // Live Rooms: shared-stage PDFs and recommendation thumbnails uploaded by
+    // participants (host/moderators). Reads covered by the authed-read rule above.
+    match /rooms/{roomId}/{allPaths=**} {
+      allow write: if request.auth != null;
+    }
+  }
+}

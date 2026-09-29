@@ -2,6 +2,13 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
+    // Admin role from the custom claim (set by role-actions). Staff-managed assets
+    // (brand, shop, studio, library, content images) are Admin-only, matching Firestore.
+    function isAdmin() {
+      return request.auth != null &&
+        (request.auth.token.get('isAdmin', false) == true || request.auth.token.get('role', '') == 'Admin');
+    }
+
     // ============================================
     // SECURITY: Default deny. Only specific paths are public.
     // ============================================
@@ -28,19 +35,19 @@ service firebase.storage {
       allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Authenticated users can upload images for topics and sub-topics.
+    // Topic and sub-topic images (server uploads use signed URLs and bypass rules).
     match /topics/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
-    // Authenticated users can upload images for main content items.
+    // Images for main content items.
     match /contents/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
-    // Authenticated users can upload logos for sponsors.
+    // Sponsor logos.
     match /sponsors/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Users can only write media to their own post directory.
@@ -55,33 +62,33 @@ service firebase.storage {
     
     // Allow admins/devs to use the test upload feature.
     match /test-uploads/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Studio uploads (hero images, shop configuration assets)
     match /studio/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Product images
     match /products/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Ingredients images
     match /ingredients/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Brand assets (logos, favicons)
     match /brand/{allPaths=**} {
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Document Library PDFs (admin uploads)
     match /library/{allPaths=**} {
       allow read: if request.auth != null;
-      allow write: if request.auth != null;
+      allow write: if isAdmin();
     }
 
     // Live Rooms: shared-stage PDFs and recommendation thumbnails uploaded by

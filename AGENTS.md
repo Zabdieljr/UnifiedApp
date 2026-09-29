@@ -73,7 +73,7 @@ Claude Code enforces the hard gates through `.claude/settings.json`.
 | Genkit dev UI | `npm run genkit:dev` |
 | Lint | `npm run lint -- --quiet`. **Must be 0 errors.** About 1.9k warnings are the known baseline. Don't add new ones in the code you touch |
 | Unit tests | `npm test` (Vitest, `src/**/*.test.ts`). **Must pass.** Add tests for pure logic and security helpers you write |
-
+| Rules tests | `npm run test:rules`. Emulator tests for `firestore.rules`, `database.rules.json`, `storage.rules` (needs Java). **Must pass** when you touch a rules file; add allowed + denied tests for every rule you change |
 | Browser (E2E) tests | `npm run e2e` (Playwright). About 5–10 min. Creates temporary Admin/Member accounts, signs in through the real login, checks member and admin screens, then deletes the accounts. Needs local ADC. Runs against the **live** DB, so only create data tagged `[E2E]` |
 
 **CI:** `.github/workflows/pr-check.yml` runs typecheck, lint, tests and build on every PR to
@@ -184,7 +184,9 @@ it in the PR, and add a specific manual test for it.
   `subscription_plans`. That's a suspected bug; confirm before relying on it.
 - `lib/security/safe-action.ts` expects a session cookie that the app never sets. Don't use it.
   Use `require-auth.ts`.
-- `consultations` is defined twice in `firestore.rules` (the second definition wins).
+- Firestore rules: if two `match` blocks cover the same path, their `allow`s are **OR'ed**, so a
+  looser duplicate silently re-opens access. Define each collection once.
+- Realtime DB rules: a grant on a parent can't be revoked by a child. Never add a root `.read`/`.write`.
 - Windows dev machine: use forward-slash paths in scripts and expect CRLF line endings.
 - Local dev returns 500s with a Turbopack panic (`0xc0000142`, "Another next dev server is already
   running"): a stale `next dev` still holds port 3000. Kill only the PID listening on :3000,

@@ -11,6 +11,7 @@
     "genkit:dev": "genkit dev",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:rules": "node scripts/test-rules.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
@@ -81,6 +82,7 @@
     "zustand": "^4.5.2"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@playwright/test": "1.63.0",
     "@tailwindcss/typography": "^0.5.13",
     "@types/node": "^20",

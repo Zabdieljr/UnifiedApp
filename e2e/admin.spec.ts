@@ -28,6 +28,9 @@ const ADMIN_PAGES = [
   '/users/engagement',
   '/community/reports',
   '/shop/admin',
+  '/shop/admin/orders',
+  '/consultations',
+  '/orders',
 ]
 
 for (const path of ADMIN_PAGES) {
