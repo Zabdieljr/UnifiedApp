@@ -41,9 +41,9 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user d
       - Two type-only references (`ai-summary/actions.ts`, `topic-actions.ts`) now import from
         `firebase-admin/firestore`.
       - Verified: the build log no longer shows "default Firebase app does not exist".
-- [ ] User: install the Google Cloud CLI, then run `gcloud auth application-default login` and
-      `gcloud auth application-default set-quota-project <beza-nexus project id>`.
-- [ ] Re-run the build and confirm the "Could not load the default credentials" errors are gone.
+- [x] Owner installed the Google Cloud CLI and set up ADC for `beza-nexus` (2026-09-29).
+- [x] Rebuilt: credential errors are gone. Only the expected local signed-URL limitation
+      remains.
 - [x] Callers updated: users/roles page, create-role-dialog, add-user-dialog,
       delete-user-dialog. Typecheck 0 errors, build 96/96.
 - [x] Owner tested locally on 2026-09-29 against live beza-nexus data. The server log confirms
