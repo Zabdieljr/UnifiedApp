@@ -62,6 +62,13 @@ const nextConfig = {
         hostname: 'img.youtube.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        // Academy seed data uses GitHub avatar URLs (e.g. https://github.com/shadcn.png)
+        protocol: 'https',
+        hostname: 'github.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },

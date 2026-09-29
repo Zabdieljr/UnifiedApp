@@ -2,6 +2,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useUser } from '@/firebase';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -47,6 +48,7 @@ export function AddUserDialog() {
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { user } = useUser();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -62,7 +64,9 @@ export function AddUserDialog() {
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await createUserAction(values);
+      const idToken = await user?.getIdToken();
+      if (!idToken) throw new Error('Not signed in.');
+      const result = await createUserAction({ ...values, idToken });
       if (result.error) {
         setError(result.error);
       } else {

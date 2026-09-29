@@ -146,5 +146,5 @@ const adminRtdb: Database = new Proxy({} as Database, {
 });
 
 export { adminAuth, adminDb, adminStorage, adminRtdb };
-export { getAdminAuth, getAdminDb, getAdminStorage, getAdminRtdb };
+export { initializeAdmin as getAdminApp, getAdminAuth, getAdminDb, getAdminStorage, getAdminRtdb };
 export default { adminAuth, adminDb, adminStorage, adminRtdb };

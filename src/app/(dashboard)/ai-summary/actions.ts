@@ -3,6 +3,7 @@
 
 import { summarizeFeedFlow } from '@/ai/flows/summarize-feed-flow';
 import admin, { isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
+import type { Query } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { Post } from '@/components/community/post-card';
 
@@ -24,7 +25,7 @@ async function getPostsForTopic(topicId: string): Promise<Post[]> {
     throw new Error('Firebase not initialized.');
   }
   const db = admin.firestore();
-  let query: admin.firestore.Query = db.collection('posts');
+  let query: Query = db.collection('posts');
 
   if (topicId !== 'all') {
     // This query finds posts where the topicId is in the hierarchical path.
