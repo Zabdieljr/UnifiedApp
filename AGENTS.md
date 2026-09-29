@@ -180,6 +180,9 @@ it in the PR, and add a specific manual test for it.
   Use `require-auth.ts`.
 - `consultations` is defined twice in `firestore.rules` (the second definition wins).
 - Windows dev machine: use forward-slash paths in scripts and expect CRLF line endings.
+- Local dev returns 500s with a Turbopack panic (`0xc0000142`, "Another next dev server is already
+  running"): a stale `next dev` still holds port 3000. Kill only the PID listening on :3000,
+  delete `.next/dev`, and restart. Don't mass-kill `node.exe` (VS Code and Claude run on Node).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
