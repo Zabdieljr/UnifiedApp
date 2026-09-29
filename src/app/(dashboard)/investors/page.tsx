@@ -49,6 +49,7 @@ import {
     type InvestorBroadcast,
     type AppRelease,
 } from '@/app/actions/investor-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // ─── Static fallbacks ─────────────────────────────────────────────────────────
 
@@ -935,10 +936,10 @@ function InvestorsContent() {
 
         const fetchAll = async () => {
             const [profileRes, settingsRes, broadcastsRes, releasesRes] = await Promise.all([
-                getInvestorProfileAction(user.uid),
-                getHubSettingsAction(),
-                getBroadcastsAction(),
-                getAppReleasesAction(),
+                getInvestorProfileAction(await getIdTokenOrThrow(), user.uid),
+                getHubSettingsAction(await getIdTokenOrThrow()),
+                getBroadcastsAction(await getIdTokenOrThrow()),
+                getAppReleasesAction(await getIdTokenOrThrow()),
             ]);
 
             setProfile(profileRes.profile

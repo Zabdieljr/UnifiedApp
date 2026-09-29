@@ -1,6 +1,7 @@
 'use server';
 
 import { adminDb } from '@/firebase/admin';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export type SearchCategory = 'all' | 'users' | 'posts' | 'courses' | 'streams' | 'products' | 'pages';
 
@@ -15,7 +16,9 @@ export interface SearchResult {
     badge?: string;
 }
 
-export async function globalSearchAction(query: string): Promise<{ results: SearchResult[] }> {
+export async function globalSearchAction(idToken: string, query: string): Promise<{ results: SearchResult[] }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { results: [] };
     if (!query || query.trim().length === 0) {
         return { results: [] };
     }

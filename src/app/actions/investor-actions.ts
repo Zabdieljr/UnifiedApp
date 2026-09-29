@@ -3,6 +3,7 @@
 import { adminDb } from '@/firebase/admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 // ─── Shared Types ─────────────────────────────────────────────────────────────
 
@@ -79,7 +80,9 @@ export interface InvestorBroadcast {
 
 // ─── Investor User List ────────────────────────────────────────────────────────
 
-export async function getInvestorListAction(): Promise<{ investors?: InvestorUser[]; error?: string }> {
+export async function getInvestorListAction(idToken: string): Promise<{ investors?: InvestorUser[]; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'view');
+    if ('error' in caller) return { error: caller.error };
     try {
         // Get all users with Investor role from Firestore
         const usersSnap = await adminDb.collection('users').where('role', '==', 'Investor').get();
@@ -109,7 +112,13 @@ export async function getInvestorListAction(): Promise<{ investors?: InvestorUse
 
 // ─── Investor Profile ──────────────────────────────────────────────────────────
 
-export async function getInvestorProfileAction(userId: string): Promise<{ profile?: InvestorProfile; error?: string }> {
+export async function getInvestorProfileAction(idToken: string, userId: string): Promise<{ profile?: InvestorProfile; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    if (caller.uid !== userId) {
+        const staff = await requirePermission(idToken, 'Billing', 'view');
+        if ('error' in staff) return { error: staff.error };
+    }
     try {
         const snap = await adminDb.collection('investorProfiles').doc(userId).get();
         if (!snap.exists) {
@@ -137,9 +146,12 @@ export async function getInvestorProfileAction(userId: string): Promise<{ profil
 // ─── Payment Management ────────────────────────────────────────────────────────
 
 export async function savePaymentAction(
+    idToken: string,
     userId: string,
     payment: InvestorPayment
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         const ref = adminDb.collection('investorProfiles').doc(userId);
         const snap = await ref.get();
@@ -182,9 +194,12 @@ export async function savePaymentAction(
 }
 
 export async function deletePaymentAction(
+    idToken: string,
     userId: string,
     paymentId: string
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         const ref = adminDb.collection('investorProfiles').doc(userId);
         const snap = await ref.get();
@@ -207,9 +222,12 @@ export async function deletePaymentAction(
 }
 
 export async function updateInvestorMetaAction(
+    idToken: string,
     userId: string,
     meta: Partial<Pick<InvestorProfile, 'investorName' | 'shareValueCOP' | 'investmentStartDate' | 'certificateNumber' | 'buyerNIT' | 'notarizedDocumentURL'>>
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('investorProfiles').doc(userId).set(meta, { merge: true });
         revalidatePath('/investors');
@@ -222,7 +240,9 @@ export async function updateInvestorMetaAction(
 
 // ─── Global Hub Settings ───────────────────────────────────────────────────────
 
-export async function getHubSettingsAction(): Promise<{ settings?: HubSettings; error?: string }> {
+export async function getHubSettingsAction(idToken: string): Promise<{ settings?: HubSettings; error?: string }> {
+    const caller = await requirePermission(idToken, 'InvestorsHub', 'view');
+    if ('error' in caller) return { error: caller.error };
     try {
         const snap = await adminDb.collection('settings').doc('investors_hub').get();
         if (!snap.exists) return { settings: undefined };
@@ -251,8 +271,11 @@ export async function getHubSettingsAction(): Promise<{ settings?: HubSettings; 
 }
 
 export async function saveProjectPhasesAction(
+    idToken: string,
     phases: ProjectPhase[]
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('settings').doc('investors_hub').set(
             { projectPhases: phases, updatedAt: FieldValue.serverTimestamp() },
@@ -267,8 +290,11 @@ export async function saveProjectPhasesAction(
 }
 
 export async function saveTermsAction(
+    idToken: string,
     terms: InvestmentTerm[]
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('settings').doc('investors_hub').set(
             { terms, updatedAt: FieldValue.serverTimestamp() },
@@ -285,8 +311,11 @@ export async function saveTermsAction(
 // ─── Cap Table ────────────────────────────────────────────────────────────────
 
 export async function saveHubCapAction(
+    idToken: string,
     authorizedShares: number
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('settings').doc('investors_hub').set(
             { authorizedShares, updatedAt: FieldValue.serverTimestamp() },
@@ -302,8 +331,11 @@ export async function saveHubCapAction(
 // ─── Certificate Global Settings ─────────────────────────────────────────────
 
 export async function saveCertificateSettingsAction(
+    idToken: string,
     settings: Pick<HubSettings, 'companyName' | 'companyNIT' | 'companyTagline' | 'certificateBodyText' | 'representativeName' | 'representativeTitle' | 'representativeCC' | 'secretaryName' | 'secretaryCC'>
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('settings').doc('investors_hub').set(
             { ...settings, updatedAt: FieldValue.serverTimestamp() },
@@ -331,7 +363,9 @@ export interface AppRelease {
     isLatest: boolean;
 }
 
-export async function getAppReleasesAction(): Promise<{ releases?: AppRelease[]; error?: string }> {
+export async function getAppReleasesAction(idToken: string): Promise<{ releases?: AppRelease[]; error?: string }> {
+    const caller = await requirePermission(idToken, 'InvestorsHub', 'view');
+    if ('error' in caller) return { error: caller.error };
     try {
         const snap = await adminDb
             .collection('appReleases')
@@ -362,8 +396,11 @@ export async function getAppReleasesAction(): Promise<{ releases?: AppRelease[];
 }
 
 export async function saveAppReleaseAction(
+    idToken: string,
     release: Omit<AppRelease, 'id'> & { id?: string }
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         const ref = release.id
             ? adminDb.collection('appReleases').doc(release.id)
@@ -400,7 +437,9 @@ export async function saveAppReleaseAction(
     }
 }
 
-export async function deleteAppReleaseAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteAppReleaseAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('appReleases').doc(id).delete();
         revalidatePath('/investors');
@@ -413,7 +452,9 @@ export async function deleteAppReleaseAction(id: string): Promise<{ success?: bo
 
 // ─── Investor Broadcasts ──────────────────────────────────────────────────────
 
-export async function getBroadcastsAction(): Promise<{ broadcasts?: InvestorBroadcast[]; error?: string }> {
+export async function getBroadcastsAction(idToken: string): Promise<{ broadcasts?: InvestorBroadcast[]; error?: string }> {
+    const caller = await requirePermission(idToken, 'InvestorsHub', 'view');
+    if ('error' in caller) return { error: caller.error };
     try {
         const snap = await adminDb
             .collection('investorBroadcasts')
@@ -441,8 +482,11 @@ export async function getBroadcastsAction(): Promise<{ broadcasts?: InvestorBroa
 }
 
 export async function saveBroadcastAction(
+    idToken: string,
     broadcast: Omit<InvestorBroadcast, 'publishedAt'> & { publishedAt?: string }
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         const ref = broadcast.id
             ? adminDb.collection('investorBroadcasts').doc(broadcast.id)
@@ -467,8 +511,11 @@ export async function saveBroadcastAction(
 }
 
 export async function deleteBroadcastAction(
+    idToken: string,
     id: string
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Billing', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         await adminDb.collection('investorBroadcasts').doc(id).delete();
         revalidatePath('/investors');

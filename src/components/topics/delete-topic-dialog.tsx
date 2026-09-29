@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deleteTopicAction } from '@/app/actions/topic-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteTopicDialogProps {
   topicId: string;
@@ -34,7 +35,7 @@ export function DeleteTopicDialog({ topicId, topicTitle }: DeleteTopicDialogProp
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteTopicAction(topicId);
+      const result = await deleteTopicAction(await getIdTokenOrThrow(), topicId);
       if (result.error) {
         setError(result.error);
       } else {

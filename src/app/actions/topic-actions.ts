@@ -8,6 +8,7 @@ import { format } from 'date-fns';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import type { SubTopic } from './subtopic-actions';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export interface SubTopicWithChildren extends SubTopic {
     children: SubTopicWithChildren[];
@@ -199,7 +200,9 @@ async function uploadImageAndGetUrl(coverImage: File | undefined): Promise<strin
 }
 
 
-export async function createTopicAction(formData: FormData) {
+export async function createTopicAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -261,7 +264,9 @@ export async function createTopicAction(formData: FormData) {
 }
 
 
-export async function updateTopicAction(id: string, formData: FormData) {
+export async function updateTopicAction(idToken: string, id: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -321,7 +326,9 @@ export async function updateTopicAction(id: string, formData: FormData) {
     }
 }
 
-export async function deleteTopicAction(id: string) {
+export async function deleteTopicAction(idToken: string, id: string) {
+    const caller = await requirePermission(idToken, 'Topics', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -338,9 +345,12 @@ export async function deleteTopicAction(id: string) {
 }
 
 export async function updateTopicStatusAction(
+    idToken: string,
     id: string,
     status: 'Published' | 'Draft'
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -366,10 +376,13 @@ export async function updateTopicStatusAction(
 
 
 export async function cloneTopicAction(
+    idToken: string,
     originalTopicId: string,
     contentId?: string,
     includeSubtopics: boolean = true
 ): Promise<{ success?: boolean; newTopicId?: string; error?: string }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) return { error: 'Firebase not initialized.' };
 
     try {
@@ -483,7 +496,9 @@ async function cloneAllSubtopics(
 }
 
 // Link a cloned topic to a content item (called after content is saved)
-export async function linkClonedTopicToContentAction(topicId: string, contentId: string) {
+export async function linkClonedTopicToContentAction(idToken: string, topicId: string, contentId: string) {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) return { error: 'Firebase not initialized.' };
 
     try {
@@ -512,7 +527,9 @@ export async function linkClonedTopicToContentAction(topicId: string, contentId:
     }
 }
 
-export async function syncAllTopicsToContentAction() {
+export async function syncAllTopicsToContentAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) return { error: 'Firebase not initialized.' };
     try {
         const db = admin.firestore();

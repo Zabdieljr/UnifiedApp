@@ -123,7 +123,7 @@ export function EditConsultationDialog({ consultation }: EditConsultationDialogP
     const finalAdvisorId = values.advisorId === 'unassigned' ? '' : values.advisorId;
 
     try {
-      const result = await updateConsultationAction({
+      const result = await updateConsultationAction(await getIdTokenOrThrow(), {
         ...values,
         advisorId: finalAdvisorId,
         assigned: selectedAdvisor ? selectedAdvisor.name : '',

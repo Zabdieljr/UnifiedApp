@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Search result types
 type SearchCategory = 'all' | 'users' | 'posts' | 'courses' | 'streams' | 'products' | 'pages';
@@ -277,7 +278,7 @@ export function CommandPalette() {
             try {
                 // Import dynamically if needed or just use the imported action
                 const { globalSearchAction } = await import('@/app/actions/search-actions');
-                const { results: searchResults } = await globalSearchAction(query);
+                const { results: searchResults } = await globalSearchAction(await getIdTokenOrThrow(), query);
 
                 // Filter by category if needed (client side for now, or move to server)
                 const filtered = category === 'all'

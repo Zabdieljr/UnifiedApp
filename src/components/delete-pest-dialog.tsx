@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deletePestAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeletePestDialogProps {
   pestId: string;
@@ -35,7 +36,7 @@ export function DeletePestDialog({ pestId, pestName, onPestDeleted }: DeletePest
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deletePestAction(pestId);
+      const result = await deletePestAction(await getIdTokenOrThrow(), pestId);
       if (result.error) {
         setError(result.error);
       } else {

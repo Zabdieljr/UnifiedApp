@@ -33,6 +33,7 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { updateSponsorStatusAction } from '@/app/actions';
 import { Badge } from '@/components/ui/badge';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const SponsorStatusToggle = ({ sponsor }: { sponsor: Sponsor }) => {
     const { toast } = useToast();
@@ -40,7 +41,7 @@ const SponsorStatusToggle = ({ sponsor }: { sponsor: Sponsor }) => {
 
     const handleToggle = async (newStatus: 'Active' | 'Inactive') => {
         setIsToggling(true);
-        const result = await updateSponsorStatusAction(sponsor.id, newStatus);
+        const result = await updateSponsorStatusAction(await getIdTokenOrThrow(), sponsor.id, newStatus);
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         } else {

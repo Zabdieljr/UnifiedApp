@@ -9,6 +9,7 @@ import { Loader2, AlertTriangle, BookText } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export function SeedTopicCategoriesButton() {
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +21,7 @@ export function SeedTopicCategoriesButton() {
     setIsSeeding(true);
     setError(null);
     try {
-      const result = await seedTopicCategoriesAction();
+      const result = await seedTopicCategoriesAction(await getIdTokenOrThrow());
       if (result.error) {
         setError(result.error);
       } else {

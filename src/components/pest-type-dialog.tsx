@@ -31,6 +31,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { createOrUpdatePestTypeAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { PestType } from '@/app/(dashboard)/pests/types/page';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   id: z.string().optional(),
@@ -62,7 +63,7 @@ export function PestTypeDialog({ pestType }: PestTypeDialogProps) {
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await createOrUpdatePestTypeAction(values);
+      const result = await createOrUpdatePestTypeAction(await getIdTokenOrThrow(), values);
       if (result.error) {
         setError(result.error);
       } else {

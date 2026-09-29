@@ -35,6 +35,7 @@ import {
     ContentCategory,
     ContentType
 } from '@/app/actions/content-meta-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   id: z.string().optional(),
@@ -70,7 +71,7 @@ export function ContentMetaDialog({ type, item }: ContentMetaDialogProps) {
     setError(null);
     try {
       const action = type === 'category' ? createOrUpdateContentCategoryAction : createOrUpdateContentTypeAction;
-      const result = await action(values);
+      const result = await action(await getIdTokenOrThrow(), values);
        if (result.error) {
         setError(result.error);
       } else {

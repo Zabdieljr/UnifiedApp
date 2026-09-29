@@ -18,6 +18,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { PestType } from "@/app/(dashboard)/pests/types/page";
 import { X } from "lucide-react";
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
     scientificName: z.string().min(1, "Scientific name is required."),
@@ -81,7 +82,7 @@ export function CreatePestForm({ pestTypes }: CreatePestFormProps) {
                 }
             }
 
-            const result = await createPestAction(formData);
+            const result = await createPestAction(await getIdTokenOrThrow(), formData);
             if (result.error) {
                 setError(result.error);
             } else {

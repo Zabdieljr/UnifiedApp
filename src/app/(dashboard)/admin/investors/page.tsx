@@ -73,6 +73,7 @@ import {
     type AppRelease,
 } from '@/app/actions/investor-actions';
 import { assignRoleAction } from '@/app/actions/role-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // ─── Static fallback phases (same as investors/page.tsx) ──────────────────────
 
@@ -160,7 +161,7 @@ function AccountingTab() {
     });
 
     useEffect(() => {
-        getInvestorListAction().then(res => {
+        getIdTokenOrThrow().then(t => getInvestorListAction(t)).then(res => {
             if (res.investors) setInvestors(res.investors);
         });
     }, []);
@@ -168,7 +169,7 @@ function AccountingTab() {
     useEffect(() => {
         if (!selectedId) { setProfile(null); setCertMeta(null); return; }
         setIsLoading(true);
-        getInvestorProfileAction(selectedId).then(res => {
+        getIdTokenOrThrow().then(t => getInvestorProfileAction(t, selectedId)).then(res => {
             if (res.profile) {
                 setProfile(res.profile);
                 setCertMeta({
@@ -187,13 +188,13 @@ function AccountingTab() {
     const handleSaveMeta = async () => {
         if (!selectedId || !certMeta) return;
         setIsSavingMeta(true);
-        const res = await updateInvestorMetaAction(selectedId, certMeta);
+        const res = await updateInvestorMetaAction(await getIdTokenOrThrow(), selectedId, certMeta);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
             toast({ title: 'Certificate details saved' });
             // Refresh so shares count stays in sync
-            const profileRes = await getInvestorProfileAction(selectedId);
+            const profileRes = await getInvestorProfileAction(await getIdTokenOrThrow(), selectedId);
             if (profileRes.profile) setProfile(profileRes.profile);
         }
         setIsSavingMeta(false);
@@ -218,14 +219,14 @@ function AccountingTab() {
         }
         setIsSaving(true);
         const payment: InvestorPayment = { id: editingPayment?.id ?? genId(), ...form };
-        const res = await savePaymentAction(selectedId, payment);
+        const res = await savePaymentAction(await getIdTokenOrThrow(), selectedId, payment);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
             toast({ title: editingPayment ? 'Payment updated' : 'Payment recorded', description: `${formatCOP(form.amountCOP)} · ${form.shares} share(s)` });
             setShowForm(false);
             // Refresh profile
-            const profileRes = await getInvestorProfileAction(selectedId);
+            const profileRes = await getInvestorProfileAction(await getIdTokenOrThrow(), selectedId);
             if (profileRes.profile) setProfile(profileRes.profile);
         }
         setIsSaving(false);
@@ -234,12 +235,12 @@ function AccountingTab() {
     const handleDelete = async (paymentId: string) => {
         if (!selectedId) return;
         setIsSaving(true);
-        const res = await deletePaymentAction(selectedId, paymentId);
+        const res = await deletePaymentAction(await getIdTokenOrThrow(), selectedId, paymentId);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
             toast({ title: 'Payment deleted' });
-            const profileRes = await getInvestorProfileAction(selectedId);
+            const profileRes = await getInvestorProfileAction(await getIdTokenOrThrow(), selectedId);
             if (profileRes.profile) setProfile(profileRes.profile);
         }
         setIsSaving(false);
@@ -485,7 +486,7 @@ function ProjectStatusTab() {
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
-        getHubSettingsAction().then(res => {
+        getIdTokenOrThrow().then(t => getHubSettingsAction(t)).then(res => {
             setPhases(res.settings?.projectPhases?.length ? res.settings.projectPhases : DEFAULT_PHASES);
             setIsLoading(false);
         });
@@ -497,7 +498,7 @@ function ProjectStatusTab() {
 
     const handleSave = async () => {
         setIsSaving(true);
-        const res = await saveProjectPhasesAction(phases);
+        const res = await saveProjectPhasesAction(await getIdTokenOrThrow(), phases);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Save failed', description: res.error });
         } else {
@@ -576,7 +577,7 @@ function TermsCMSTab() {
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
-        getHubSettingsAction().then(res => {
+        getIdTokenOrThrow().then(t => getHubSettingsAction(t)).then(res => {
             setTerms(res.settings?.terms?.length ? res.settings.terms : DEFAULT_TERMS);
             setIsLoading(false);
         });
@@ -601,7 +602,7 @@ function TermsCMSTab() {
             return;
         }
         setIsSaving(true);
-        const res = await saveTermsAction(terms);
+        const res = await saveTermsAction(await getIdTokenOrThrow(), terms);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Save failed', description: res.error });
         } else {
@@ -671,7 +672,7 @@ function RoleAssignmentTab() {
 
     const refresh = useCallback(() => {
         setIsLoading(true);
-        getInvestorListAction().then(res => {
+        getIdTokenOrThrow().then(t => getInvestorListAction(t)).then(res => {
             setInvestors(res.investors ?? []);
             setIsLoading(false);
         });
@@ -749,7 +750,7 @@ function BroadcastsCMSTab() {
 
     const refresh = useCallback(() => {
         setIsLoading(true);
-        getBroadcastsAction().then(res => {
+        getIdTokenOrThrow().then(t => getBroadcastsAction(t)).then(res => {
             setBroadcasts(res.broadcasts ?? []);
             setIsLoading(false);
         });
@@ -775,7 +776,7 @@ function BroadcastsCMSTab() {
             return;
         }
         setIsSaving(true);
-        const res = await saveBroadcastAction({ ...form, publishedAt: editing?.publishedAt });
+        const res = await saveBroadcastAction(await getIdTokenOrThrow(), { ...form, publishedAt: editing?.publishedAt });
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -788,7 +789,7 @@ function BroadcastsCMSTab() {
 
     const handleDelete = async (id: string) => {
         setIsSaving(true);
-        const res = await deleteBroadcastAction(id);
+        const res = await deleteBroadcastAction(await getIdTokenOrThrow(), id);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -912,7 +913,7 @@ function CapTableTab() {
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
-        Promise.all([getInvestorListAction(), getHubSettingsAction()]).then(([invRes, settingsRes]) => {
+        Promise.all([getIdTokenOrThrow().then(t => getInvestorListAction(t)), getIdTokenOrThrow().then(t => getHubSettingsAction(t))]).then(([invRes, settingsRes]) => {
             setInvestors(invRes.investors ?? []);
             if (settingsRes.settings?.authorizedShares) {
                 setAuthorizedShares(settingsRes.settings.authorizedShares);
@@ -923,7 +924,7 @@ function CapTableTab() {
 
     const handleSaveCap = async () => {
         setIsSaving(true);
-        const res = await saveHubCapAction(authorizedShares);
+        const res = await saveHubCapAction(await getIdTokenOrThrow(), authorizedShares);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -1070,7 +1071,7 @@ function AppReleasesTab() {
     const [expandedId, setExpandedId] = useState<string | null>(null);
 
     const loadReleases = useCallback(async () => {
-        const res = await getAppReleasesAction();
+        const res = await getAppReleasesAction(await getIdTokenOrThrow());
         if (res.releases) setReleases(res.releases);
         setIsLoading(false);
     }, []);
@@ -1084,7 +1085,7 @@ function AppReleasesTab() {
             return;
         }
         setIsSaving(true);
-        const res = await saveAppReleaseAction(editing);
+        const res = await saveAppReleaseAction(await getIdTokenOrThrow(), editing);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -1096,7 +1097,7 @@ function AppReleasesTab() {
     };
 
     const handleDelete = async (id: string) => {
-        const res = await deleteAppReleaseAction(id);
+        const res = await deleteAppReleaseAction(await getIdTokenOrThrow(), id);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -1375,7 +1376,7 @@ function CertificateSettingsTab() {
     });
 
     useEffect(() => {
-        getHubSettingsAction().then(res => {
+        getIdTokenOrThrow().then(t => getHubSettingsAction(t)).then(res => {
             if (res.settings) {
                 setSettings({
                     companyName:         res.settings.companyName         ?? '',
@@ -1417,7 +1418,7 @@ function CertificateSettingsTab() {
 
     const handleSave = async () => {
         setIsSaving(true);
-        const res = await saveCertificateSettingsAction(settings);
+        const res = await saveCertificateSettingsAction(await getIdTokenOrThrow(), settings);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {

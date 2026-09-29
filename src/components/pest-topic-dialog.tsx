@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { createOrUpdatePestTopicAction, PestTopic } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
     name: z.string().min(1, "Name is required."),
@@ -77,7 +78,7 @@ export function PestTopicDialog({ topic, onSaved }: PestTopicDialogProps) {
                 formData.append('image', fileInput.files[0]);
             }
 
-            const result = await createOrUpdatePestTopicAction(formData);
+            const result = await createOrUpdatePestTopicAction(await getIdTokenOrThrow(), formData);
 
             if (result.error) {
                 setError(result.error);

@@ -4,6 +4,7 @@ import admin, { adminDb, isFirebaseAdminInitialized, adminStorage } from '@/lib/
 import { format } from 'date-fns';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 // ============================================================================
 // Pest Interface
@@ -141,9 +142,12 @@ export async function getPestsForContentAction(contentId?: string): Promise<{
 // ============================================================================
 
 export async function clonePestAction(
+    idToken: string,
     originalPestId: string,
     contentId?: string
 ): Promise<{ success?: boolean; newPestId?: string; error?: string }> {
+    const caller = await requirePermission(idToken, 'Pests', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -186,9 +190,12 @@ export async function clonePestAction(
 // ============================================================================
 
 export async function linkPestToContentAction(
+    idToken: string,
     pestId: string,
     contentId: string
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Pests', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }

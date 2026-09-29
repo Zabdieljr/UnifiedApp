@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, AlertTriangle, Database } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export function SeedButton() {
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +19,7 @@ export function SeedButton() {
     setIsSeeding(true);
     setError(null);
     try {
-      const result = await seedContentAction();
+      const result = await seedContentAction(await getIdTokenOrThrow());
       if (result.error) {
         setError(result.error);
       } else {

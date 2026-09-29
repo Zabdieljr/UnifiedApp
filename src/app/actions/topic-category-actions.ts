@@ -4,6 +4,7 @@
 import admin, { isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export interface TopicCategory {
   id: string;
@@ -42,7 +43,9 @@ const topicCategorySchema = z.object({
   description: z.string().optional(),
 });
 
-export async function createOrUpdateTopicCategoryAction(values: z.infer<typeof topicCategorySchema>) {
+export async function createOrUpdateTopicCategoryAction(idToken: string, values: z.infer<typeof topicCategorySchema>) {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = topicCategorySchema.safeParse(values);
 
     if (!validatedFields.success) {
@@ -67,7 +70,9 @@ export async function createOrUpdateTopicCategoryAction(values: z.infer<typeof t
     }
 }
 
-export async function deleteTopicCategoryAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteTopicCategoryAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Topics', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) {
         return { error: 'Category ID is required.' };
     }
@@ -84,7 +89,9 @@ export async function deleteTopicCategoryAction(id: string): Promise<{ success?:
 }
 
 
-export async function seedTopicCategoriesAction() {
+export async function seedTopicCategoriesAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const db = admin.firestore();
     const batch = db.batch();
 

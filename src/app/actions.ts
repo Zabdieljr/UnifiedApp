@@ -5,7 +5,6 @@ import { z } from 'zod';
 import admin, { adminAuth, adminDb, adminStorage, isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
 import { createNotificationAction } from '@/lib/notifications/create-notification';
-import { requirePermission } from '@/lib/security/require-auth';
 
 // import { Pest } from '@/app/(dashboard)/pests/page'; // Removed circular dependency
 export interface Pest {
@@ -57,6 +56,7 @@ import { identifyPest, IdentifyPestInputSchema } from '@/ai/flows/identify-pest'
 
 
 import { IdentifyPestOutput } from '@/ai/flows/identify-pest';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export type PestIdState = {
     result?: IdentifyPestOutput;
@@ -279,7 +279,9 @@ const createAdvisorSchema = z.object({
     sponsors: z.string().optional(),
 });
 
-export async function createAdvisorAction(values: z.infer<typeof createAdvisorSchema>) {
+export async function createAdvisorAction(idToken: string, values: z.infer<typeof createAdvisorSchema>) {
+    const caller = await requirePermission(idToken, 'Advisors', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = createAdvisorSchema.safeParse(values);
 
     if (!validatedFields.success) {
@@ -319,7 +321,14 @@ const createConsultationSchema = z.object({
     advisorId: z.string().optional(),
 });
 
-export async function createConsultationAction(values: z.infer<typeof createConsultationSchema>) {
+export async function createConsultationAction(idToken: string, values: z.infer<typeof createConsultationSchema>) {
+    // SECURITY: members create consultations for themselves; staff (CRM edit) may create for others
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    if (values?.userId !== caller.uid) {
+        const staff = await requirePermission(idToken, 'CRM', 'edit');
+        if ('error' in staff) return { error: staff.error };
+    }
     const validatedFields = createConsultationSchema.safeParse(values);
 
     if (!validatedFields.success) {
@@ -401,7 +410,9 @@ export async function getAllContentsAction(): Promise<{ contents?: Content[]; er
     }
 }
 
-export async function createContentAction(formData: FormData) {
+export async function createContentAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Contents', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const rawData: any = {};
     const pests: string[] = [];
     const topicIds: string[] = [];
@@ -455,7 +466,9 @@ export async function createContentAction(formData: FormData) {
     }
 }
 
-export async function updateContentAction(id: string, formData: FormData) {
+export async function updateContentAction(idToken: string, id: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Contents', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const rawData: any = {};
     const pests: string[] = [];
     const topicIds: string[] = [];
@@ -618,77 +631,8 @@ export async function updateUserThemeAction(values: z.infer<typeof updateUserThe
 }
 
 
-interface DiagnosticCheck {
-    name: string;
-    success: boolean;
-    details?: any;
-}
+// Storage diagnostics moved to '@/lib/storage/diagnostics' (server-only).
 
-interface StorageDiagnosticsResult {
-    checks: DiagnosticCheck[];
-    files: any[] | null;
-    error: string | null;
-    errorCode?: string | null;
-}
-
-export async function getStorageDiagnosticsAction(): Promise<StorageDiagnosticsResult> {
-    const checks: DiagnosticCheck[] = [];
-
-    if (!isFirebaseAdminInitialized) {
-        return { checks, files: null, error: 'Firebase Admin SDK is not initialized on the server.', errorCode: 'SDK_INIT_FAILED' };
-    }
-    checks.push({ name: 'Firebase Admin SDK Initialized', success: true });
-
-    const bucketName = process.env.FIREBASE_STORAGE_BUCKET;
-    if (!bucketName) {
-        checks.push({ name: 'Storage Bucket Configured', success: false, details: { bucketName: 'Not Set' } });
-        return { checks, files: null, error: 'FIREBASE_STORAGE_BUCKET environment variable is not set.', errorCode: 'ENV_VAR_MISSING' };
-    }
-    checks.push({ name: 'Storage Bucket Configured', success: true, details: { bucketName } });
-
-    try {
-        const [exists] = await adminStorage.exists();
-        checks.push({ name: 'Bucket Accessibility', success: exists, details: { bucketName } });
-        if (!exists) {
-            return {
-                checks,
-                files: null,
-                error: "The configured storage bucket does not exist or is not accessible.",
-                errorCode: 'BUCKET_NOT_FOUND',
-            };
-        }
-
-        const [files] = await adminStorage.getFiles({ maxResults: 10, autoPaginate: false });
-
-        const fileDetails = await Promise.all(
-            files.map(async (file: any) => {
-                const [metadata] = await file.getMetadata();
-                const [signedUrl] = await file.getSignedUrl({
-                    action: 'read',
-                    expires: '03-09-2491',
-                });
-                return {
-                    name: file.name,
-                    size: metadata.size,
-                    updated: metadata.updated,
-                    url: signedUrl,
-                    contentType: metadata.contentType,
-                };
-            })
-        );
-        return { checks, files: fileDetails, error: null };
-
-    } catch (error: any) {
-        console.error('Error during storage diagnostics:', error);
-        checks.push({ name: 'Bucket Accessibility', success: false, details: { errorMessage: error.message } });
-        return {
-            checks,
-            files: null,
-            error: `Failed to diagnose storage: ${error.message}`,
-            errorCode: 'DIAGNOSTIC_FAILED'
-        };
-    }
-}
 
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -702,6 +646,8 @@ const fileUploadSchema = z.object({
 });
 
 export async function uploadTestFileAction(prevState: { error?: string; success?: boolean; message?: string; }, formData: FormData) {
+    const caller = await requireRole(formData.get('idToken') as string, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = fileUploadSchema.safeParse({
         file: formData.get('file'),
     });
@@ -732,7 +678,9 @@ export async function uploadTestFileAction(prevState: { error?: string; success?
 }
 
 
-export async function deleteStorageFileAction(filePath: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteStorageFileAction(idToken: string, filePath: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Media', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!filePath) {
         return { error: 'File path is required.' };
     }
@@ -759,6 +707,8 @@ const replaceFileSchema = z.object({
 });
 
 export async function replaceStorageFileAction(prevState: any, formData: FormData): Promise<{ success?: boolean; error?: string; message?: string }> {
+    const caller = await requirePermission(formData.get('idToken') as string, 'Media', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = replaceFileSchema.safeParse({
         filePath: formData.get('filePath'),
         file: formData.get('file'),
@@ -796,7 +746,9 @@ const createSponsorSchema = z.object({
     logo: z.any().optional(),
 });
 
-export async function createSponsorAction(formData: FormData) {
+export async function createSponsorAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Sponsors', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = createSponsorSchema.safeParse({
         name: formData.get('name'),
         website: formData.get('website'),
@@ -842,7 +794,9 @@ const updateSponsorSchema = z.object({
     existingLogoUrl: z.string().url().optional().or(z.literal('')),
 });
 
-export async function updateSponsorAction(formData: FormData) {
+export async function updateSponsorAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Sponsors', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = updateSponsorSchema.safeParse({
         id: formData.get('id'),
         name: formData.get('name'),
@@ -878,7 +832,9 @@ export async function updateSponsorAction(formData: FormData) {
     }
 }
 
-export async function deleteSponsorAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteSponsorAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Sponsors', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) {
         return { error: 'Sponsor ID is required.' };
     }
@@ -893,7 +849,9 @@ export async function deleteSponsorAction(id: string): Promise<{ success?: boole
     }
 }
 
-export async function updateSponsorStatusAction(id: string, status: 'Active' | 'Inactive'): Promise<{ success?: boolean; error?: string }> {
+export async function updateSponsorStatusAction(idToken: string, id: string, status: 'Active' | 'Inactive'): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Sponsors', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!id || !status) {
         return { error: 'Sponsor ID and status are required.' };
     }
@@ -912,7 +870,9 @@ export async function updateSponsorStatusAction(id: string, status: 'Active' | '
 }
 
 
-export async function seedContentAction() {
+export async function seedContentAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const batch = adminDb.batch();
 
     const sampleContent = [
@@ -1001,7 +961,9 @@ export async function getAllPestsAction(): Promise<{ pests?: Pest[]; error?: str
     }
 }
 
-export async function seedPestsAction() {
+export async function seedPestsAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const batch = adminDb.batch();
 
     const samplePests = [
@@ -1077,7 +1039,9 @@ const pestTypeSchema = z.object({
     description: z.string().optional(),
 });
 
-export async function createOrUpdatePestTypeAction(values: z.infer<typeof pestTypeSchema>) {
+export async function createOrUpdatePestTypeAction(idToken: string, values: z.infer<typeof pestTypeSchema>) {
+    const caller = await requirePermission(idToken, 'Pests', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = pestTypeSchema.safeParse(values);
 
     if (!validatedFields.success) {
@@ -1102,7 +1066,9 @@ export async function createOrUpdatePestTypeAction(values: z.infer<typeof pestTy
     }
 }
 
-export async function deletePestTypeAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deletePestTypeAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Pests', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) {
         return { error: 'Pest Type ID is required.' };
     }
@@ -1118,7 +1084,9 @@ export async function deletePestTypeAction(id: string): Promise<{ success?: bool
 }
 
 
-export async function seedPestTypesAction() {
+export async function seedPestTypesAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const batch = adminDb.batch();
 
     const samplePestTypes = [
@@ -1165,6 +1133,9 @@ export interface MoonAPIResponse {
 }
 
 export async function getMoonPhaseAction(idToken?: string): Promise<{ data?: MoonAPIResponse; error?: string }> {
+    // SECURITY: paid external API (RapidAPI); signed-in users only
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
     const apiKey = process.env.X_RAPIDAPI_KEY;
     const apiHost = 'moon-phase.p.rapidapi.com';
 
@@ -1222,7 +1193,9 @@ export async function getMoonPhaseAction(idToken?: string): Promise<{ data?: Moo
     }
 }
 
-export async function deleteContentAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deleteContentAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Contents', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) {
         return { error: 'Content ID is required.' };
     }
@@ -1249,7 +1222,9 @@ const updateConsultationSchema = z.object({
     advisorId: z.string().optional(),
 });
 
-export async function updateConsultationAction(values: z.infer<typeof updateConsultationSchema>) {
+export async function updateConsultationAction(idToken: string, values: z.infer<typeof updateConsultationSchema>) {
+    const caller = await requirePermission(idToken, 'CRM', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = updateConsultationSchema.safeParse(values);
 
     if (!validatedFields.success) {
@@ -1275,7 +1250,7 @@ export async function updateConsultationAction(values: z.infer<typeof updateCons
         if (consultationData.advisorId && oldData?.advisorId !== consultationData.advisorId) {
             if (consultationData.userId) {
                 const summary = `Advisor "${consultationData.assigned}" was assigned to consultation: "${consultationData.question.substring(0, 50)}...".`;
-                await createInteractionAction({ userId: consultationData.userId, type: 'Note', summary });
+                await createInteractionAction(idToken, { userId: consultationData.userId, type: 'Note', summary });
             }
         }
 
@@ -1327,7 +1302,9 @@ export async function getAllTopicsWithSubtopicsAction(): Promise<{ topics?: (Top
 }
 
 
-export async function updatePestAction(formData: FormData) {
+export async function updatePestAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Pests', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const id = formData.get('id') as string;
     const scientificName = formData.get('scientificName') as string;
     const description = formData.get('description') as string;
@@ -1415,7 +1392,9 @@ export async function updatePestAction(formData: FormData) {
     }
 }
 
-export async function deletePestAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deletePestAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Pests', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) {
         return { error: 'Pest ID is required.' };
     }
@@ -1436,7 +1415,9 @@ const interactionSchema = z.object({
     summary: z.string().min(1, "Summary is required."),
 });
 
-export async function createInteractionAction(values: z.infer<typeof interactionSchema>) {
+export async function createInteractionAction(idToken: string, values: z.infer<typeof interactionSchema>) {
+    const caller = await requirePermission(idToken, 'CRM', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = interactionSchema.safeParse(values);
     if (!validatedFields.success) {
         return { error: "Invalid interaction data." };
@@ -1492,7 +1473,9 @@ const taskSchema = z.object({
     dueDate: z.date(),
 });
 
-export async function createTaskAction(values: z.infer<typeof taskSchema>) {
+export async function createTaskAction(idToken: string, values: z.infer<typeof taskSchema>) {
+    const caller = await requirePermission(idToken, 'CRM', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validatedFields = taskSchema.safeParse(values);
     if (!validatedFields.success) {
         return { error: "Invalid task data." };
@@ -1685,7 +1668,7 @@ export async function createPostAction(formData: FormData) {
         });
 
         if (resharedFromId) {
-            await incrementPostReshareCountAction(resharedFromId);
+            await incrementPostReshareCountAction(idToken, resharedFromId);
         }
 
         revalidatePath('/community');
@@ -1702,8 +1685,10 @@ const toggleLikeSchema = z.object({
     userId: z.string().min(1),
 });
 
-export async function toggleLikeAction(values: z.infer<typeof toggleLikeSchema>) {
-    const validatedFields = toggleLikeSchema.safeParse(values);
+export async function toggleLikeAction(idToken: string, values: Omit<z.infer<typeof toggleLikeSchema>, 'userId'>) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const validatedFields = toggleLikeSchema.safeParse({ ...values, userId: caller.uid });
     if (!validatedFields.success) {
         return { error: 'Invalid data for liking a post.' };
     }
@@ -1769,8 +1754,10 @@ const reactionSchema = z.object({
     reaction: z.string().min(1),
 });
 
-export async function addOrUpdateReactionAction(values: z.infer<typeof reactionSchema>) {
-    const validatedFields = reactionSchema.safeParse(values);
+export async function addOrUpdateReactionAction(idToken: string, values: Omit<z.infer<typeof reactionSchema>, 'userId'>) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const validatedFields = reactionSchema.safeParse({ ...values, userId: caller.uid });
     if (!validatedFields.success) {
         return { error: 'Invalid data for adding a reaction.' };
     }
@@ -2057,7 +2044,9 @@ export async function changePasswordAction(values: z.infer<typeof passwordFormSc
     }
 }
 
-export async function incrementPostViewAction(postId: string) {
+export async function incrementPostViewAction(idToken: string, postId: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
     if (!postId) return { error: 'Post ID is required.' };
     try {
         const postRef = adminDb.collection('posts').doc(postId);
@@ -2073,7 +2062,9 @@ export async function incrementPostViewAction(postId: string) {
     }
 }
 
-export async function incrementPostReshareCountAction(postId: string) {
+export async function incrementPostReshareCountAction(idToken: string, postId: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
     if (!postId) return { error: 'Post ID is required.' };
     try {
         const postRef = adminDb.collection('posts').doc(postId);
@@ -2097,8 +2088,10 @@ const toggleCommentLikeSchema = z.object({
     userId: z.string().min(1),
 });
 
-export async function toggleCommentLikeAction(values: z.infer<typeof toggleCommentLikeSchema>) {
-    const validatedFields = toggleCommentLikeSchema.safeParse(values);
+export async function toggleCommentLikeAction(idToken: string, values: Omit<z.infer<typeof toggleCommentLikeSchema>, 'userId'>) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const validatedFields = toggleCommentLikeSchema.safeParse({ ...values, userId: caller.uid });
     if (!validatedFields.success) {
         return { error: 'Invalid data for liking a comment.' };
     }
@@ -2145,8 +2138,10 @@ const commentReactionSchema = z.object({
     reaction: z.string().min(1),
 });
 
-export async function addCommentReactionAction(values: z.infer<typeof commentReactionSchema>) {
-    const validatedFields = commentReactionSchema.safeParse(values);
+export async function addCommentReactionAction(idToken: string, values: Omit<z.infer<typeof commentReactionSchema>, 'userId'>) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const validatedFields = commentReactionSchema.safeParse({ ...values, userId: caller.uid });
     if (!validatedFields.success) {
         return { error: 'Invalid data for adding a reaction.' };
     }
@@ -2192,6 +2187,9 @@ export async function addCommentReactionAction(values: z.infer<typeof commentRea
 }
 
 export async function identifyPestAction(prevState: PestIdState, formData: FormData): Promise<PestIdState> {
+    // SECURITY: runs the paid Gemini model, so it requires the Pest ID feature
+    const caller = await requirePermission(formData.get('idToken') as string, 'Pest ID', 'view');
+    if ('error' in caller) return { error: caller.error, timestamp: Date.now() };
     const rawInput = {
         image: formData.get('image') as string,
         description: formData.get('description') as string,
@@ -2262,7 +2260,9 @@ export async function getPestTopicsAction(): Promise<{ topics?: PestTopic[]; err
     }
 }
 
-export async function deletePestTopicAction(id: string): Promise<{ success?: boolean; error?: string }> {
+export async function deletePestTopicAction(idToken: string, id: string): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Pests', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) return { error: 'Topic ID is required.' };
 
     try {
@@ -2298,7 +2298,9 @@ export async function deletePestTopicAction(id: string): Promise<{ success?: boo
     }
 }
 
-export async function createOrUpdatePestTopicAction(formData: FormData) {
+export async function createOrUpdatePestTopicAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Pests', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const id = formData.get('id') as string;
     const name = formData.get('name') as string;
     const translationKey = formData.get('translationKey') as string;
@@ -2361,7 +2363,9 @@ export async function createOrUpdatePestTopicAction(formData: FormData) {
     }
 }
 
-export async function seedPestTopicsAction() {
+export async function seedPestTopicsAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const initialTopics = [
         { name: 'Generalidades', translationKey: 'GENERALIDADES', icon: 'clipboard' }, // Placeholder icon names
         { name: 'Morfología', translationKey: 'Morfología', icon: 'mushroom' },
@@ -2380,7 +2384,9 @@ export async function seedPestTopicsAction() {
 
 // --- Replacement Pest Creation (With Duplicate Check) ---
 
-export async function createPestAction(formData: FormData) {
+export async function createPestAction(idToken: string, formData: FormData) {
+    const caller = await requirePermission(idToken, 'Pests', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const scientificName = formData.get('scientificName') as string;
     const description = formData.get('description') as string;
     const category = formData.get('category') as string;

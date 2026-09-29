@@ -19,6 +19,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deleteContentAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteContentDialogProps {
   contentId: string;
@@ -36,7 +37,7 @@ export function DeleteContentDialog({ contentId, contentName }: DeleteContentDia
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteContentAction(contentId);
+      const result = await deleteContentAction(await getIdTokenOrThrow(), contentId);
       if (result.error) {
         setError(result.error);
       } else {

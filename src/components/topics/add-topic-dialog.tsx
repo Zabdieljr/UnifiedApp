@@ -33,6 +33,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '../ui/checkbox';
 import Image from 'next/image';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   title: z.string().min(1, "Nombre is required."),
@@ -105,7 +106,7 @@ export function AddTopicDialog() {
     if (values.coverImage) formData.append('coverImage', values.coverImage);
     
     try {
-      const result = await createTopicAction(formData);
+      const result = await createTopicAction(await getIdTokenOrThrow(), formData);
        if (result.error) {
         setError(result.error);
       } else {

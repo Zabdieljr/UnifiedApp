@@ -38,6 +38,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { updatePestAction, Pest } from '@/app/actions';
 import { DEFAULT_PEST_CATEGORIES } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   id: z.string().min(1),
@@ -156,7 +157,7 @@ export function EditPestDialog({ pest, pestTypes, categories: existingCategories
 
       // TODO: Handle deleted images via another state/input if implemented
 
-      const result = await updatePestAction(formData);
+      const result = await updatePestAction(await getIdTokenOrThrow(), formData);
 
       if (result.error) {
         setError(result.error);

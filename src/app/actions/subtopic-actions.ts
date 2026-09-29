@@ -6,6 +6,7 @@ import admin, { isFirebaseAdminInitialized, adminStorage } from '@/lib/firebase/
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export interface GalleryImage {
     url: string;
@@ -108,7 +109,9 @@ const createSubTopicSchema = z.object({
   description: z.string().optional(),
 });
 
-export async function createSubTopicAction(formData: FormData): Promise<{ success?: boolean; error?: string; }> {
+export async function createSubTopicAction(idToken: string, formData: FormData): Promise<{ success?: boolean; error?: string; }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -185,7 +188,9 @@ const updateSubTopicSchema = z.object({
   description: z.string().optional(),
 });
 
-export async function updateSubTopicAction(formData: FormData): Promise<{ success?: boolean; error?: string; }> {
+export async function updateSubTopicAction(idToken: string, formData: FormData): Promise<{ success?: boolean; error?: string; }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -231,7 +236,9 @@ export async function updateSubTopicAction(formData: FormData): Promise<{ succes
 }
 
 
-export async function deleteSubTopicAction(topicId: string, subTopicId: string): Promise<{ success?: boolean; error?: string; }> {
+export async function deleteSubTopicAction(idToken: string, topicId: string, subTopicId: string): Promise<{ success?: boolean; error?: string; }> {
+    const caller = await requirePermission(idToken, 'Topics', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -272,10 +279,13 @@ export async function deleteSubTopicAction(topicId: string, subTopicId: string):
 }
 
 export async function updateSubTopicStatusAction(
+    idToken: string,
   topicId: string, 
   subTopicId: string, 
   status: 'Published' | 'Draft'
 ): Promise<{ success?: boolean; error?: string; }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase not initialized.' };
     }
@@ -299,7 +309,9 @@ export async function updateSubTopicStatusAction(
 }
 
 
-export async function uploadImageToSubtopicGalleryAction(formData: FormData): Promise<{ success?: boolean; error?: string; }> {
+export async function uploadImageToSubtopicGalleryAction(idToken: string, formData: FormData): Promise<{ success?: boolean; error?: string; }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const topicId = formData.get('topicId') as string;
     const subTopicId = formData.get('subTopicId') as string;
     const image = formData.get('image') as File;
@@ -337,10 +349,13 @@ export async function uploadImageToSubtopicGalleryAction(formData: FormData): Pr
 }
 
 export async function deleteImageFromSubtopicGalleryAction(
+    idToken: string,
     topicId: string, 
     subTopicId: string, 
     imageUrl: string
 ): Promise<{ success?: boolean; error?: string; }> {
+    const caller = await requirePermission(idToken, 'Topics', 'delete');
+    if ('error' in caller) return { error: caller.error };
      if (!topicId || !subTopicId || !imageUrl) {
         return { error: 'Missing required fields for gallery image deletion.' };
     }
@@ -391,8 +406,11 @@ const updateGalleryImageSchema = z.object({
 });
 
 export async function updateImageInSubtopicGalleryAction(
+    idToken: string,
   values: z.infer<typeof updateGalleryImageSchema>
 ): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
   const validatedFields = updateGalleryImageSchema.safeParse(values);
   if (!validatedFields.success) {
     return { error: 'Invalid data provided for image update.' };
@@ -442,7 +460,9 @@ const replaceImageSchema = z.object({
   newImage: z.instanceof(File),
 });
 
-export async function replaceImageInSubtopicGalleryAction(formData: FormData): Promise<{ success?: boolean; error?: string }> {
+export async function replaceImageInSubtopicGalleryAction(idToken: string, formData: FormData): Promise<{ success?: boolean; error?: string }> {
+    const caller = await requirePermission(idToken, 'Topics', 'edit');
+    if ('error' in caller) return { error: caller.error };
   if (!isFirebaseAdminInitialized || !adminStorage) {
     return { error: 'Firebase services not initialized.' };
   }

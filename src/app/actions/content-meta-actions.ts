@@ -4,6 +4,7 @@
 import admin, { isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 // Content Category Actions
 export interface ContentCategory {
@@ -29,7 +30,9 @@ const categorySchema = z.object({
   description: z.string().optional(),
 });
 
-export async function createOrUpdateContentCategoryAction(values: z.infer<typeof categorySchema>) {
+export async function createOrUpdateContentCategoryAction(idToken: string, values: z.infer<typeof categorySchema>) {
+    const caller = await requirePermission(idToken, 'Contents', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validated = categorySchema.safeParse(values);
     if (!validated.success) return { error: 'Invalid data.' };
     const { id, ...data } = validated.data;
@@ -49,7 +52,9 @@ export async function createOrUpdateContentCategoryAction(values: z.infer<typeof
     }
 }
 
-export async function deleteContentCategoryAction(id: string) {
+export async function deleteContentCategoryAction(idToken: string, id: string) {
+    const caller = await requirePermission(idToken, 'Contents', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) return { error: 'ID is required.' };
     try {
         await admin.firestore().collection('content-categories').doc(id).delete();
@@ -60,7 +65,9 @@ export async function deleteContentCategoryAction(id: string) {
     }
 }
 
-export async function seedContentCategoriesAction() {
+export async function seedContentCategoriesAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const sampleData = [{ name: 'Agrícola', description: 'Contenido relacionado con la agricultura.' }];
     try {
         const collection = admin.firestore().collection('content-categories');
@@ -104,7 +111,9 @@ const typeSchema = z.object({
   description: z.string().optional(),
 });
 
-export async function createOrUpdateContentTypeAction(values: z.infer<typeof typeSchema>) {
+export async function createOrUpdateContentTypeAction(idToken: string, values: z.infer<typeof typeSchema>) {
+    const caller = await requirePermission(idToken, 'Contents', 'edit');
+    if ('error' in caller) return { error: caller.error };
     const validated = typeSchema.safeParse(values);
     if (!validated.success) return { error: 'Invalid data.' };
     const { id, ...data } = validated.data;
@@ -124,7 +133,9 @@ export async function createOrUpdateContentTypeAction(values: z.infer<typeof typ
     }
 }
 
-export async function deleteContentTypeAction(id: string) {
+export async function deleteContentTypeAction(idToken: string, id: string) {
+    const caller = await requirePermission(idToken, 'Contents', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!id) return { error: 'ID is required.' };
     try {
         await admin.firestore().collection('content-types').doc(id).delete();
@@ -135,7 +146,9 @@ export async function deleteContentTypeAction(id: string) {
     }
 }
 
-export async function seedContentTypesAction() {
+export async function seedContentTypesAction(idToken: string) {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     const sampleData = [
         { name: 'Frutales', description: 'Contenido sobre árboles y arbustos frutales.' },
         { name: 'Hortaliza de flor y fruto', description: 'Contenido sobre hortalizas cuyo producto es una flor o un fruto.' },

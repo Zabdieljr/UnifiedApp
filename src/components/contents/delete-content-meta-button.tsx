@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { deleteContentCategoryAction, deleteContentTypeAction } from '@/app/actions/content-meta-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteContentMetaButtonProps {
   type: 'category' | 'type';
@@ -38,7 +39,7 @@ export function DeleteContentMetaButton({ type, itemId, itemName }: DeleteConten
     setError(null);
     try {
       const action = type === 'category' ? deleteContentCategoryAction : deleteContentTypeAction;
-      const result = await action(itemId);
+      const result = await action(await getIdTokenOrThrow(), itemId);
       if (result.error) {
         setError(result.error);
       } else {

@@ -8,6 +8,7 @@ import { getSecurityLogsAction, getSecurityStatsAction, SecurityLogEntry } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const SEVERITY_COLORS = {
     INFO: 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400',
@@ -32,8 +33,8 @@ export function AuditLogViewer() {
         async function fetchData() {
             setIsLoading(true);
             const [logsResult, statsResult] = await Promise.all([
-                getSecurityLogsAction(undefined, 100),
-                getSecurityStatsAction(),
+                getSecurityLogsAction(await getIdTokenOrThrow(), undefined, 100),
+                getSecurityStatsAction(await getIdTokenOrThrow()),
             ]);
             setLogs(logsResult.logs);
             setStats(statsResult);

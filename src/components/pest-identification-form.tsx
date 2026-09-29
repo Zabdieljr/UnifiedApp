@@ -14,13 +14,17 @@ import { Wand2, Loader2, AlertTriangle, CheckCircle2, Sprout, Shield } from 'luc
 import { identifyPestAction } from '@/app/actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { withIdToken } from '@/firebase/id-token';
+
+// Adds the caller's ID token to the FormData (the server action verifies it)
+const identifyPestWithToken = withIdToken(identifyPestAction);
 
 
 export function PestIdentificationForm() {
   const [activeTab, setActiveTab] = useState('image');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
-  const [state, action, isPending] = useActionState(identifyPestAction, {});
+  const [state, action, isPending] = useActionState(identifyPestWithToken, {});
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

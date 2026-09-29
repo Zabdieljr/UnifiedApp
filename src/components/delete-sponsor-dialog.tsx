@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { deleteSponsorAction } from '@/app/actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteSponsorDialogProps {
   sponsorId: string;
@@ -34,7 +35,7 @@ export function DeleteSponsorDialog({ sponsorId, sponsorName }: DeleteSponsorDia
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteSponsorAction(sponsorId);
+      const result = await deleteSponsorAction(await getIdTokenOrThrow(), sponsorId);
       if (result.error) {
         setError(result.error);
       } else {

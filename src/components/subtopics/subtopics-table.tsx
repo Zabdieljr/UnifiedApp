@@ -22,6 +22,7 @@ import { updateSubTopicStatusAction } from '@/app/actions/subtopic-actions';
 import { useToast } from '@/hooks/use-toast';
 import { SubtopicGalleryDialog } from './subtopic-gallery-dialog';
 import { Switch } from '@/components/ui/switch';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface SubtopicsTableProps {
   subTopics: SubTopic[];
@@ -36,7 +37,7 @@ const StatusToggleButton = ({ subTopic, topicId, onActionComplete }: { subTopic:
   const handleToggle = async () => {
     setIsToggling(true);
     const newStatus = subTopic.status === 'Published' ? 'Draft' : 'Published';
-    const result = await updateSubTopicStatusAction(topicId, subTopic.id, newStatus);
+    const result = await updateSubTopicStatusAction(await getIdTokenOrThrow(), topicId, subTopic.id, newStatus);
 
     if (result.error) {
       toast({

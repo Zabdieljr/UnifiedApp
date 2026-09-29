@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Pest, clonePestAction } from '@/app/actions/pest-actions';
 import { useToast } from '@/hooks/use-toast';
 import { EditPestDialog } from '@/components/edit-pest-dialog';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface AssociatedPestsListProps {
     pests: Pest[];
@@ -33,7 +34,7 @@ export function AssociatedPestsList({
     const handleClone = async (pestId: string) => {
         setCloningId(pestId);
         try {
-            const result = await clonePestAction(pestId, contentId);
+            const result = await clonePestAction(await getIdTokenOrThrow(), pestId, contentId);
             if (result.success && result.newPestId) {
                 toast({
                     title: 'Pest Cloned',
