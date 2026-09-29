@@ -15,6 +15,11 @@ Invoke with `/<name>`, or they load automatically when the task matches:
   anything done.
 - `ship`: commit, push, and open a PR to `master` (live deploy) with a test checklist.
 
+## Subagents (`.claude/agents/`)
+- `qa-tester`: runs every check plus the Playwright E2E suite and reports ready / not ready.
+  Use it before asking the owner to merge. The owner asked for automated testing instead of
+  manual click-through.
+
 ## Working style for this user
 - **Autonomy is the default** (AGENTS.md section 1a). Research, decide, implement, verify,
   commit, push, and open the PR yourself. Stop only for product intent or a hard gate. The

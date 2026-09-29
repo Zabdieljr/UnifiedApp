@@ -74,8 +74,14 @@ Claude Code enforces the hard gates through `.claude/settings.json`.
 | Lint | `npm run lint -- --quiet`. **Must be 0 errors.** About 1.9k warnings are the known baseline. Don't add new ones in the code you touch |
 | Unit tests | `npm test` (Vitest, `src/**/*.test.ts`). **Must pass.** Add tests for pure logic and security helpers you write |
 
+| Browser (E2E) tests | `npm run e2e` (Playwright). About 5–10 min. Creates temporary Admin/Member accounts, signs in through the real login, checks member and admin screens, then deletes the accounts. Needs local ADC. Runs against the **live** DB, so only create data tagged `[E2E]` |
+
 **CI:** `.github/workflows/pr-check.yml` runs typecheck, lint, tests and build on every PR to
 `master`. Don't merge a red PR.
+
+**QA agent:** the owner doesn't do manual testing. Before asking to merge, run the checks and
+`npm run e2e` (Claude: use the `qa-tester` subagent in `.claude/agents/`) and report the result
+in plain language. Add an E2E test for every new user-facing flow you build.
 
 **Local credentials:** the Admin SDK uses Google Application Default Credentials only. Locally,
 that needs `gcloud auth application-default login`. Without it, server actions fail with
