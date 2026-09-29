@@ -50,6 +50,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user d
       roles, create role. Each should still work. As a non-admin, each should say "Permission
       denied".
 
+- [x] Fixed a pre-existing bug found 2026-09-29 while testing locally: Academy seed data uses
+      the avatar `https://github.com/shadcn.png`, but `github.com` wasn't in `next.config.mjs`
+      `images.remotePatterns`.
+      - `next/image` threw a runtime error that **broke the Community page** (via
+        FeaturedAcademySpotlight).
+      - Added `github.com` to `remotePatterns`. Verified: `/community` returns 200 and the
+        image proxy returns 200.
+
 ## Phase 1 — Agent memory & project map (docs only)
 - [ ] Write the root `CLAUDE.md` (stack, commands, conventions, do-not-touch list).
 - [ ] Write `module-map.md` (routes / components / actions / collections / rules per module).
