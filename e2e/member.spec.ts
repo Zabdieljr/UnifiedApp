@@ -16,6 +16,9 @@ const MEMBER_PAGES = [
   '/notifications',
   '/messages',
   '/video-consultations',
+  '/discover',
+  '/moon-phase',
+  '/pest-identification',
   '/settings',
 ]
 
