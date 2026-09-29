@@ -17,6 +17,7 @@ import { MonitorUp, FileText, Loader2, X, ScreenShare } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { STAGE_PDF_MAX_SIZE_MB } from '@/types/rooms';
 import { startPdfShareAction } from '@/app/actions/room-stage-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface PresentControlProps {
     roomId: string;
@@ -76,7 +77,7 @@ export function PresentControl({
             });
             const url = await getDownloadURL(storageRef);
 
-            const result = await startPdfShareAction(roomId, userId, url, file.name);
+            const result = await startPdfShareAction(roomId, await getIdTokenOrThrow(), url, file.name);
             if (!result.success) {
                 toast({ title: 'Could not present', description: result.error, variant: 'destructive' });
             } else {

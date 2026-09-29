@@ -27,6 +27,7 @@ import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { ModerationLogEntry, ModerationAction, MODERATION_REASONS } from '@/types/rooms';
 import { getRoomModerationLogsAction } from '@/app/actions/live-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ModerationLogSheetProps {
     open: boolean;
@@ -75,7 +76,7 @@ export function ModerationLogSheet({
         const fetchLogs = async () => {
             setIsLoading(true);
             try {
-                const data = await getRoomModerationLogsAction(roomId);
+                const data = await getRoomModerationLogsAction(await getIdTokenOrThrow(), roomId);
                 setLogs(data);
             } catch (error) {
                 console.error('Error fetching moderation logs:', error);

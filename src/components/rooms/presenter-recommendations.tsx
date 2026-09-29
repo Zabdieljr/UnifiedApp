@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ClipboardList, ShoppingBag, LinkIcon, ExternalLink, ChevronRight } from 'lucide-react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface PresenterRecommendationsProps {
     userId: string;
@@ -68,7 +69,7 @@ export function PresenterRecommendations({ userId, title, hideWhenEmpty }: Prese
     }, [userId]);
 
     const handleOpen = (rec: RoomRecommendation) => {
-        trackRecommendationClickAction(rec.roomId, rec.id).catch(() => {});
+        getIdTokenOrThrow().then(t => trackRecommendationClickAction(t, rec.roomId, rec.id)).catch(() => {});
         if (rec.url.startsWith('/')) {
             router.push(rec.url);
         } else {

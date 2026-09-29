@@ -16,6 +16,7 @@ import {
     RECOMMENDATION_MAX_NOTE_LENGTH,
 } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireUser } from '@/lib/security/require-auth';
 
 function toDate(ts: any): Date {
     if (ts?.toDate) return ts.toDate();
@@ -51,9 +52,12 @@ function isValidUrl(url: string): boolean {
 
 export async function pinRecommendationAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     payload: PinRecommendationPayload,
 ): Promise<{ success: boolean; recId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId || !payload) {
         return { success: false, error: 'Room ID, User ID, and item required' };
     }
@@ -131,9 +135,12 @@ export async function pinRecommendationAction(
 export async function editRecommendationAction(
     roomId: string,
     recId: string,
-    userId: string,
+    idToken: string,
     patch: { url?: string; title?: string; thumbnailUrl?: string; note?: string },
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !recId || !userId || !patch) {
         return { success: false, error: 'Room ID, item ID, and changes required' };
     }
@@ -177,8 +184,11 @@ export async function editRecommendationAction(
 export async function unpinRecommendationAction(
     roomId: string,
     recId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !recId || !userId) {
         return { success: false, error: 'Room ID, item ID, and User ID required' };
     }
@@ -261,9 +271,12 @@ export async function getPresenterRecommendationsAction(
 
 /** Best-effort click analytics; safe to ignore failures. */
 export async function trackRecommendationClickAction(
+    idToken: string,
     roomId: string,
     recId: string,
 ): Promise<{ success: boolean }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false };
     if (!roomId || !recId) return { success: false };
     try {
         await adminDb

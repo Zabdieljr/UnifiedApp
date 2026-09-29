@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useFeatureAccess } from '@/hooks/use-permissions';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 
 // Create Room Dialog
@@ -338,7 +339,7 @@ export default function RoomsLobbyPage() {
 
         try {
             const { createRoomAction } = await import('@/app/actions/live-actions');
-            const result = await createRoomAction(user.uid, data);
+            const result = await createRoomAction(await getIdTokenOrThrow(), data);
 
             if (result.success && result.roomId) {
                 toast({
@@ -572,7 +573,7 @@ export default function RoomsLobbyPage() {
                                         if (!user?.uid) return;
                                         try {
                                             const { requestToJoinRoomAction } = await import('@/app/actions/live-actions');
-                                            const result = await requestToJoinRoomAction(room.id, user.uid);
+                                            const result = await requestToJoinRoomAction(room.id, await getIdTokenOrThrow());
                                             if (result.success) {
                                                 // Check if user was already invited (approved)
                                                 if (result.alreadyInvited) {

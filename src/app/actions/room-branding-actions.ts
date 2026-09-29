@@ -10,6 +10,7 @@ import { adminDb } from '@/firebase/admin';
 import { RoomBranding } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
+import { requireUser } from '@/lib/security/require-auth';
 
 function isManager(roomData: FirebaseFirestore.DocumentData, userId: string): boolean {
     return roomData.hostId === userId || (roomData.coHosts ?? []).includes(userId);
@@ -23,9 +24,12 @@ function isHex(v: string): boolean {
 
 export async function setRoomBrandingAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     branding: RoomBranding,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -60,9 +64,12 @@ export async function setRoomBrandingAction(
  * studio_identities/{uid}.
  */
 export async function setStudioIdentityAction(
-    userId: string,
+    idToken: string,
     branding: RoomBranding,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!userId) return { success: false, error: 'User ID required' };
     try {
         const clean: Record<string, any> = { updatedAt: new Date() };
@@ -81,8 +88,11 @@ export async function setStudioIdentityAction(
 
 export async function clearRoomBrandingAction(
     roomId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {

@@ -11,6 +11,7 @@
 import { adminDb } from '@/firebase/admin';
 import { RoomStage } from '@/types/rooms';
 import { revalidatePath } from 'next/cache';
+import { requireUser } from '@/lib/security/require-auth';
 
 /** Only current speakers (the host is a speaker) may take the stage. */
 function isSpeaker(roomData: FirebaseFirestore.DocumentData, userId: string): boolean {
@@ -36,10 +37,13 @@ function presenterName(roomData: FirebaseFirestore.DocumentData, userId: string)
 
 export async function startPdfShareAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     pdfUrl: string,
     pdfName: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId || !pdfUrl) {
         return { success: false, error: 'Room ID, User ID, and PDF URL required' };
     }
@@ -91,9 +95,12 @@ export async function startPdfShareAction(
 
 export async function setStagePdfPageAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     page: number,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId || !Number.isFinite(page)) {
         return { success: false, error: 'Room ID, User ID, and page required' };
     }
@@ -126,8 +133,11 @@ export async function setStagePdfPageAction(
 
 export async function startScreenShareAction(
     roomId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -163,8 +173,11 @@ export async function startScreenShareAction(
 
 export async function startWhiteboardAction(
     roomId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -201,9 +214,12 @@ export async function startWhiteboardAction(
 /** Present an already-uploaded file to the whole room (no new files-history entry). */
 export async function presentFileAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     fileId: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId || !fileId) return { success: false, error: 'Room ID, User ID, and file required' };
 
     try {
@@ -241,9 +257,12 @@ export async function presentFileAction(
 /** Delete a file from the room's shared-files history. Host/moderators only. */
 export async function deleteFileAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     fileId: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId || !fileId) return { success: false, error: 'Room ID, User ID, and file required' };
 
     try {
@@ -270,9 +289,12 @@ export async function deleteFileAction(
  */
 export async function setCameraStateAction(
     roomId: string,
-    userId: string,
+    idToken: string,
     on: boolean,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
@@ -298,8 +320,11 @@ export async function setCameraStateAction(
 
 export async function clearStageAction(
     roomId: string,
-    userId: string,
+    idToken: string,
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     if (!roomId || !userId) return { success: false, error: 'Room ID and User ID required' };
 
     try {
