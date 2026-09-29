@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -74,7 +75,7 @@ export function AvailabilityManager({ userId, isAdmin = false }: AvailabilityMan
         if (!userId) return;
         setIsSaving(true);
         try {
-            const result = await updateConsultantAvailabilityAction(userId, availability, timezone);
+            const result = await updateConsultantAvailabilityAction(await getIdTokenOrThrow(), availability, timezone);
             if (result.success) {
                 toast({ title: 'Schedule Saved', description: 'Your availability has been updated.' });
             } else {
@@ -118,7 +119,7 @@ export function AvailabilityManager({ userId, isAdmin = false }: AvailabilityMan
             reason: 'Time off'
         };
 
-        const result = await addAvailabilityExceptionAction(userId, newException);
+        const result = await addAvailabilityExceptionAction(await getIdTokenOrThrow(), newException);
         if (result.success) {
             setExceptions(prev => [...prev, newException]);
             setIsExceptionOpen(false);

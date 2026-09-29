@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { useRouter } from 'next/navigation';
 import {
     Dialog,
@@ -94,7 +95,7 @@ export function RescheduleDialog({
         try {
             const result = await rescheduleConsultationAction(
                 consultationId,
-                userId,
+                await getIdTokenOrThrow(),
                 newScheduledAt,
                 reason || undefined
             );

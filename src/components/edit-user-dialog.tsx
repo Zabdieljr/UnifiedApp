@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useEffect, ReactNode } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -193,7 +194,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
           hourlyRate: parseInt(values.expertRate || '0'),
         };
 
-        const expertResult = await promoteToExpertAction(values.uid, expertPayload);
+        const expertResult = await promoteToExpertAction(await getIdTokenOrThrow(), values.uid, expertPayload);
         if (!expertResult.success) {
           setError(expertResult.error || 'Failed to update expert profile');
           setIsSubmitting(false);

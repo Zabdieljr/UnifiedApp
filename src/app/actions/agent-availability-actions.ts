@@ -2,6 +2,7 @@
 
 import { adminDb } from '@/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireUser, requirePermission } from '@/lib/security/require-auth';
 
 // ============================================
 // Support Agent Availability
@@ -81,18 +82,20 @@ export async function getSupportAvailabilityAction(): Promise<{
  * Set the global support availability status.
  * Used by admins to toggle support on/off.
  */
-export async function setSupportAvailabilityAction(params: {
+export async function setSupportAvailabilityAction(idToken: string, params: {
     isOnline: boolean;
     message?: string;
-    agentId: string;
     agentName: string;
 }): Promise<{ success: boolean; error?: string }> {
+    // SECURITY: support staff only (same permission as the support admin page); agent = caller
+    const caller = await requirePermission(idToken, 'Users', 'edit');
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         await adminDb.collection('support_config').doc('availability').set({
             isOnline: params.isOnline,
             lastSeen: FieldValue.serverTimestamp(),
             message: params.message || null,
-            agentId: params.agentId,
+            agentId: caller.uid,
             agentName: params.agentName,
             updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
@@ -111,9 +114,12 @@ export async function setSupportAvailabilityAction(params: {
  * Used by agents to indicate they're available to help.
  */
 export async function toggleAgentAvailabilityAction(
-    userId: string,
+    idToken: string,
     isAvailable: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         await adminDb.collection('users').doc(userId).update({
             supportAvailable: isAvailable,

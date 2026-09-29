@@ -129,13 +129,13 @@ export default function VideoConsultationsPage() {
         try {
             const [expertsRes, consultationsRes] = await Promise.all([
                 getExpertsAction(),
-                getUserConsultationsAction(user.uid),
+                getUserConsultationsAction(await getIdTokenOrThrow()),
             ]);
 
             if (user.uid) {
                 // Fetch user data in parallel
                 const [creditsResult, paymentMethodsResult] = await Promise.all([
-                    getUserCreditsAction(user.uid),
+                    getUserCreditsAction(await getIdTokenOrThrow()),
                     getPaymentMethodsAction(await getIdTokenOrThrow())
                 ]);
 
@@ -170,9 +170,8 @@ export default function VideoConsultationsPage() {
         if (!user) return;
 
         try {
-            const result = await bookConsultationAction({
+            const result = await bookConsultationAction(await getIdTokenOrThrow(), {
                 ...booking,
-                userId: user.uid,
                 userName: user.displayName || 'User',
             });
 
@@ -191,7 +190,7 @@ export default function VideoConsultationsPage() {
     const handleJoinCall = (id: string) => router.push(`/video-consultations/${id}`);
 
     const handleMarkComplete = async (id: string) => {
-        const result = await markConsultationCompleteAction(id);
+        const result = await markConsultationCompleteAction(await getIdTokenOrThrow(), id);
         if (result.success) {
             toast({ title: 'Marked Complete', description: 'Consultation marked as completed.' });
             loadData();
@@ -201,7 +200,7 @@ export default function VideoConsultationsPage() {
     };
 
     const handleArchive = async (id: string) => {
-        const result = await archiveConsultationAction(id);
+        const result = await archiveConsultationAction(await getIdTokenOrThrow(), id);
         if (result.success) {
             toast({ title: 'Archived', description: 'Consultation has been archived.' });
             loadData();
@@ -211,7 +210,7 @@ export default function VideoConsultationsPage() {
     };
 
     const handleDelete = async (id: string) => {
-        const result = await deleteConsultationAction(id);
+        const result = await deleteConsultationAction(await getIdTokenOrThrow(), id);
         if (result.success) {
             toast({ title: 'Deleted', description: 'Consultation has been deleted.' });
             loadData();
@@ -222,7 +221,7 @@ export default function VideoConsultationsPage() {
 
     const handleCancel = async (id: string) => {
         if (!user) return;
-        const result = await cancelConsultationAction(id, user.uid);
+        const result = await cancelConsultationAction(id, await getIdTokenOrThrow());
         if (result.success) {
             toast({
                 title: 'Cancelled',

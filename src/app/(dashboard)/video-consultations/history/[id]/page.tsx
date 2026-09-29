@@ -3,6 +3,7 @@
 import { useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useUser } from '@/firebase';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { getConsultationByIdAction } from '@/app/actions/consultation-actions';
 import { Consultation } from '@/types/video-consultation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,7 +46,7 @@ export default function ConsultationDetailsPage({ params }: { params: Promise<{ 
         async function load() {
             if (!user) return;
             try {
-                const { consultation: data, error } = await getConsultationByIdAction(id);
+                const { consultation: data, error } = await getConsultationByIdAction(await getIdTokenOrThrow(), id);
                 if (error || !data) {
                     toast({ title: 'Not Found', description: 'Consultation not found', variant: 'destructive' });
                     router.push('/video-consultations');
