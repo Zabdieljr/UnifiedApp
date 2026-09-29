@@ -15,6 +15,7 @@ const ADMIN_PAGES = [
   '/academy/library/studio',
   '/analytics',
   '/crm',
+  '/admin/support',
 ]
 
 for (const path of ADMIN_PAGES) {
