@@ -16,8 +16,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on the ow
 - [x] `/consultations` page queries only the member's own consultations (no new index needed)
 - [x] Emulator test suite `npm run test:rules`: 46 tests; the old rules fail 32 of them
 - [x] typecheck · lint (0 errors) · unit tests · build · E2E 52/52
-- [?] Owner: approve merge (app change goes live first)
-- [?] Owner: approve rules deploy **after** the app rollout is live
+- [x] Merged #155; App Hosting rollout of 8a5720d SUCCEEDED
+- [x] Rules deployed 2026-09-29 (owner approved); live rules verified identical to repo; E2E 51/52, the one failure (admin Orders crash, a useMemo bug unrelated to rules) is fixed in #156
 
 ## Phase 2: data moves (separate PRs)
 - [ ] Private user fields (email, phone…) out of `users/{uid}` → server-only doc; then tighten `users` reads
