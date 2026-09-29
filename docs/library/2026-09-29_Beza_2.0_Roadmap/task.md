@@ -16,7 +16,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on owner
 ## Stage 2 — Security sweep
 - [~] Money modules: code done on `sep29-security-money` (see `2026-09-29_Security_Money/`).
       Waiting on merge approval + a rules deploy decision.
-- [ ] Live Rooms & streams
+- [~] Live Rooms & streams: code done on `sep29-security-rooms` (see `2026-09-29_Security_Rooms/`).
 - [ ] Consultations / bookings / availability
 - [ ] Community / chat / bookmarks / notifications / reports
 - [ ] Remaining modules
