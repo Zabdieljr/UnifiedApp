@@ -3,6 +3,7 @@
 import { adminDb } from '@/firebase/admin';
 import { revalidatePath, revalidateTag } from 'next/cache';
 import { SubscriptionTier, PlanFeature, SUBSCRIPTION_TIERS, SubscriptionTierId } from '@/types/subscription';
+import { requireRole } from '@/lib/security/require-auth';
 
 // ============================================
 // Plan Types
@@ -118,8 +119,11 @@ export async function getPlanAction(planId: string): Promise<PlanRecord | null> 
  * Create a new subscription plan
  */
 export async function createPlanAction(
+    idToken: string,
     plan: Omit<PlanRecord, 'id' | 'subscriberCount' | 'createdAt' | 'updatedAt'>
 ): Promise<{ success: boolean; planId?: string; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
 
 
     try {
@@ -148,11 +152,19 @@ export async function createPlanAction(
  * Update an existing subscription plan
  */
 export async function updatePlanAction(
+    idToken: string,
     planId: string,
     updates: Partial<PlanRecord>
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    return writePlanUpdate(planId, updates);
+}
 
-
+async function writePlanUpdate(
+    planId: string,
+    updates: Partial<PlanRecord>
+): Promise<{ success: boolean; error?: string }> {
     try {
         const db = adminDb;
 
@@ -179,7 +191,9 @@ export async function updatePlanAction(
 /**
  * Delete a subscription plan (only if no subscribers)
  */
-export async function deletePlanAction(planId: string): Promise<{ success: boolean; error?: string }> {
+export async function deletePlanAction(idToken: string, planId: string): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
 
 
     try {
@@ -213,28 +227,37 @@ export async function deletePlanAction(planId: string): Promise<{ success: boole
  * Toggle plan active status
  */
 export async function togglePlanStatusAction(
+    idToken: string,
     planId: string,
     isActive: boolean
 ): Promise<{ success: boolean; error?: string }> {
-    return updatePlanAction(planId, { isActive });
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    return writePlanUpdate(planId, { isActive });
 }
 
 /**
  * Update plan features
  */
 export async function updatePlanFeaturesAction(
+    idToken: string,
     planId: string,
     features: PlanFeature[]
 ): Promise<{ success: boolean; error?: string }> {
-    return updatePlanAction(planId, { features });
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    return writePlanUpdate(planId, { features });
 }
 
 /**
  * Reorder plans
  */
 export async function reorderPlansAction(
+    idToken: string,
     planOrder: { id: string; sortOrder: number }[]
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
 
 
     try {
@@ -265,7 +288,9 @@ export async function reorderPlansAction(
 /**
  * Seed default plans from SUBSCRIPTION_TIERS
  */
-export async function seedDefaultPlansAction(): Promise<{ success: boolean; seeded: number; error?: string }> {
+export async function seedDefaultPlansAction(idToken: string): Promise<{ success: boolean; seeded: number; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, seeded: 0, error: caller.error };
 
 
     try {
@@ -310,7 +335,9 @@ export async function seedDefaultPlansAction(): Promise<{ success: boolean; seed
 /**
  * Get plan subscriber counts
  */
-export async function getPlanSubscriberCountsAction(): Promise<Record<string, number>> {
+export async function getPlanSubscriberCountsAction(idToken: string): Promise<Record<string, number>> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return {};
 
 
     try {
@@ -333,7 +360,9 @@ export async function getPlanSubscriberCountsAction(): Promise<Record<string, nu
 /**
  * Update plan with subscriber count (called after subscription changes)
  */
-export async function syncPlanSubscriberCountAction(planId: string): Promise<void> {
+export async function syncPlanSubscriberCountAction(idToken: string, planId: string): Promise<void> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return;
 
 
     try {

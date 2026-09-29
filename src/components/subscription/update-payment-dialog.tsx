@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { CreditCard, ChevronRight, ExternalLink, Loader2 } from 'lucide-react';
 import { useSubscription } from '@/context/subscription-context';
 import { getPaymentMethodAction, PaymentMethod } from '@/app/actions/subscription-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface UpdatePaymentDialogProps {
     userId: string;
@@ -32,7 +33,7 @@ export function UpdatePaymentDialog({ userId, children }: UpdatePaymentDialogPro
             if (open && userId) {
                 setIsLoading(true);
                 try {
-                    const method = await getPaymentMethodAction(userId);
+                    const method = await getPaymentMethodAction(await getIdTokenOrThrow());
                     setPaymentMethod(method);
                 } catch (error) {
                     console.error('Failed to fetch payment method:', error);

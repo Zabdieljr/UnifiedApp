@@ -91,7 +91,8 @@ export interface SubscriptionRecord {
 // Payload for creating a new subscription
 export interface CreateSubscriptionPayload {
     tierId: SubscriptionTierId;
-    userId: string;
+    /** Firebase ID token of the buyer. The server derives the user id from it. */
+    idToken: string;
     userEmail: string;
     billingCycle: BillingCycle;
     paymentToken: string; // Token from payment form (Stripe payment method ID or NMI token)

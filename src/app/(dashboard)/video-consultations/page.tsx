@@ -50,6 +50,7 @@ import { useToast } from '@/hooks/use-toast';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 import { ExpertCard } from '@/components/consultations/expert-card';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // All consultant and consultation data now comes from backend via getExpertsAction and getUserConsultationsAction
 
@@ -135,7 +136,7 @@ export default function VideoConsultationsPage() {
                 // Fetch user data in parallel
                 const [creditsResult, paymentMethodsResult] = await Promise.all([
                     getUserCreditsAction(user.uid),
-                    getPaymentMethodsAction(user.uid)
+                    getPaymentMethodsAction(await getIdTokenOrThrow())
                 ]);
 
                 if (creditsResult.credits !== undefined) {

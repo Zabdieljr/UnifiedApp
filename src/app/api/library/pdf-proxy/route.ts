@@ -12,8 +12,16 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        // Validate that the URL is from Firebase Storage
-        if (!url.includes('firebasestorage.googleapis.com') && !url.includes('storage.googleapis.com')) {
+        // SECURITY: only proxy Firebase Storage over HTTPS. Match the parsed hostname exactly;
+        // a substring check let `https://evil.example/?firebasestorage.googleapis.com` through.
+        let parsed: URL;
+        try {
+            parsed = new URL(url);
+        } catch {
+            return NextResponse.json({ error: 'Invalid URL' }, { status: 400 });
+        }
+        const allowedHosts = ['firebasestorage.googleapis.com', 'storage.googleapis.com'];
+        if (parsed.protocol !== 'https:' || !allowedHosts.includes(parsed.hostname)) {
             return NextResponse.json({ error: 'Invalid URL source' }, { status: 403 });
         }
 

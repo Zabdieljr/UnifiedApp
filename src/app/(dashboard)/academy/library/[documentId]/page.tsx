@@ -34,6 +34,7 @@ import { useFirebase } from '@/firebase/provider';
 import { useRole } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { ParticlesEffect, WavesEffect, AuroraEffect, SpotlightEffect } from '@/components/academy/library/effects';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 /**
  * Document Landing Page - Premium Design
@@ -75,7 +76,7 @@ export default function DocumentLandingPage() {
 
                     // Check access
                     if (user) {
-                        const access = await checkDocumentAccess(documentId, user.uid, userRole || undefined);
+                        const access = await checkDocumentAccess(await getIdTokenOrThrow(), documentId);
                         setHasAccess(access.hasAccess);
                         setAccessReason(access.reason || '');
                     }

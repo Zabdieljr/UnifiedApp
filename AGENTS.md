@@ -166,8 +166,11 @@ it in the PR, and add a specific manual test for it.
   and the frozen branches.
 
 ## 9. Known pitfalls
-- Most older server actions accept `userId` without verifying it (see rule 3). Tracked in
-  `docs/library/2026-09-28_Safety_Net_Baseline/`.
+- Most older server actions accept `userId` without verifying it (see rule 3). The money
+  modules were hardened on 2026-09-29. Progress: `docs/library/2026-09-29_Beza_2.0_Roadmap/task.md`.
+- **Firestore rules only go live with a separate `firebase deploy --only firestore:rules`**
+  (App Hosting doesn't deploy them). Editing `firestore.rules` changes nothing until deployed,
+  and deploying is a hard gate.
 - `src/app/actions.ts` is a legacy monolith. New actions go in `src/app/actions/`.
 - `/rooms` is gated by the `LiveStreaming` permission, not `Rooms`. `/users/*` sub-pages are
   gated by `Users` in the route map but shown by other keys in the nav.
@@ -177,6 +180,9 @@ it in the PR, and add a specific manual test for it.
   Use `require-auth.ts`.
 - `consultations` is defined twice in `firestore.rules` (the second definition wins).
 - Windows dev machine: use forward-slash paths in scripts and expect CRLF line endings.
+- Local dev returns 500s with a Turbopack panic (`0xc0000142`, "Another next dev server is already
+  running"): a stale `next dev` still holds port 3000. Kill only the PID listening on :3000,
+  delete `.next/dev`, and restart. Don't mass-kill `node.exe` (VS Code and Claude run on Node).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

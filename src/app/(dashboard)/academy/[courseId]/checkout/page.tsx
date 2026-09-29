@@ -30,6 +30,7 @@ import {
     Clock,
     GraduationCap,
 } from 'lucide-react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function CourseCheckoutPage({ params }: { params: Promise<{ courseId: string }> }) {
     const { courseId } = use(params);
@@ -96,10 +97,8 @@ export default function CourseCheckoutPage({ params }: { params: Promise<{ cours
 
         try {
             const result = await purchaseCourseAction({
-                userId: user.uid,
+                idToken: await getIdTokenOrThrow(),
                 courseId: course.id,
-                courseName: course.title,
-                price: course.price,
                 currency: 'USD',
                 promoCode: promoCode || undefined,
             });

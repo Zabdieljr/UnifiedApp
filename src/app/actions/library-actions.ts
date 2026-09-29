@@ -10,6 +10,7 @@ import {
     CardEffect,
     GradientPreset
 } from '@/types/library';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const COLLECTION_NAME = 'library_documents';
 
@@ -134,9 +135,12 @@ export interface CreateDocumentData {
  * Create a new library document
  */
 export async function createLibraryDocument(
-    metadata: CreateDocumentData,
-    userId: string
+    idToken: string,
+    metadata: CreateDocumentData
 ): Promise<{ id: string } | { error: string }> {
+    const caller = await requirePermission(idToken, 'Library', 'edit');
+    if ('error' in caller) return { error: caller.error };
+    const userId = caller.uid;
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase Admin not initialized' };
     }
@@ -204,9 +208,12 @@ export type UpdateDocumentData = Partial<Omit<CreateDocumentData, 'url'>>;
  * Update document metadata
  */
 export async function updateLibraryDocument(
+    idToken: string,
     id: string,
     updates: UpdateDocumentData
 ): Promise<{ success: boolean } | { error: string }> {
+    const caller = await requirePermission(idToken, 'Library', 'edit');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase Admin not initialized' };
     }
@@ -235,7 +242,9 @@ export async function updateLibraryDocument(
 /**
  * Delete a document
  */
-export async function deleteLibraryDocument(id: string): Promise<{ success: boolean } | { error: string }> {
+export async function deleteLibraryDocument(idToken: string, id: string): Promise<{ success: boolean } | { error: string }> {
+    const caller = await requirePermission(idToken, 'Library', 'delete');
+    if ('error' in caller) return { error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { error: 'Firebase Admin not initialized' };
     }
@@ -300,10 +309,14 @@ async function getUserSubscriptionTier(userId: string): Promise<string | null> {
  * Checks: free access, role-based, purchases, and subscriptions
  */
 export async function checkDocumentAccess(
-    documentId: string,
-    userId: string,
-    userRole?: string
+    idToken: string,
+    documentId: string
 ): Promise<{ hasAccess: boolean; reason?: string; purchaseRequired?: boolean; price?: number }> {
+    // SECURITY: user and role come from the verified token, never from the client
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { hasAccess: false, reason: caller.error };
+    const userId = caller.uid;
+    const userRole = caller.role;
     if (!isFirebaseAdminInitialized) {
         return { hasAccess: false, reason: 'Server not initialized' };
     }
@@ -392,6 +405,7 @@ export async function checkDocumentAccess(
  * Record a document purchase
  */
 export async function recordDocumentPurchase(
+    idToken: string,
     documentId: string,
     userId: string,
     paymentDetails: {
@@ -401,6 +415,9 @@ export async function recordDocumentPurchase(
         paymentMethod: string;
     }
 ): Promise<{ success: boolean; purchaseId?: string; error?: string }> {
+    // Manual grant only (Admin). Real purchases must be verified with the payment gateway.
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
     if (!isFirebaseAdminInitialized) {
         return { success: false, error: 'Server not initialized' };
     }
@@ -442,7 +459,10 @@ export async function recordDocumentPurchase(
 /**
  * Get user's purchased documents
  */
-export async function getUserPurchases(userId: string): Promise<any[]> {
+export async function getUserPurchases(idToken: string): Promise<any[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     if (!isFirebaseAdminInitialized) {
         return [];
     }

@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2, Gift, Check, X, Tag } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { validatePromoCodeAction, applyPromoCodeAction } from '@/app/actions/subscription-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ApplyPromoDialogProps {
     userId: string;
@@ -64,7 +65,7 @@ export function ApplyPromoDialog({ userId, children }: ApplyPromoDialogProps) {
 
         setIsLoading(true);
         try {
-            const result = await applyPromoCodeAction(userId, promoCode);
+            const result = await applyPromoCodeAction(await getIdTokenOrThrow(), promoCode);
 
             if (result.success) {
                 toast({

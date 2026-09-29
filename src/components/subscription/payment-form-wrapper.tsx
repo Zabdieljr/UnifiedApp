@@ -18,6 +18,7 @@ import { getPlansAction, PlanRecord } from '@/app/actions/plan-actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import confetti from 'canvas-confetti';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Dynamically load NMI form (client-side only)
 const NmiPayments = dynamic(
@@ -130,7 +131,7 @@ export function PaymentFormWrapper({
         try {
             const result = await createSubscriptionAction({
                 tierId,
-                userId,
+                idToken: await getIdTokenOrThrow(),
                 userEmail,
                 billingCycle,
                 paymentToken,

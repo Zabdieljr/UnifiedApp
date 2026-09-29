@@ -62,6 +62,7 @@ import { storage } from '@/firebase';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { ImageUpload } from '@/components/academy/library/image-upload';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function EditDocumentPage() {
     const router = useRouter();
@@ -213,7 +214,7 @@ export default function EditDocumentPage() {
                 showTeaser,
             };
 
-            const result = await updateLibraryDocument(documentId, updates);
+            const result = await updateLibraryDocument(await getIdTokenOrThrow(), documentId, updates);
 
             if ('error' in result) {
                 throw new Error(result.error);

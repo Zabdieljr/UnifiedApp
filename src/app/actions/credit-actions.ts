@@ -3,12 +3,16 @@
 import { adminDb } from '@/firebase/admin';
 import { CreditWallet, CreditTransaction, ConsultationStats, PaymentMethod, CreditPackage, CREDIT_PACKAGES } from '@/types/credits';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireUser } from '@/lib/security/require-auth';
 
 // ============================================
 // Wallet Actions
 // ============================================
 
-export async function getWalletAction(userId: string): Promise<CreditWallet | null> {
+export async function getWalletAction(idToken: string): Promise<CreditWallet | null> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return null;
+    const userId = caller.uid;
     if (!userId) return null;
 
     try {
@@ -43,7 +47,10 @@ export async function getWalletAction(userId: string): Promise<CreditWallet | nu
     }
 }
 
-export async function getTransactionsAction(userId: string): Promise<CreditTransaction[]> {
+export async function getTransactionsAction(idToken: string): Promise<CreditTransaction[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     if (!userId) return [];
 
     try {
@@ -67,7 +74,10 @@ export async function getTransactionsAction(userId: string): Promise<CreditTrans
     }
 }
 
-export async function getConsultationStatsAction(userId: string): Promise<ConsultationStats | null> {
+export async function getConsultationStatsAction(idToken: string): Promise<ConsultationStats | null> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return null;
+    const userId = caller.uid;
     if (!userId) return null;
 
     try {
@@ -118,7 +128,10 @@ async function getGatewayCustomerId(userId: string): Promise<string | undefined>
     }
 }
 
-export async function getPaymentMethodsAction(userId: string): Promise<PaymentMethod[]> {
+export async function getPaymentMethodsAction(idToken: string): Promise<PaymentMethod[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     if (!userId) return [];
 
     try {
@@ -158,10 +171,10 @@ export async function getPaymentMethodsAction(userId: string): Promise<PaymentMe
 
 
 export interface PurchaseCreditsPayload {
-    userId: string;
+    /** Firebase ID token of the buyer. The user id and gateway customer are derived server-side. */
+    idToken: string;
     packageId: string;
-    paymentToken?: string; // For new card payments
-    customerId?: string;   // For saved payment method
+    paymentToken?: string; // For new card payments, or a saved payment method id
 }
 
 export interface PurchaseCreditsResult {
@@ -184,11 +197,18 @@ export async function purchaseCreditsAction(
     const { logSecurityEvent } = await import('@/lib/security/security-logger');
     const { enforceRateLimit } = await import('@/lib/security/rate-limiter');
 
-    try {
-        // SECURITY: Rate limit payment attempts
-        await enforceRateLimit(payload.userId, 'payment');
+    // SECURITY: the buyer is the verified caller; never a client-sent user or customer id
+    const caller = await requireUser(payload.idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
 
-        const { userId, packageId, paymentToken, customerId } = payload;
+    try {
+        const customerId = undefined as string | undefined;
+
+        // SECURITY: Rate limit payment attempts
+        await enforceRateLimit(userId, 'payment');
+
+        const { packageId, paymentToken } = payload;
 
         // Find the credit package
         const creditPackage = CREDIT_PACKAGES.find(p => p.id === packageId);
@@ -295,7 +315,7 @@ export async function purchaseCreditsAction(
             category: 'DATA',
             severity: 'WARNING',
             action: 'CREDIT_PURCHASE_FAILED',
-            userId: payload.userId,
+            userId: userId,
             metadata: { packageId: payload.packageId, error: error.message },
             success: false,
         });

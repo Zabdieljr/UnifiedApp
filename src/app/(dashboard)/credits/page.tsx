@@ -32,6 +32,7 @@ import {
 import { motion } from 'framer-motion';
 import { useToast } from '@/hooks/use-toast';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Mock data generators
 function generateMockWallet(): CreditWallet {
@@ -172,10 +173,10 @@ export default function CreditsPage() {
                 const { getWalletAction, getTransactionsAction, getConsultationStatsAction, getPaymentMethodsAction } = await import('@/app/actions/credit-actions');
 
                 const [walletData, txData, statsData, pmData] = await Promise.all([
-                    getWalletAction(user.uid),
-                    getTransactionsAction(user.uid),
-                    getConsultationStatsAction(user.uid),
-                    getPaymentMethodsAction(user.uid)
+                    getWalletAction(await getIdTokenOrThrow()),
+                    getTransactionsAction(await getIdTokenOrThrow()),
+                    getConsultationStatsAction(await getIdTokenOrThrow()),
+                    getPaymentMethodsAction(await getIdTokenOrThrow())
                 ]);
 
                 setWallet(walletData);

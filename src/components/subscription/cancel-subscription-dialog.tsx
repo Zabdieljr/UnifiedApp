@@ -20,6 +20,7 @@ import { useToast } from '@/hooks/use-toast';
 import { cancelSubscriptionAction } from '@/app/actions/subscription-actions';
 import { useSubscription } from '@/context/subscription-context';
 import { Loader2, AlertCircle, ChevronRight } from 'lucide-react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const CANCEL_REASONS = [
     { value: 'too_expensive', label: 'Too expensive' },
@@ -52,7 +53,7 @@ export function CancelSubscriptionDialog({ userId, children }: CancelSubscriptio
         setIsLoading(true);
         try {
             const finalReason = reason === 'other' ? otherReason : reason;
-            const result = await cancelSubscriptionAction(userId, finalReason);
+            const result = await cancelSubscriptionAction(await getIdTokenOrThrow(), finalReason);
 
             if (result.success) {
                 toast({
