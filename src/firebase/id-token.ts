@@ -12,3 +12,15 @@ export async function getIdTokenOrThrow(): Promise<string> {
     if (!user) throw new Error('Not signed in.');
     return user.getIdToken();
 }
+
+/**
+ * Wrap a form server action used with `useActionState` so the caller's ID token is added to the
+ * FormData as `idToken` (form actions have a fixed `(state, formData)` signature).
+ * Define the wrapped action at module level: `const action = withIdToken(myServerAction);`
+ */
+export function withIdToken<S>(action: (state: S, formData: FormData) => Promise<S>) {
+    return async (state: S, formData: FormData): Promise<S> => {
+        formData.set('idToken', await getIdTokenOrThrow());
+        return action(state, formData);
+    };
+}
