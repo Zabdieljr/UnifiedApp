@@ -19,6 +19,8 @@ const MEMBER_PAGES = [
   '/discover',
   '/moon-phase',
   '/pest-identification',
+  '/ai-consultant',
+  '/ai-summary',
   '/settings',
 ]
 
