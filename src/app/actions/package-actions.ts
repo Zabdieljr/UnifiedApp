@@ -12,6 +12,7 @@ import {
 } from '@/types/consultation-packages';
 import { createNotificationAction } from './notification-actions';
 import { addDays } from 'date-fns';
+import { requireUser } from '@/lib/security/require-auth';
 
 /**
  * Get all available packages
@@ -24,6 +25,14 @@ export async function getAvailablePackagesAction(): Promise<ConsultationPackageT
  * Get user's purchased packages
  */
 export async function getUserPackagesAction(
+    idToken: string
+): Promise<{ packages: UserPackage[]; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { packages: [], error: caller.error };
+    return fetchUserPackages(caller.uid);
+}
+
+async function fetchUserPackages(
     userId: string
 ): Promise<{ packages: UserPackage[]; error?: string }> {
     try {
@@ -76,10 +85,18 @@ export async function getUserPackagesAction(
  * Get user's active packages that can be used for booking
  */
 export async function getActivePackagesAction(
+    idToken: string
+): Promise<{ packages: UserPackage[]; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { packages: [], error: caller.error };
+    return fetchActivePackages(caller.uid);
+}
+
+async function fetchActivePackages(
     userId: string
 ): Promise<{ packages: UserPackage[]; error?: string }> {
     try {
-        const result = await getUserPackagesAction(userId);
+        const result = await fetchUserPackages(userId);
         if (result.error) return result;
 
         const activePackages = result.packages.filter(
@@ -97,10 +114,13 @@ export async function getActivePackagesAction(
  * Purchase a consultation package
  */
 export async function purchasePackageAction(
-    userId: string,
+    idToken: string,
     userName: string,
     packageId: string
 ): Promise<{ success: boolean; packageDocId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const packageTier = getPackageById(packageId);
         if (!packageTier) {
@@ -177,11 +197,15 @@ export async function purchasePackageAction(
  * Use a session from a package for a consultation
  */
 export async function usePackageSessionAction(
+    idToken: string,
     packageId: string,
     consultationId: string,
     expertId: string,
     expertName: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+
     try {
         const packageRef = adminDb.collection('user_packages').doc(packageId);
         const packageDoc = await packageRef.get();
@@ -191,6 +215,11 @@ export async function usePackageSessionAction(
         }
 
         const packageData = packageDoc.data()!;
+
+        // SECURITY: only the package owner (or an Admin) can spend its sessions
+        if (packageData.userId !== caller.uid && caller.role !== 'Admin') {
+            return { success: false, error: 'Permission denied.' };
+        }
 
         if (packageData.status !== 'active') {
             return { success: false, error: 'Package is not active' };
@@ -233,11 +262,14 @@ export async function usePackageSessionAction(
  * Check if user can use a package for a specific duration
  */
 export async function canUsePackageAction(
-    userId: string,
+    idToken: string,
     durationMinutes: number
 ): Promise<{ canUse: boolean; matchingPackages: UserPackage[] }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { canUse: false, matchingPackages: [] };
+    const userId = caller.uid;
     try {
-        const result = await getActivePackagesAction(userId);
+        const result = await fetchActivePackages(userId);
         if (result.error) return { canUse: false, matchingPackages: [] };
 
         // Find packages that match or exceed the requested duration
@@ -260,15 +292,18 @@ export async function canUsePackageAction(
  * Get package usage statistics for a user
  */
 export async function getPackageStatsAction(
-    userId: string
+    idToken: string
 ): Promise<{
     totalPackagesPurchased: number;
     totalSessionsUsed: number;
     totalSessionsRemaining: number;
     totalCreditsSaved: number;
 }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { totalPackagesPurchased: 0, totalSessionsUsed: 0, totalSessionsRemaining: 0, totalCreditsSaved: 0 };
+    const userId = caller.uid;
     try {
-        const result = await getUserPackagesAction(userId);
+        const result = await fetchUserPackages(userId);
 
         let totalPackagesPurchased = 0;
         let totalSessionsUsed = 0;

@@ -45,6 +45,7 @@ interface CheckoutDialogProps {
 }
 
 import { StripePaymentForm } from '../subscription/stripe-payment-form';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Success confetti animation
 function ConfettiExplosion() {
@@ -217,7 +218,7 @@ export function CheckoutDialog({
                 const { purchaseCreditsAction } = await import('@/app/actions/credit-actions');
 
                 const result = await purchaseCreditsAction({
-                    userId: user.uid,
+                    idToken: await getIdTokenOrThrow(),
                     packageId: pkg.id,
                     // Use saved payment method ID as paymentToken
                     paymentToken: selectedPaymentId !== 'new' ? selectedPaymentId : undefined,
@@ -265,7 +266,7 @@ export function CheckoutDialog({
             const { purchaseCreditsAction } = await import('@/app/actions/credit-actions');
 
             const result = await purchaseCreditsAction({
-                userId: user.uid,
+                idToken: await getIdTokenOrThrow(),
                 packageId: pkg.id,
                 paymentToken: paymentMethodId,
             });

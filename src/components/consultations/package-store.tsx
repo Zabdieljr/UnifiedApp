@@ -44,6 +44,7 @@ import {
     Loader2,
     Gift,
 } from 'lucide-react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface PackageCardProps {
     pkg: ConsultationPackageTier;
@@ -243,9 +244,9 @@ export function PackageStore() {
             try {
                 const [pkgResult, userPkgResult, creditsResult, statsResult] = await Promise.all([
                     getAvailablePackagesAction(),
-                    getUserPackagesAction(user.uid),
+                    getUserPackagesAction(await getIdTokenOrThrow()),
                     getUserCreditsAction(user.uid),
-                    getPackageStatsAction(user.uid),
+                    getPackageStatsAction(await getIdTokenOrThrow()),
                 ]);
 
                 setPackages(pkgResult);
@@ -272,7 +273,7 @@ export function PackageStore() {
         setIsPurchasing(true);
         try {
             const result = await purchasePackageAction(
-                user.uid,
+                await getIdTokenOrThrow(),
                 user.displayName || 'User',
                 confirmDialog.id
             );
@@ -285,9 +286,9 @@ export function PackageStore() {
 
                 // Refresh data
                 const [userPkgResult, creditsResult, statsResult] = await Promise.all([
-                    getUserPackagesAction(user.uid),
+                    getUserPackagesAction(await getIdTokenOrThrow()),
                     getUserCreditsAction(user.uid),
-                    getPackageStatsAction(user.uid),
+                    getPackageStatsAction(await getIdTokenOrThrow()),
                 ]);
                 setUserPackages(userPkgResult.packages);
                 setUserCredits(creditsResult.credits || 0);
