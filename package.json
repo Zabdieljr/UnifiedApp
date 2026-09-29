@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "genkit:dev": "genkit dev",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@genkit-ai/google-genai": "*",
@@ -80,6 +81,7 @@
     "zustand": "^4.5.2"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tailwindcss/typography": "^0.5.13",
     "@types/node": "^20",
     "@types/papaparse": "^5.5.2",
