@@ -17,6 +17,7 @@ import { adminDb, adminAuth } from '@/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 // ============================================
 // Types
@@ -60,7 +61,9 @@ export interface ContentReport {
  * Get all reports — called from server component (no idToken needed).
  * Used by /community/reports page.
  */
-export async function getReportsAction(): Promise<{ reports?: Report[]; error?: string }> {
+export async function getReportsAction(idToken: string): Promise<{ reports?: Report[]; error?: string }> {
+  const caller = await requirePermission(idToken, 'Moderation', 'view');
+  if ('error' in caller) return { error: caller.error };
   try {
     const snapshot = await adminDb
       .collection('reports')
@@ -68,10 +71,16 @@ export async function getReportsAction(): Promise<{ reports?: Report[]; error?: 
       .limit(100)
       .get();
 
-    const reports = snapshot.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data(),
-    })) as Report[];
+    // Plain objects only: Firestore Timestamps can't be sent to the browser from a server action
+    const reports = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        ...data,
+        createdAt: { seconds: data.createdAt?.seconds ?? 0 },
+        ...(data.updatedAt ? { updatedAt: { seconds: data.updatedAt.seconds ?? 0 } } : {}),
+      };
+    }) as Report[];
 
     return { reports };
   } catch (error: any) {

@@ -3,6 +3,7 @@
 
 import { aiChatFarmingAdvice } from "@/ai/flows/ai-chat-farming-advice";
 import { z } from "zod";
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const AiChatFarmingAdviceInputSchema = z.object({
   region: z.string().min(3, { message: "Region must be at least 3 characters." }),
@@ -25,6 +26,8 @@ export async function getAdviceAction(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
+  const caller = await requirePermission(formData.get('idToken') as string, 'AI', 'view');
+  if ('error' in caller) return { message: caller.error };
   const validatedFields = AiChatFarmingAdviceInputSchema.safeParse({
     region: formData.get("region"),
     cropType: formData.get("cropType"),

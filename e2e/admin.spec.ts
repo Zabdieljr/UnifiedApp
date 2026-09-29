@@ -24,6 +24,10 @@ const ADMIN_PAGES = [
   '/pests',
   '/media',
   '/sponsors',
+  '/users/analysis',
+  '/users/engagement',
+  '/community/reports',
+  '/shop/admin',
 ]
 
 for (const path of ADMIN_PAGES) {

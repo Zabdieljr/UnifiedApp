@@ -1,4 +1,6 @@
+'use client';
 
+import { useEffect, useState } from 'react';
 import {
     Card,
     CardContent,
@@ -19,9 +21,10 @@ import { Button } from '@/components/ui/button';
 import { ShieldAlert, Eye, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
-import { getReportsAction, Report, updateReportStatusAction } from '@/app/actions/report-actions';
+import { getReportsAction, type Report } from '@/app/actions/report-actions';
 import { formatDistanceToNow } from 'date-fns';
 import { UpdateReportStatusButton } from './_components/update-status-button';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 function getStatusVariant(status: string) {
     switch (status) {
@@ -32,8 +35,22 @@ function getStatusVariant(status: string) {
     }
 }
 
-export default async function ModerationCenterPage() {
-    const { reports, error } = await getReportsAction();
+// SECURITY: this page used to be a server component that was pre-rendered at build time, so the
+// reports ended up in a static page anyone could fetch. It now loads them in the browser with
+// the moderator's verified ID token.
+export default function ModerationCenterPage() {
+    const [reports, setReports] = useState<Report[] | undefined>(undefined);
+    const [error, setError] = useState<string | undefined>(undefined);
+
+    useEffect(() => {
+        getIdTokenOrThrow()
+            .then(token => getReportsAction(token))
+            .then(result => {
+                setReports(result.reports);
+                setError(result.error);
+            })
+            .catch((e: Error) => setError(e.message));
+    }, []);
 
     if (error) {
         return (

@@ -2,13 +2,16 @@
 
 import { reEngageUserFlow } from '@/ai/flows/re-engage-user';
 import { z } from 'zod';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const formSchema = z.object({
   userName: z.string().min(1),
   userTopics: z.string().min(1),
 });
 
-export async function generateReEngagementMessageAction(values: z.infer<typeof formSchema>) {
+export async function generateReEngagementMessageAction(idToken: string, values: z.infer<typeof formSchema>) {
+  const caller = await requirePermission(idToken, 'Engagement', 'edit');
+  if ('error' in caller) return { error: caller.error };
   const validatedFields = formSchema.safeParse(values);
   if (!validatedFields.success) {
     return { error: 'Invalid data provided.' };

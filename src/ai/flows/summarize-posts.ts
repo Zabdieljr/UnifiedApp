@@ -1,5 +1,5 @@
-
-'use server';
+// SECURITY: deliberately NOT a 'use server' module: unused; was a public paid-AI endpoint.
+// Do not import this file from client components.
 
 /**
  * @fileOverview Summarizes posts from a given wall to quickly understand trending topics.

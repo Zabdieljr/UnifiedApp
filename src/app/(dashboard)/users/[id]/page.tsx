@@ -1,8 +1,13 @@
-'use server';
+'use client';
 
-import { notFound } from 'next/navigation';
-import admin, { adminDb, adminAuth, isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
-import { format } from 'date-fns';
+// SECURITY: this page used to render the profile on the server with no auth check (anyone could
+// fetch /users/<uid>). It now loads through the permission-checked getUserProfileForAdminAction.
+
+import { useEffect, useState } from 'react';
+import { notFound, useParams } from 'next/navigation';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
+import { getUserProfileForAdminAction, type UserProfile } from '@/app/actions/admin-users-actions';
+import { Loader2 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,77 +28,6 @@ import {
 } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
-interface UserProfile {
-    uid: string;
-    displayName: string;
-    email: string;
-    photoURL?: string;
-    role: string;
-    farmName?: string;
-    farmLocation?: string;
-    city?: string;
-    country?: string;
-    mainCrops?: string[];
-    assignedAdvisorId?: string;
-    assignedAdvisorName?: string;
-    createdAt?: string;
-    lastSignInTime?: string;
-    emailVerified?: boolean;
-    disabled?: boolean;
-    tags?: string[];
-}
-
-async function getUserProfile(userId: string): Promise<UserProfile | null> {
-    if (!isFirebaseAdminInitialized) {
-        return null;
-    }
-
-    try {
-        // Get user from Firebase Auth
-        const authUser = await adminAuth.getUser(userId);
-
-        // Get user document from Firestore
-        const userDoc = await adminDb.collection('users').doc(userId).get();
-        const userData = userDoc.exists ? userDoc.data() : {};
-
-        // Get advisor name if assigned
-        let assignedAdvisorName = undefined;
-        if (userData?.assignedAdvisorId) {
-            const advisorDoc = await adminDb.collection('advisors').doc(userData.assignedAdvisorId).get();
-            if (advisorDoc.exists) {
-                assignedAdvisorName = advisorDoc.data()?.name;
-            }
-        }
-
-        return {
-            uid: authUser.uid,
-            displayName: authUser.displayName || 'Unknown User',
-            email: authUser.email || 'N/A',
-            photoURL: authUser.photoURL || undefined,
-            role: userData?.role || 'pending',
-            farmName: userData?.farmName,
-            farmLocation: userData?.farmLocation,
-            city: userData?.city,
-            country: userData?.country,
-            mainCrops: userData?.mainCrops,
-            assignedAdvisorId: userData?.assignedAdvisorId,
-            assignedAdvisorName,
-            createdAt: authUser.metadata.creationTime
-                ? format(new Date(authUser.metadata.creationTime), 'PPP')
-                : undefined,
-            lastSignInTime: authUser.metadata.lastSignInTime
-                ? format(new Date(authUser.metadata.lastSignInTime), 'PPP p')
-                : 'Never',
-            emailVerified: authUser.emailVerified,
-            disabled: authUser.disabled,
-            tags: userData?.tags,
-        };
-    } catch (error: any) {
-        console.error('Error fetching user profile:', error);
-        return null;
-    }
-}
-
 function getRoleVariant(role: string) {
     switch (role) {
         case 'Admin':
@@ -107,10 +41,20 @@ function getRoleVariant(role: string) {
     }
 }
 
-export default async function UserProfilePage({ params }: { params: Promise<{ id: string }> }) {
-    const { id } = await params;
-    const user = await getUserProfile(id);
+export default function UserProfilePage() {
+    const { id } = useParams<{ id: string }>();
+    const [user, setUser] = useState<UserProfile | null | undefined>(undefined);
 
+    useEffect(() => {
+        getIdTokenOrThrow()
+            .then(token => getUserProfileForAdminAction(token, id))
+            .then(setUser)
+            .catch(() => setUser(null));
+    }, [id]);
+
+    if (user === undefined) {
+        return <div className="flex justify-center p-12"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+    }
     if (!user) {
         notFound();
     }

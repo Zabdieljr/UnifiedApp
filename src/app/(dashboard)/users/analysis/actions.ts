@@ -4,8 +4,11 @@
 import { adminDb } from "@/lib/firebase/admin-app";
 import { analyzeUserActivityFlow, updateUserWithAnalysis, AnalyzeUserActivityInput } from "@/ai/flows/analyze-user-activity";
 import { revalidatePath } from "next/cache";
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
-export async function analyzeUserActivityAction(userId: string) {
+export async function analyzeUserActivityAction(idToken: string, userId: string) {
+  const caller = await requirePermission(idToken, 'UserAnalysis', 'view');
+  if ('error' in caller) return { error: caller.error };
   if (!userId) {
     return { error: 'User ID must be provided.' };
   }

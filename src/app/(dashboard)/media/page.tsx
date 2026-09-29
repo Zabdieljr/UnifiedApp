@@ -1,9 +1,16 @@
 
-'use server';
+'use client';
+
+// SECURITY: this page used to run storage diagnostics during server render (pre-rendered at build
+// time, so the bucket file list was served to anyone). It now loads through a Media-gated action.
+
+import { useEffect, useState } from 'react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, XCircle, HardDrive, AlertTriangle, ChevronDown, UploadCloud } from 'lucide-react';
-import { getStorageDiagnostics } from '@/lib/storage/diagnostics';
+import { getStorageDiagnosticsAction } from '@/app/actions/storage-admin-actions';
+import type { StorageDiagnosticsResult } from '@/lib/storage/diagnostics';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
@@ -11,8 +18,18 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { MediaUploadForm } from '@/components/media-upload-form';
 
 
-export default async function MediaPage() {
-  const { checks, error } = await getStorageDiagnostics();
+export default function MediaPage() {
+  const [result, setResult] = useState<StorageDiagnosticsResult | null>(null);
+
+  useEffect(() => {
+    getIdTokenOrThrow()
+      .then(token => getStorageDiagnosticsAction(token))
+      .then(setResult)
+      .catch((e: Error) => setResult({ checks: [], files: null, error: e.message }));
+  }, []);
+
+  const checks = result?.checks ?? [];
+  const error = result?.error ?? null;
 
   const renderDetails = (details: any) => {
     return (

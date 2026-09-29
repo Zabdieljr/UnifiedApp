@@ -1,7 +1,16 @@
 
 
-'use server';
+'use client';
 
+// SECURITY: this page used to be a server component pre-rendered at build time, which served the
+// full user list (emails included) to anyone. It now loads users in the browser through the
+// permission-checked listUsersForAdminAction, and reloads when the users collection changes.
+
+import { useEffect, useState, useCallback } from 'react';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
+import { listUsersForAdminAction } from '@/app/actions/admin-users-actions';
 import {
   Card,
   CardContent,
@@ -11,78 +20,39 @@ import {
 } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AddUserDialog } from '@/components/add-user-dialog';
-import { UserData } from '@/components/users-table';
+import type { UserData } from '@/components/users-table';
 import { UsersTableWithFilters } from '@/components/users-table-with-filters';
-import { adminAuth, adminDb } from '@/firebase/admin';
-import { format } from 'date-fns';
-import { UserRecord } from 'firebase-admin/auth';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { Users, UserCheck, UserX, Clock, Shield } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
-async function getAllAuthUsers(nextPageToken?: string): Promise<UserRecord[]> {
-  const listUsersResult = await adminAuth.listUsers(1000, nextPageToken);
-  const users = listUsersResult.users;
-  if (listUsersResult.pageToken) {
-    const nextPageUsers = await getAllAuthUsers(listUsersResult.pageToken);
-    users.push(...nextPageUsers);
-  }
-  return users;
-}
+export default function UsersPage() {
+  const firestore = useFirestore();
+  const [users, setUsers] = useState<UserData[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-async function getUsers(): Promise<UserData[]> {
-  try {
-    // 1. Fetch Firestore Users (Primary Source)
-    // We know this works because other parts of the app use it.
-    const usersSnapshot = await adminDb.collection('users').get();
-
-    if (usersSnapshot.empty) {
-      console.log("Firestore users collection is empty.");
-      // If DB is empty, we can't show much.
-    }
-
-    // 2. Try Fetching Auth Users (Enrichment)
-    // This might fail if ADC permissions are missing, but we shouldn't block the UI.
-    let authUsersMap = new Map<string, UserRecord>();
+  const loadUsers = useCallback(async () => {
     try {
-      const authUsers = await getAllAuthUsers();
-      authUsers.forEach(u => authUsersMap.set(u.uid, u));
-    } catch (authError) {
-      console.error("Warning: Failed to fetch Auth users. Displaying Firestore data only.", authError);
+      const result = await listUsersForAdminAction(await getIdTokenOrThrow());
+      setUsers(result.users);
+      setLoadError(result.error ?? null);
+    } catch (e: any) {
+      setLoadError(e.message);
     }
+  }, []);
 
-    // 3. Map Firestore Users to UserData
-    const users: UserData[] = usersSnapshot.docs.map(doc => {
-      const data = doc.data();
-      const authUser = authUsersMap.get(doc.id);
-
-      return {
-        id: doc.id,
-        uid: doc.id,
-        displayName: data.displayName || data.name || authUser?.displayName || 'N/A',
-        email: data.email || authUser?.email || 'N/A',
-        role: data.role || 'pending',
-        // Use Auth metadata if available, otherwise "Unknown"
-        lastSignInTime: authUser?.metadata?.lastSignInTime
-          ? format(new Date(authUser.metadata.lastSignInTime), 'PPP')
-          : 'Unknown',
-        disabled: authUser?.disabled ?? data.disabled ?? false,
-        hasAuthRecord: !!authUser,
-        // Include avatar if available in Firestore
-        avatarUrl: data.photoURL || authUser?.photoURL,
-      };
-    });
-
-    return users;
-  } catch (error) {
-    console.error("Critical Error fetching users from Firestore:", error);
-    return [];
-  }
-}
-
-export default async function UsersPage() {
-  const users = await getUsers();
+  // Load once, then reload (debounced) whenever the users collection changes, so adding,
+  // editing or deleting a user refreshes the list like the old server-rendered page did.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    loadUsers();
+    const unsub = onSnapshot(collection(firestore, 'users'), () => {
+      clearTimeout(timer);
+      timer = setTimeout(loadUsers, 500);
+    }, () => { /* listener errors are non-fatal; initial load already ran */ });
+    return () => { clearTimeout(timer); unsub(); };
+  }, [firestore, loadUsers]);
 
   const totalUsers = users.length;
   const adminUsers = users.filter(u => u.role === 'Admin').length;
@@ -152,6 +122,8 @@ export default async function UsersPage() {
           </Card>
         </div>
 
+
+        {loadError && <p className="text-sm text-destructive">{loadError}</p>}
 
         <Tabs defaultValue="all">
           <TabsList>

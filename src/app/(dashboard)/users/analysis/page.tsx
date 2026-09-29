@@ -17,6 +17,7 @@ import { analyzeUserActivityAction } from './actions';
 import type { AnalyzeUserActivityOutput } from '@/ai/flows/analyze-user-activity';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   userId: z.string().min(1, 'Please enter a User ID.'),
@@ -62,7 +63,7 @@ export default function UserAnalysisPage() {
     setAnalysisResult(null);
 
     try {
-      const result = await analyzeUserActivityAction(values.userId);
+      const result = await analyzeUserActivityAction(await getIdTokenOrThrow(), values.userId);
       if (result.error) {
         setError(result.error);
       } else if (result.analysis) {

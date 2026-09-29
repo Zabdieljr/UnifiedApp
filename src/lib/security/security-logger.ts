@@ -1,4 +1,5 @@
-'use server';
+// SECURITY: deliberately NOT a 'use server' module: as server actions anyone could write fake audit-log entries.
+// Do not import this file from client components.
 
 /**
  * SECURITY: Immutable Audit Logger

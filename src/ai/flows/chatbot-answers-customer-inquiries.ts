@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const AnswerCustomerInquiryInputSchema = z.object({
   question: z.string().describe('The customer inquiry.'),
@@ -22,7 +23,10 @@ const AnswerCustomerInquiryOutputSchema = z.object({
 });
 export type AnswerCustomerInquiryOutput = z.infer<typeof AnswerCustomerInquiryOutputSchema>;
 
-export async function answerCustomerInquiry(input: AnswerCustomerInquiryInput): Promise<AnswerCustomerInquiryOutput> {
+export async function answerCustomerInquiry(idToken: string, input: AnswerCustomerInquiryInput): Promise<AnswerCustomerInquiryOutput> {
+  // SECURITY: runs a paid model; signed-in users only
+  const caller = await requireUser(idToken);
+  if ('error' in caller) throw new Error(caller.error);
   return answerCustomerInquiryFlow(input);
 }
 

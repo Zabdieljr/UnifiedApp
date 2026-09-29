@@ -11,6 +11,7 @@ import { adminAuth } from '@/firebase/admin';
 import { getFirestore } from 'firebase-admin/firestore';
 import type { Affiliate } from '@/lib/products';
 import { randomBytes } from 'crypto';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 // Initialize Firestore through the admin SDK
 const adminDb = getFirestore();
@@ -35,8 +36,12 @@ export type SetUserRoleOutput = z.infer<typeof SetUserRoleOutputSchema>;
 const SUPER_USER_UID = "ixvua8js8ebzijiz1wk2whrrv3m2";
 
 // Export a wrapper function that can be called from server components
-export async function setUserRole(input: SetUserRoleInput): Promise<SetUserRoleOutput> {
-  return setUserRoleFlow(input);
+export async function setUserRole(idToken: string, input: Omit<SetUserRoleInput, 'requestingUserId'>): Promise<SetUserRoleOutput> {
+  // SECURITY: only a verified main-app Admin may change roles. requestingUserId used to come from
+  // the browser (forgeable); it is now always the verified caller.
+  const caller = await requireRole(idToken, ['Admin']);
+  if ('error' in caller) return { success: false, message: caller.error };
+  return setUserRoleFlow({ ...input, requestingUserId: caller.uid });
 }
 
 // Helper to generate a unique affiliate code
@@ -64,7 +69,7 @@ export const setUserRoleFlow = ai.defineFlow(
       } else if (requestingUserId) {
         // Security Check: Verify that the user making the request is an admin.
         const requestingUser = await adminAuth.getUser(requestingUserId);
-        if (requestingUser.customClaims?.['role'] === 'admin') {
+        if (['admin', 'Admin'].includes(requestingUser.customClaims?.['role'])) {
           isAuthorized = true;
         }
       }

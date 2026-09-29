@@ -1,4 +1,5 @@
-'use server';
+// SECURITY: deliberately NOT a 'use server' module: as server actions anyone could lock/unlock accounts, revoke sessions and alert admins.
+// Do not import this file from client components.
 
 /**
  * SECURITY: Real-Time Threat Detection & Response

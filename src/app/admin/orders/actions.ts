@@ -3,6 +3,7 @@
 import { adminDb } from '@/firebase/admin';
 import { shipstation } from '@/lib/shop/shipstation';
 import { FieldValue } from 'firebase-admin/firestore';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 export type RateQuote = {
     carrierCode: string;
@@ -13,7 +14,9 @@ export type RateQuote = {
     shippingAmount: number; // Total
 };
 
-export async function getRates(orderId: string) {
+export async function getRates(idToken: string, orderId: string) {
+    const caller = await requirePermission(idToken, 'Shop', 'edit');
+    if ('error' in caller) return { error: caller.error };
     // In a real app, we would fetch the order, get address/weight, and call shipstation.getRates()
     // Here we simulate it.
 
@@ -56,7 +59,10 @@ export async function getRates(orderId: string) {
     return { success: true, rates: mockRates };
 }
 
-export async function createLabel(orderId: string, rate: RateQuote) {
+export async function createLabel(idToken: string, orderId: string, rate: RateQuote) {
+    // SECURITY: shipping labels cost money
+    const caller = await requirePermission(idToken, 'Shop', 'edit');
+    if ('error' in caller) return { error: caller.error };
     // Simulate label creation
 
     // 1. Authenticate & Verify (Simulated)

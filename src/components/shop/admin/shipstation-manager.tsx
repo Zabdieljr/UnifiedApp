@@ -10,6 +10,7 @@ import { Loader2, Package, Truck, CheckCircle, AlertCircle } from 'lucide-react'
 import { getRates, createLabel, type RateQuote } from '@/app/admin/orders/actions';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ShipStationManagerProps {
     order: any; // Type as needed
@@ -32,7 +33,7 @@ export function ShipStationManager({ order }: ShipStationManagerProps) {
     const handleGetRates = async () => {
         setLoadingRates(true);
         try {
-            const res = await getRates(order.id);
+            const res = await getRates(await getIdTokenOrThrow(), order.id);
             if (res.success) {
                 setRates(res.rates);
                 toast({ title: "Rates Fetched", description: "Showing available carriers from ShipStation (Simulated)." });
@@ -53,7 +54,7 @@ export function ShipStationManager({ order }: ShipStationManagerProps) {
 
         setCreatingLabel(true);
         try {
-            const res = await createLabel(order.id, rate);
+            const res = await createLabel(await getIdTokenOrThrow(), order.id, rate);
             if (res.success && res.trackingNumber && res.labelUrl) {
                 setLabelResult({ trackingNumber: res.trackingNumber, labelUrl: res.labelUrl });
                 toast({ title: "Label Created", description: `Order shipped via ${rate.serviceName}` });

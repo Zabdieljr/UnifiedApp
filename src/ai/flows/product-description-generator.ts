@@ -10,6 +10,7 @@
 
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
+import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 
 const ProductDescriptionInputSchema = z.object({
   productName: z.string().describe('The name of the product.'),
@@ -24,7 +25,9 @@ const ProductDescriptionOutputSchema = z.object({
 });
 export type ProductDescriptionOutput = z.infer<typeof ProductDescriptionOutputSchema>;
 
-export async function generateProductDescription(input: ProductDescriptionInput): Promise<ProductDescriptionOutput> {
+export async function generateProductDescription(idToken: string, input: ProductDescriptionInput): Promise<ProductDescriptionOutput> {
+  const caller = await requirePermission(idToken, 'Shop', 'edit');
+  if ('error' in caller) throw new Error(caller.error);
   return generateProductDescriptionFlow(input);
 }
 
