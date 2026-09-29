@@ -39,14 +39,12 @@ export function JoinRequestsPopover({
     const [isLoading, setIsLoading] = useState(true);
     const [respondingTo, setRespondingTo] = useState<string | null>(null);
     const [open, setOpen] = useState(false);
+    const canManage = isHost || isModerator;
 
-    // Only show for hosts and moderators
-    if (!isHost && !isModerator) {
-        return null;
-    }
-
-    // Fetch join requests on mount and poll
+    // Fetch join requests on mount and poll (hosts and moderators only)
     useEffect(() => {
+        if (!canManage) return;
+
         const fetchRequests = async () => {
             try {
                 const data = await getJoinRequestsAction(roomId);
@@ -64,7 +62,7 @@ export function JoinRequestsPopover({
         const interval = setInterval(fetchRequests, 5000);
 
         return () => clearInterval(interval);
-    }, [roomId]);
+    }, [roomId, canManage]);
 
     const handleRespond = useCallback(async (userId: string, approve: boolean) => {
         if (!currentUserId) return;
@@ -88,6 +86,12 @@ export function JoinRequestsPopover({
     };
 
     const pendingCount = requests.length;
+
+    // Only show for hosts and moderators. This must come after all hooks: a listener promoted
+    // mid-room would otherwise change the hook order and crash the component.
+    if (!canManage) {
+        return null;
+    }
 
     return (
         <Popover open={open} onOpenChange={setOpen}>

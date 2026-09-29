@@ -9,11 +9,15 @@ Never report "done" without this. If a step can't run, say which one and why.
 
 ## 1. Automated checks (from the repo root)
 ```bash
-npm run typecheck      # must be 0 errors
-npm run build          # must pass, and all pages must generate
+npm run typecheck        # must be 0 errors
+npm run lint -- --quiet  # must be 0 errors (warnings are the known baseline)
+npm test                 # must pass
+npm run build            # must pass, and all pages must generate
 ```
-- Baseline (2026-09-28): typecheck 0 errors, build passes, 96 pages. Compare against it. Any
-  new error or a lower page count is a regression you introduced.
+- Baseline (2026-09-29): typecheck 0 errors, lint 0 errors / ~1.9k warnings, 41 tests passing,
+  build passes with 96 pages. Compare against it. Any new error, failing test, or lower page
+  count is a regression you introduced.
+- The same checks run in CI (`.github/workflows/pr-check.yml`) on every PR.
 - If typecheck complains about a missing module under `.next/types/` after deleting a route,
   that's stale generated types. Run the build (which regenerates them), then re-run typecheck.
 - "Could not load the default credentials" during the build or dev means local ADC isn't set

@@ -58,11 +58,6 @@ export function UpgradeModal({
     const [plans, setPlans] = useState<PlanRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Don't render modal if upgrades are disabled
-    if (!upgradesEnabled) {
-        return null;
-    }
-
     // Fetch plans from Firestore
     useEffect(() => {
         async function fetchPlans() {
@@ -75,10 +70,10 @@ export function UpgradeModal({
                 setIsLoading(false);
             }
         }
-        if (open) {
+        if (open && upgradesEnabled) {
             fetchPlans();
         }
-    }, [open]);
+    }, [open, upgradesEnabled]);
 
     // Filter to show only upgrade options
     const upgradeTiers = plans.filter(t => {
@@ -114,6 +109,12 @@ export function UpgradeModal({
             ? selectedTierData.yearlyPrice / 12
             : selectedTierData.monthlyPrice
         : 0;
+
+    // Don't render modal if upgrades are disabled. This must come after all hooks:
+    // upgradesEnabled loads async, and an early return above a hook crashes when it flips.
+    if (!upgradesEnabled) {
+        return null;
+    }
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

@@ -71,8 +71,11 @@ Claude Code enforces the hard gates through `.claude/settings.json`.
 | Typecheck | `npm run typecheck`. **Must be 0 errors** |
 | Production build | `npm run build`. **Must pass**. It also runs the typecheck |
 | Genkit dev UI | `npm run genkit:dev` |
-| Lint | ⚠️ Broken: `next lint` was removed in Next 16. Don't rely on it |
-| Tests | None yet (planned: Vitest, Firestore rules tests, Playwright) |
+| Lint | `npm run lint -- --quiet`. **Must be 0 errors.** About 1.9k warnings are the known baseline. Don't add new ones in the code you touch |
+| Unit tests | `npm test` (Vitest, `src/**/*.test.ts`). **Must pass.** Add tests for pure logic and security helpers you write |
+
+**CI:** `.github/workflows/pr-check.yml` runs typecheck, lint, tests and build on every PR to
+`master`. Don't merge a red PR.
 
 **Local credentials:** the Admin SDK uses Google Application Default Credentials only. Locally,
 that needs `gcloud auth application-default login`. Without it, server actions fail with
@@ -132,7 +135,8 @@ so some uploads in topics/subtopics only work in production. This is expected; d
 - Don't merge, force-push, or rewrite history unless the user explicitly asks.
 - `staging` and `client-webbapp-mykywa` are **intentionally frozen**. Don't sync them unless
   asked. (The client branch has its own `apphosting.yaml`.)
-- `.github/workflows/*` deploy workflows are legacy (inactive since Jan 2026). App Hosting
+- The old GitHub deploy workflows were removed on 2026-09-29. The only workflow is
+  `pr-check.yml`, which checks and never deploys. App Hosting
   deploys directly from GitHub.
 
 ## 7. Documentation convention (required for non-trivial work)

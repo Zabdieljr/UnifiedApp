@@ -1,0 +1,60 @@
+name: PR Check
+
+# Runs on every PR into master (and on pushes to master) so breakages are caught
+# BEFORE a merge deploys to the live app. This workflow never deploys anything:
+# App Hosting deploys master directly.
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: pr-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Public client config (same values as apphosting.yaml; not secrets).
+      NEXT_PUBLIC_FIREBASE_API_KEY: AIzaSyDqoBMcmFusBooWWPushikYVtQV9FxRfvw
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: beza-nexus.firebaseapp.com
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: beza-nexus
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: beza-nexus.firebasestorage.app
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "300510548806"
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:300510548806:web:67a7c76ac724843d210b47"
+      NEXT_PUBLIC_FIREBASE_DATABASE_URL: https://beza-nexus-default-rtdb.firebaseio.com/
+      FIREBASE_PROJECT_ID: beza-nexus
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint (errors fail; warnings are the known baseline)
+        run: npm run lint -- --quiet
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        # No Google credentials in CI, so server-side data fetches during prerender log
+        # "Could not load the default credentials". That is expected and non-fatal.
+        run: npm run build

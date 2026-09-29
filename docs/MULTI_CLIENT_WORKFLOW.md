@@ -1,5 +1,9 @@
 # Multi-Client & Daily Workflow Strategy
 
+> ⚠️ **Outdated (2026-09-29):** the GitHub Actions deploy workflows described below were removed.
+> Each client runs on its own Firebase project with an **App Hosting backend that deploys a branch**
+> directly from GitHub. The only workflow left is `pr-check.yml` (checks, no deploys). See `AGENTS.md`.
+
 This guide explains how to manage multiple white-label clients using a single codebase and how to structure your daily development work.
 
 ---
