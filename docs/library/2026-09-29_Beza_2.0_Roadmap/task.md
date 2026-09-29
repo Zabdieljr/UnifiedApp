@@ -14,10 +14,9 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on owner
       was simulated locally without `.env` and passes.
 
 ## Stage 2 — Security sweep
-- [~] Money modules: code done on `sep29-security-money` (see `2026-09-29_Security_Money/`).
-      Waiting on merge approval + a rules deploy decision.
-- [~] Live Rooms & streams: code done on `sep29-security-rooms` (see `2026-09-29_Security_Rooms/`).
-- [ ] Consultations / bookings / availability
+- [x] Money modules: **live** (PR #148, 2026-09-29).
+- [x] Live Rooms & streams: **live** (PR #149, 2026-09-29).
+- [~] Consultations / bookings / availability: PR #151 (see `2026-09-29_Security_Consultations/`).
 - [ ] Community / chat / bookmarks / notifications / reports
 - [ ] Remaining modules
 - [ ] Firestore rules tests (emulator) + rules cleanup
