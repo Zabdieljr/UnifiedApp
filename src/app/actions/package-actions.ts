@@ -10,7 +10,7 @@ import {
     getPackageById,
     PackageSessionUsage
 } from '@/types/consultation-packages';
-import { createNotificationAction } from './notification-actions';
+import { createNotificationAction } from '@/lib/notifications/create-notification';
 import { addDays } from 'date-fns';
 import { requireUser } from '@/lib/security/require-auth';
 

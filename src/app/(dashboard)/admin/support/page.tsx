@@ -47,6 +47,7 @@ import {
     updateSupportRequestStatusAction,
 } from '@/app/actions/support-actions';
 import { format } from 'date-fns';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 type SupportStatus = 'pending' | 'in_progress' | 'resolved' | 'closed';
 
@@ -95,7 +96,7 @@ export default function AdminSupportPage() {
     const fetchRequests = async () => {
         setIsLoading(true);
         try {
-            const result = await getSupportRequestsAction();
+            const result = await getSupportRequestsAction(await getIdTokenOrThrow());
             if (result.requests) {
                 setRequests(result.requests as SupportRequest[]);
             }
@@ -117,7 +118,7 @@ export default function AdminSupportPage() {
     const handleStatusUpdate = async (requestId: string, newStatus: SupportStatus) => {
         setIsUpdating(true);
         try {
-            const result = await updateSupportRequestStatusAction(requestId, newStatus);
+            const result = await updateSupportRequestStatusAction(await getIdTokenOrThrow(), requestId, newStatus);
             if (result.success) {
                 setRequests(prev =>
                     prev.map(r => (r.id === requestId ? { ...r, status: newStatus } : r))

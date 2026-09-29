@@ -53,6 +53,7 @@ interface UploadProgress {
 }
 
 import { MediaViewer } from './media-viewer';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const renderMessageContent = (msg: Message, isSentByMe: boolean) => {
   switch (msg.type) {
@@ -339,12 +340,12 @@ export function ConversationWindow({ chatId }: { chatId: string }) {
 
   const handleReaction = async (messageId: string, reaction: string) => {
     if (!user) return;
-    await addReactionToMessageAction({ chatId, messageId, userId: user.uid, reaction });
+    await addReactionToMessageAction(await getIdTokenOrThrow(), { chatId, messageId, reaction });
   };
 
   const handleDeleteMessage = async (messageId: string) => {
     if (!user) return;
-    await deleteMessageAction({ chatId, messageId, userId: user.uid });
+    await deleteMessageAction(await getIdTokenOrThrow(), { chatId, messageId });
   };
 
   const removeUpload = (fileToRemove: File) => {

@@ -45,6 +45,7 @@ import {
     addSupportReplyAction,
 } from '@/app/actions/support-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // ============================================
 // Types
@@ -218,7 +219,7 @@ function RequestDetail({
 
     const handleStatusChange = async (status: SupportStatus) => {
         setIsUpdatingStatus(true);
-        const result = await updateSupportRequestStatusAction(req.id, status);
+        const result = await updateSupportRequestStatusAction(await getIdTokenOrThrow(), req.id, status);
         setIsUpdatingStatus(false);
         if (result.error) {
             toast({ title: 'Error', description: result.error, variant: 'destructive' });
@@ -230,7 +231,7 @@ function RequestDetail({
         setIsSending(true);
         const result = await addSupportReplyAction(
             req.id,
-            user.uid,
+            await getIdTokenOrThrow(),
             user.displayName || user.email || 'Admin',
             replyText
         );

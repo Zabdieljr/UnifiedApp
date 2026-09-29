@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import admin, { adminAuth, adminDb, adminStorage, isFirebaseAdminInitialized } from '@/lib/firebase/admin-app';
 import { revalidatePath } from 'next/cache';
-import { createNotificationAction } from '@/app/actions/notification-actions';
+import { createNotificationAction } from '@/lib/notifications/create-notification';
 import { requirePermission } from '@/lib/security/require-auth';
 
 // import { Pest } from '@/app/(dashboard)/pests/page'; // Removed circular dependency
@@ -2088,77 +2088,7 @@ export async function incrementPostReshareCountAction(postId: string) {
     }
 }
 
-const chatActionSchema = z.object({
-    currentUserId: z.string().min(1),
-    targetUserId: z.string().min(1),
-});
-
-export async function getOrCreateChat(values: z.infer<typeof chatActionSchema>): Promise<{ chatId?: string; error?: string }> {
-    const validated = chatActionSchema.safeParse(values);
-    if (!validated.success) {
-        return { error: 'Invalid user IDs provided.' };
-    }
-
-    const { currentUserId, targetUserId } = validated.data;
-    if (currentUserId === targetUserId) {
-        return { error: 'Cannot create a chat with yourself.' };
-    }
-
-    // Generate a consistent, predictable chat room ID
-    const chatId = [currentUserId, targetUserId].sort().join('_');
-
-    try {
-        const chatRoomRef = admin.database().ref(`chatRooms/${chatId}`);
-        const snapshot = await chatRoomRef.get();
-
-        if (snapshot.exists()) {
-            // Chat room already exists
-            return { chatId };
-        }
-
-        // Chat room doesn't exist, so create it
-        const [currentUserSnap, targetUserSnap] = await Promise.all([
-            adminDb.collection('users').doc(currentUserId).get(),
-            adminDb.collection('users').doc(targetUserId).get()
-        ]);
-
-        if (!currentUserSnap.exists || !targetUserSnap.exists) {
-            return { error: 'One or both users could not be found in Firestore.' };
-        }
-        const currentUserData = currentUserSnap.data();
-        const targetUserData = targetUserSnap.data();
-
-        // Create chat room metadata in RTDB
-        const newChatRoomData = {
-            participantIds: {
-                [currentUserId]: true,
-                [targetUserId]: true,
-            },
-            participants: {
-                [currentUserId]: {
-                    displayName: currentUserData?.displayName || 'Unknown User',
-                    photoURL: currentUserData?.photoURL || null,
-                },
-                [targetUserId]: {
-                    displayName: targetUserData?.displayName || 'Unknown User',
-                    photoURL: targetUserData?.photoURL || null,
-                }
-            },
-            createdAt: admin.database.ServerValue.TIMESTAMP,
-            updatedAt: admin.database.ServerValue.TIMESTAMP,
-        };
-        await chatRoomRef.set(newChatRoomData);
-
-        // Update the user-to-chat index for both users
-        await admin.database().ref(`userChats/${currentUserId}/${chatId}`).set(true);
-        await admin.database().ref(`userChats/${targetUserId}/${chatId}`).set(true);
-
-        return { chatId };
-    } catch (error: any) {
-        console.error('Error creating or getting chat room:', error);
-        return { error: `Failed to create chat room: ${error.message}` };
-    }
-}
+// getOrCreateChat lives in '@/app/actions/chat-actions' (verified caller). The legacy duplicate here was removed.
 
 // Comment Like Action
 const toggleCommentLikeSchema = z.object({

@@ -1,4 +1,6 @@
-'use server';
+// SECURITY: deliberately NOT a 'use server' module. As server actions these were an open email
+// relay (anyone could send any email through the app's Resend account). Only server code
+// (support-actions) imports them. Do not import this file from client components.
 
 import { Resend } from 'resend';
 

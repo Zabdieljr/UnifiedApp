@@ -4,7 +4,7 @@ import { adminDb, adminAuth } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
 import { Consultation, ConsultantProfile, BookingRequest, Booking } from '@/types/video-consultation';
 import { FieldValue, Transaction, Timestamp } from 'firebase-admin/firestore';
-import { createNotificationAction } from '@/app/actions/notification-actions';
+import { createNotificationAction } from '@/lib/notifications/create-notification';
 import { addMinutes } from 'date-fns';
 import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
 

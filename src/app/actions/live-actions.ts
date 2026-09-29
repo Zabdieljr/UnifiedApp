@@ -5,7 +5,7 @@ import { LiveStream } from '@/types/live';
 import { LiveRoom, CreateRoomData, ROOM_MAX_PARTICIPANTS, ModerationReason, ModerationLogEntry, JoinRequest } from '@/types/rooms';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
-import { createNotificationAction } from '@/app/actions/notification-actions';
+import { createNotificationAction } from '@/lib/notifications/create-notification';
 import { requireUser } from '@/lib/security/require-auth';
 
 // ============================================

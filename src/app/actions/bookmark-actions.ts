@@ -2,6 +2,7 @@
 
 import { adminDb } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
+import { requireUser } from '@/lib/security/require-auth';
 
 // ============================================
 // Bookmark Types
@@ -35,7 +36,10 @@ export interface BookmarkFolder {
 /**
  * Get all bookmarks for a user
  */
-export async function getBookmarksAction(userId: string): Promise<BookmarkItem[]> {
+export async function getBookmarksAction(idToken: string): Promise<BookmarkItem[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const snapshot = await db
@@ -72,9 +76,12 @@ export async function getBookmarksAction(userId: string): Promise<BookmarkItem[]
  * Add a bookmark
  */
 export async function addBookmarkAction(
-    userId: string,
+    idToken: string,
     bookmark: Omit<BookmarkItem, 'id' | 'savedAt'>
 ): Promise<{ success: boolean; bookmarkId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const now = new Date();
@@ -113,9 +120,12 @@ export async function addBookmarkAction(
  * Remove a bookmark
  */
 export async function removeBookmarkAction(
-    userId: string,
+    idToken: string,
     bookmarkId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
         await db
@@ -137,9 +147,12 @@ export async function removeBookmarkAction(
  * Check if an item is bookmarked
  */
 export async function isBookmarkedAction(
-    userId: string,
+    idToken: string,
     url: string
 ): Promise<boolean> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return false;
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const snapshot = await db
@@ -164,7 +177,10 @@ export async function isBookmarkedAction(
 /**
  * Get user's bookmark folders
  */
-export async function getBookmarkFoldersAction(userId: string): Promise<BookmarkFolder[]> {
+export async function getBookmarkFoldersAction(idToken: string): Promise<BookmarkFolder[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const snapshot = await db
@@ -213,9 +229,12 @@ export async function getBookmarkFoldersAction(userId: string): Promise<Bookmark
  * Create a bookmark folder
  */
 export async function createBookmarkFolderAction(
-    userId: string,
+    idToken: string,
     folder: { name: string; color: string }
 ): Promise<{ success: boolean; folderId?: string; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const docRef = await db
@@ -240,9 +259,12 @@ export async function createBookmarkFolderAction(
  * Delete a bookmark folder (moves bookmarks to unfiled)
  */
 export async function deleteBookmarkFolderAction(
-    userId: string,
+    idToken: string,
     folderId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const batch = db.batch();
@@ -278,10 +300,13 @@ export async function deleteBookmarkFolderAction(
  * Move bookmark to folder
  */
 export async function moveBookmarkToFolderAction(
-    userId: string,
+    idToken: string,
     bookmarkId: string,
     folderId: string | null
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
         await db

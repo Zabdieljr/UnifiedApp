@@ -3,6 +3,7 @@
 import { adminDb } from '@/firebase/admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { TopContributor, CommunityHealthScore, ActivityHeatmapData } from '@/types/analytics';
+import { requirePermission } from '@/lib/security/require-auth';
 
 export interface AnalyticsData {
     totalMembers: number;
@@ -50,7 +51,9 @@ function getPreviousPeriodDates(period: string): { start: Date; end: Date } {
     };
 }
 
-export async function getAnalyticsDataAction(period: string = '30d'): Promise<{ data: AnalyticsData | null; error?: string }> {
+export async function getAnalyticsDataAction(idToken: string, period: string = '30d'): Promise<{ data: AnalyticsData | null; error?: string }> {
+    const caller = await requirePermission(idToken, 'Analytics', 'view');
+    if ('error' in caller) return { data: null, error: caller.error };
     try {
         const periodStart = getPeriodStartDate(period);
         const previousPeriod = getPreviousPeriodDates(period);
