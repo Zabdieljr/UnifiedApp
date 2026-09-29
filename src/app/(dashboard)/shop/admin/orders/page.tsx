@@ -1,6 +1,6 @@
 'use client';
 
-import { useFirestore, useCollection, useUser } from '@/firebase';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collectionGroup, query, orderBy, limit } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,7 +9,6 @@ import { Button } from '@/components/ui/button';
 import { Loader2, ArrowLeft, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import { useMemo } from 'react';
 
 export default function AdminOrdersPage() {
     const firestore = useFirestore();
@@ -17,7 +16,7 @@ export default function AdminOrdersPage() {
 
     // Collection Group Query to get ALL orders
     // Only run if the user is confirmed as an admin
-    const ordersQuery = useMemo(() => {
+    const ordersQuery = useMemoFirebase(() => {
         return firestore && userRole === 'Admin'
             ? query(collectionGroup(firestore, 'orders'), orderBy('orderDate', 'desc'), limit(50))
             : null;
