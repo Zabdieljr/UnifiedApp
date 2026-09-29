@@ -1,6 +1,6 @@
 'use client';
 
-import { useFirestore, useCollection, useUser } from '@/firebase';
+import { useFirestore, useCollection, useUser, useMemoFirebase } from '@/firebase';
 import { collectionGroup, query, where, limit } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,6 @@ import { useParams } from 'next/navigation';
 import { ShipStationManager } from '@/components/shop/admin/shipstation-manager';
 import { format } from 'date-fns';
 import { Separator } from '@/components/ui/separator';
-import { useMemo } from 'react';
 
 export default function AdminOrderDetailsPage() {
     const { id } = useParams();
@@ -21,7 +20,7 @@ export default function AdminOrderDetailsPage() {
     // Note: we need to cast 'id' to string if it comes as array
     const orderId = Array.isArray(id) ? id[0] : id;
 
-    const orderQuery = useMemo(() => {
+    const orderQuery = useMemoFirebase(() => {
         return firestore && userRole === 'Admin'
             ? query(collectionGroup(firestore, 'orders'), where('id', '==', orderId), limit(1))
             : null;
