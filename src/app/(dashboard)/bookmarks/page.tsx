@@ -43,6 +43,7 @@ import {
     BookmarkFolder,
     BookmarkType,
 } from '@/app/actions/bookmark-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 
 // Type icons and colors
@@ -196,8 +197,8 @@ export default function BookmarksPage() {
             setIsLoading(true);
             try {
                 const [bookmarksData, foldersData] = await Promise.all([
-                    getBookmarksAction(user.uid),
-                    getBookmarkFoldersAction(user.uid),
+                    getBookmarksAction(await getIdTokenOrThrow()),
+                    getBookmarkFoldersAction(await getIdTokenOrThrow()),
                 ]);
                 setBookmarks(bookmarksData);
                 setFolders(foldersData);
@@ -217,12 +218,12 @@ export default function BookmarksPage() {
         // Optimistic update
         setBookmarks(prev => prev.filter(b => b.id !== id));
 
-        const result = await removeBookmarkAction(user.uid, id);
+        const result = await removeBookmarkAction(await getIdTokenOrThrow(), id);
         if (result.success) {
             toast({ title: 'Bookmark removed' });
         } else {
             // Reload on failure
-            const data = await getBookmarksAction(user.uid);
+            const data = await getBookmarksAction(await getIdTokenOrThrow());
             setBookmarks(data);
             toast({ variant: 'destructive', title: 'Error', description: result.error });
         }

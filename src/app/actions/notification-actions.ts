@@ -9,18 +9,10 @@ import type { NotificationType, NotificationPriority } from '@/types/notificatio
 // Types for Server Actions
 // ============================================
 
-export interface CreateNotificationInput {
-    userId: string;  // Target user who receives the notification
-    type: NotificationType;
-    priority?: NotificationPriority;
-    title: string;
-    message: string;
-    actorId?: string;
-    actorName?: string;
-    actorPhotoURL?: string;
-    actionUrl?: string;
-    metadata?: Record<string, any>;
-}
+// createNotificationAction moved to '@/lib/notifications/create-notification' (server-only).
+export type { CreateNotificationInput } from '@/lib/notifications/create-notification';
+import { requireUser, requireRole } from '@/lib/security/require-auth';
+import { createNotificationAction } from '@/lib/notifications/create-notification';
 
 export interface NotificationDoc {
     id: string;
@@ -42,46 +34,14 @@ export interface NotificationDoc {
 // Server Actions
 // ============================================
 
-/**
- * Creates a notification for a specific user.
- * This is typically called by other server actions when events occur.
- */
-export async function createNotificationAction(input: CreateNotificationInput) {
-    try {
-        if (!input.userId) {
-            return { error: 'User ID is required' };
-        }
-
-        const notificationsRef = adminDb.collection(`users/${input.userId}/notifications`);
-
-        const notificationData = {
-            type: input.type,
-            priority: input.priority || 'medium',
-            title: input.title,
-            message: input.message,
-            timestamp: FieldValue.serverTimestamp(),
-            isRead: false,
-            isArchived: false,
-            ...(input.actorId && { actorId: input.actorId }),
-            ...(input.actorName && { actorName: input.actorName }),
-            ...(input.actorPhotoURL && { actorPhotoURL: input.actorPhotoURL }),
-            ...(input.actionUrl && { actionUrl: input.actionUrl }),
-            ...(input.metadata && { metadata: input.metadata }),
-        };
-
-        const docRef = await notificationsRef.add(notificationData);
-
-        return { success: true, notificationId: docRef.id };
-    } catch (error: any) {
-        console.error('[createNotificationAction] Error:', error);
-        return { error: error.message || 'Failed to create notification' };
-    }
-}
 
 /**
  * Fetches notifications for a user.
  */
-export async function getNotificationsAction(userId: string, limitCount: number = 50) {
+export async function getNotificationsAction(idToken: string, limitCount: number = 50) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const userId = caller.uid;
     try {
         if (!userId) {
             return { error: 'User ID is required' };
@@ -124,7 +84,10 @@ export async function getNotificationsAction(userId: string, limitCount: number 
 /**
  * Marks a single notification as read.
  */
-export async function markNotificationReadAction(userId: string, notificationId: string) {
+export async function markNotificationReadAction(idToken: string, notificationId: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const userId = caller.uid;
     try {
         if (!userId || !notificationId) {
             return { error: 'User ID and Notification ID are required' };
@@ -144,7 +107,10 @@ export async function markNotificationReadAction(userId: string, notificationId:
 /**
  * Marks all unread notifications as read.
  */
-export async function markAllNotificationsReadAction(userId: string) {
+export async function markAllNotificationsReadAction(idToken: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const userId = caller.uid;
     try {
         if (!userId) {
             return { error: 'User ID is required' };
@@ -177,7 +143,10 @@ export async function markAllNotificationsReadAction(userId: string) {
 /**
  * Archives (soft deletes) a notification.
  */
-export async function archiveNotificationAction(userId: string, notificationId: string) {
+export async function archiveNotificationAction(idToken: string, notificationId: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const userId = caller.uid;
     try {
         if (!userId || !notificationId) {
             return { error: 'User ID and Notification ID are required' };
@@ -197,7 +166,10 @@ export async function archiveNotificationAction(userId: string, notificationId: 
 /**
  * Clears (archives) all notifications.
  */
-export async function clearAllNotificationsAction(userId: string) {
+export async function clearAllNotificationsAction(idToken: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    const userId = caller.uid;
     try {
         if (!userId) {
             return { error: 'User ID is required' };
@@ -230,7 +202,10 @@ export async function clearAllNotificationsAction(userId: string) {
 /**
  * Gets the unread notification count for a user.
  */
-export async function getUnreadNotificationCountAction(userId: string) {
+export async function getUnreadNotificationCountAction(idToken: string) {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { count: 0 };
+    const userId = caller.uid;
     try {
         if (!userId) {
             return { count: 0 };
@@ -253,7 +228,9 @@ export async function getUnreadNotificationCountAction(userId: string) {
 /**
  * Creates a test notification for development/demo purposes.
  */
-export async function createTestNotificationAction(userId: string, type: NotificationType = 'system') {
+export async function createTestNotificationAction(idToken: string, userId: string, type: NotificationType = 'system') {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { error: caller.error };
     try {
         if (!userId) {
             return { error: 'User ID is required' };

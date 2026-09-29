@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
 import { decodeUserId } from '@/lib/user-id-encoder';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface UserProfile {
     id: string;
@@ -184,7 +185,7 @@ export default function UserProfilePage() {
                     followersCount: Math.max(0, (prev.followersCount || 0) - 1)
                 } : null);
 
-                const result = await unfollowUserAction(currentUser.uid, userId);
+                const result = await unfollowUserAction(await getIdTokenOrThrow(), userId);
                 if (!result.success) {
                     // Revert on error
                     setIsFollowing(true);
@@ -209,7 +210,7 @@ export default function UserProfilePage() {
                     followersCount: (prev.followersCount || 0) + 1
                 } : null);
 
-                const result = await followUserAction(currentUser.uid, userId);
+                const result = await followUserAction(await getIdTokenOrThrow(), userId);
                 if (!result.success) {
                     // Revert
                     setIsFollowing(false);

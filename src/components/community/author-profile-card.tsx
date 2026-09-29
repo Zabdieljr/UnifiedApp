@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
 import { getProfileUrl } from '@/lib/user-id-encoder';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface AuthorProfileCardProps {
     authorId: string;
@@ -197,7 +198,7 @@ export function AuthorProfileCard({
 
         try {
             if (optimisticFollowing) {
-                const result = await unfollowUserAction(user.uid, authorId);
+                const result = await unfollowUserAction(await getIdTokenOrThrow(), authorId);
                 if (result?.error) throw new Error(result.error);
                 setIsFollowing(false);
                 toast({
@@ -206,7 +207,7 @@ export function AuthorProfileCard({
                     duration: 2000,
                 });
             } else {
-                const result = await followUserAction(user.uid, authorId);
+                const result = await followUserAction(await getIdTokenOrThrow(), authorId);
                 if (result?.error) throw new Error(result.error);
                 setIsFollowing(true);
                 toast({

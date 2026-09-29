@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Group notifications by date
 function groupByDate(notifications: NotificationDoc[]): Record<string, NotificationDoc[]> {
@@ -84,7 +85,7 @@ export default function NotificationsPage() {
     const fetchNotifications = async () => {
         if (!user?.uid) return;
         setIsLoading(true);
-        const result = await getNotificationsAction(user.uid, 100);
+        const result = await getNotificationsAction(await getIdTokenOrThrow(), 100);
         if (result.notifications) {
             setNotifications(result.notifications);
         } else if (result.error) {
@@ -101,7 +102,7 @@ export default function NotificationsPage() {
         setNotifications(prev => prev.map(n =>
             n.id === id ? { ...n, isRead: true } : n
         ));
-        const result = await markNotificationReadAction(user.uid, id);
+        const result = await markNotificationReadAction(await getIdTokenOrThrow(), id);
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
             fetchNotifications(); // Revert on error
@@ -113,7 +114,7 @@ export default function NotificationsPage() {
         setIsActionLoading(true);
         // Optimistic update
         setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
-        const result = await markAllNotificationsReadAction(user.uid);
+        const result = await markAllNotificationsReadAction(await getIdTokenOrThrow());
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
             fetchNotifications();
@@ -127,7 +128,7 @@ export default function NotificationsPage() {
         if (!user?.uid) return;
         // Optimistic update
         setNotifications(prev => prev.filter(n => n.id !== id));
-        const result = await archiveNotificationAction(user.uid, id);
+        const result = await archiveNotificationAction(await getIdTokenOrThrow(), id);
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
             fetchNotifications();
@@ -139,7 +140,7 @@ export default function NotificationsPage() {
         setIsActionLoading(true);
         const count = notifications.length;
         setNotifications([]);
-        const result = await clearAllNotificationsAction(user.uid);
+        const result = await clearAllNotificationsAction(await getIdTokenOrThrow());
         if (result.error) {
             toast({ variant: 'destructive', title: 'Error', description: result.error });
             fetchNotifications();

@@ -35,11 +35,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { getAdvisorsAction, updateConsultationAction, getOrCreateChat } from '@/app/actions';
+import { getAdvisorsAction, updateConsultationAction } from '@/app/actions';
+import { getOrCreateChat } from '@/app/actions/chat-actions';
 import { useToast } from '@/hooks/use-toast';
 import { Consultation } from '@/app/(dashboard)/consultations/page';
 import { Advisor } from '@/app/(dashboard)/advisors/page';
 import { useChatStore } from '@/hooks/use-chat-store';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   id: z.string().min(1),
@@ -137,7 +139,7 @@ export function EditConsultationDialog({ consultation }: EditConsultationDialogP
 
         // If an advisor and user are present, create/get the chat
         if (finalAdvisorId && values.userId) {
-          const chatResult = await getOrCreateChat({
+          const chatResult = await getOrCreateChat(await getIdTokenOrThrow(), {
             currentUserId: finalAdvisorId,
             targetUserId: values.userId,
           });

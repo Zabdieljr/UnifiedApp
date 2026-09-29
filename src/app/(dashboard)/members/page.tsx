@@ -24,10 +24,10 @@ import {
     Sparkles
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getOrCreateChat } from '@/app/actions/chat-actions';
-import { createNotificationAction } from '@/app/actions/notification-actions';
+import { getOrCreateChat, notifyChatMessageAction } from '@/app/actions/chat-actions';
 import { ref, push, set, serverTimestamp as rtdbServerTimestamp, get, update } from 'firebase/database';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function MembersDirectoryPage() {
     const { user } = useUser();
@@ -91,24 +91,14 @@ export default function MembersDirectoryPage() {
 
         try {
             if (isFollowing) {
-                const result = await unfollowUserAction(user.uid, memberId);
+                const result = await unfollowUserAction(await getIdTokenOrThrow(), memberId);
                 if (result?.error) throw new Error(result.error);
                 toast({ title: 'Unfollowed', duration: 2000 });
             } else {
-                const result = await followUserAction(user.uid, memberId);
+                const result = await followUserAction(await getIdTokenOrThrow(), memberId);
                 if (result?.error) throw new Error(result.error);
 
-                // Send follow notification to the target user
-                createNotificationAction({
-                    userId: memberId,
-                    type: 'follow',
-                    title: 'New Follower!',
-                    message: `${user.displayName || 'Someone'} started following you.`,
-                    actorId: user.uid,
-                    actorName: user.displayName || undefined,
-                    actorPhotoURL: user.photoURL || undefined,
-                    actionUrl: `/profile/${user.uid}`,
-                });
+                // The follow notification is sent server-side by followUserAction.
 
                 toast({
                     title: '🎉 Following!',
@@ -160,7 +150,7 @@ export default function MembersDirectoryPage() {
             setQuickIntroTarget(member);
         } else {
             // Fall back to direct chat - create chat room first
-            const result = await getOrCreateChat({ currentUserId: user.uid, targetUserId: memberId });
+            const result = await getOrCreateChat(await getIdTokenOrThrow(), { targetUserId: memberId });
             if (result.chatId) {
                 setActiveChatId(result.chatId);
                 openChat();
@@ -176,7 +166,7 @@ export default function MembersDirectoryPage() {
 
         try {
             // Get or create the chat room
-            const result = await getOrCreateChat({ currentUserId: user.uid, targetUserId: quickIntroTarget.uid });
+            const result = await getOrCreateChat(await getIdTokenOrThrow(), { targetUserId: quickIntroTarget.uid });
             if (result.error || !result.chatId) {
                 toast({ variant: 'destructive', title: 'Error', description: result.error || 'Failed to create chat.' });
                 return;
@@ -209,17 +199,8 @@ export default function MembersDirectoryPage() {
             });
 
             // Send notification to the recipient
-            createNotificationAction({
-                userId: quickIntroTarget.uid,
-                type: 'message',
-                priority: 'medium',
-                title: 'New Message',
-                message: `${user.displayName || 'Someone'} sent you a message: "${message.substring(0, 50)}${message.length > 50 ? '...' : ''}"`,
-                actorId: user.uid,
-                actorName: user.displayName || undefined,
-                actorPhotoURL: user.photoURL || undefined,
-                actionUrl: `/messages`,
-            }).catch(console.error);
+            // Server builds the notification from the verified sender and the chat's participants
+            getIdTokenOrThrow().then(t => notifyChatMessageAction(t, chatId, message)).catch(console.error);
 
             toast({
                 title: '✨ Message sent!',

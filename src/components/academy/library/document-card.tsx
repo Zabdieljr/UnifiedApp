@@ -13,6 +13,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { useFirebase } from '@/firebase/provider';
 import { addBookmarkAction, removeBookmarkAction, getBookmarksAction, isBookmarkedAction } from '@/app/actions/bookmark-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DocumentCardProps {
     document: LibraryDocument;
@@ -34,7 +35,7 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
 
     useEffect(() => {
         if (!user) return;
-        isBookmarkedAction(user.uid, documentUrl).then(setIsBookmarked);
+        getIdTokenOrThrow().then(t => isBookmarkedAction(t, documentUrl)).then(setIsBookmarked).catch(() => {});
     }, [user, documentUrl]);
 
     const handleBookmarkToggle = async (e: React.MouseEvent) => {
@@ -47,7 +48,7 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
             if (isBookmarked) {
                 let docId = bookmarkDocId;
                 if (!docId) {
-                    const bookmarks = await getBookmarksAction(user.uid);
+                    const bookmarks = await getBookmarksAction(await getIdTokenOrThrow());
                     const match = bookmarks.find(b => b.url === documentUrl);
                     docId = match?.id ?? null;
                 }
@@ -55,7 +56,7 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
                     toast({ variant: 'destructive', title: 'Error', description: 'Could not find bookmark.' });
                     return;
                 }
-                const result = await removeBookmarkAction(user.uid, docId);
+                const result = await removeBookmarkAction(await getIdTokenOrThrow(), docId);
                 if (result.success) {
                     setIsBookmarked(false);
                     setBookmarkDocId(null);
@@ -64,7 +65,7 @@ export function DocumentCard({ document, priority = false }: DocumentCardProps) 
                     toast({ variant: 'destructive', title: 'Error', description: result.error });
                 }
             } else {
-                const result = await addBookmarkAction(user.uid, {
+                const result = await addBookmarkAction(await getIdTokenOrThrow(), {
                     type: 'post',
                     title: document.title,
                     subtitle: document.description,

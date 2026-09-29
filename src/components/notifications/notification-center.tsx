@@ -41,6 +41,7 @@ import {
 } from '@/app/actions/notification-actions';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Single notification item
 interface NotificationItemProps {
@@ -237,7 +238,7 @@ export function NotificationCenter() {
             n.id === id ? { ...n, isRead: true } : n
         ));
 
-        const result = await markNotificationReadAction(user.uid, id);
+        const result = await markNotificationReadAction(await getIdTokenOrThrow(), id);
         if (result.error) {
             toast({
                 title: 'Error',
@@ -254,7 +255,7 @@ export function NotificationCenter() {
         // Optimistic update
         setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
 
-        const result = await markAllNotificationsReadAction(user.uid);
+        const result = await markAllNotificationsReadAction(await getIdTokenOrThrow());
         if (result.error) {
             toast({
                 title: 'Error',
@@ -272,7 +273,7 @@ export function NotificationCenter() {
             n.id === id ? { ...n, isArchived: true } : n
         ));
 
-        const result = await archiveNotificationAction(user.uid, id);
+        const result = await archiveNotificationAction(await getIdTokenOrThrow(), id);
         if (result.error) {
             toast({
                 title: 'Error',

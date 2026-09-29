@@ -14,6 +14,8 @@ const MEMBER_PAGES = [
   '/subscription',
   '/bookmarks',
   '/notifications',
+  '/messages',
+  '/video-consultations',
   '/settings',
 ]
 

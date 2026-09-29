@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { adminDb } from '@/firebase/admin';
 import { FieldValue } from 'firebase-admin/firestore';
 import { revalidatePath } from 'next/cache';
-import { createNotificationAction } from './notification-actions';
+import { createNotificationAction } from '@/lib/notifications/create-notification';
 import {
     sendSupportNotificationToAdminAction,
     sendSupportConfirmationToUserAction,
 } from './email-actions';
+import { requirePermission } from '@/lib/security/require-auth';
 
 // ============================================
 // Zod Schemas
@@ -87,7 +88,10 @@ export async function submitContactFormAction(data: ContactFormInput) {
 /**
  * Get all support requests (for admin panel).
  */
-export async function getSupportRequestsAction(limitCount: number = 50) {
+export async function getSupportRequestsAction(idToken: string, limitCount: number = 50) {
+    // SECURITY: support requests contain private messages and emails (support staff only)
+    const caller = await requirePermission(idToken, 'Users', 'view');
+    if ('error' in caller) return { error: caller.error };
     try {
         const snapshot = await adminDb
             .collection('support_requests')
@@ -113,9 +117,12 @@ export async function getSupportRequestsAction(limitCount: number = 50) {
  * Update support request status.
  */
 export async function updateSupportRequestStatusAction(
+    idToken: string,
     requestId: string,
     status: 'pending' | 'in_progress' | 'resolved' | 'closed'
 ) {
+    const caller = await requirePermission(idToken, 'Users', 'edit');
+    if ('error' in caller) return { error: caller.error };
     try {
         if (!requestId) {
             return { error: 'Request ID is required.' };
@@ -139,10 +146,14 @@ export async function updateSupportRequestStatusAction(
  */
 export async function addSupportReplyAction(
     requestId: string,
-    adminId: string,
+    idToken: string,
     adminName: string,
     content: string
 ) {
+    // SECURITY: replies are signed by the verified support staff member
+    const caller = await requirePermission(idToken, 'Users', 'edit');
+    if ('error' in caller) return { error: caller.error };
+    const adminId = caller.uid;
     try {
         if (!requestId || !content.trim()) {
             return { error: 'Request ID and content are required.' };

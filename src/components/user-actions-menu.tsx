@@ -19,6 +19,7 @@ import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { getOrCreateChat } from '@/app/actions/chat-actions';
 import { useChatStore } from '@/hooks/use-chat-store';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 
 interface UserActionsMenuProps {
@@ -41,7 +42,7 @@ export function UserActionsMenu({ user }: UserActionsMenuProps) {
       return;
     }
 
-    const result = await getOrCreateChat({ currentUserId: currentUser.uid, targetUserId: user.uid });
+    const result = await getOrCreateChat(await getIdTokenOrThrow(), { targetUserId: user.uid });
     if (result.error) {
       toast({ variant: 'destructive', title: 'Chat Error', description: result.error });
     } else if (result.chatId) {

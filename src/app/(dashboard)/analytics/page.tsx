@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Period options
 const PERIOD_OPTIONS: { value: AnalyticsPeriod; label: string }[] = [
@@ -133,7 +134,7 @@ export default function AnalyticsDashboardPage() {
         const loadData = async () => {
             setIsLoading(true);
             try {
-                const result = await getAnalyticsDataAction(period);
+                const result = await getAnalyticsDataAction(await getIdTokenOrThrow(), period);
                 if (result.data) {
                     setData(result.data);
                 } else {
@@ -150,7 +151,7 @@ export default function AnalyticsDashboardPage() {
     const handleRefresh = async () => {
         setIsRefreshing(true);
         try {
-            const result = await getAnalyticsDataAction(period);
+            const result = await getAnalyticsDataAction(await getIdTokenOrThrow(), period);
             if (result.data) {
                 setData(result.data);
             }

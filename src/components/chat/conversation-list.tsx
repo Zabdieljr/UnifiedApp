@@ -29,6 +29,7 @@ import { clearChatAction } from '@/app/actions/chat-actions';
 import { useToast } from '@/hooks/use-toast';
 import { format, isToday, isYesterday } from 'date-fns';
 import { motion } from 'framer-motion';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 function ClearChatDialog({ chatId, onClear }: { chatId: string, onClear: () => void }) {
   return (
@@ -159,7 +160,7 @@ function ConversationItem({ chatId, searchQuery = '', index }: { chatId: string;
   };
 
   const handleClearChat = async () => {
-    const result = await clearChatAction(chatId);
+    const result = await clearChatAction(await getIdTokenOrThrow(), chatId);
     if (result.error) {
       toast({ variant: 'destructive', title: 'Error', description: result.error });
     } else {
