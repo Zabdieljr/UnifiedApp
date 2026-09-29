@@ -38,6 +38,9 @@ const eslintConfig = defineConfig([
     'docs/**',
     'public/**',
     '*.bak',
+    'e2e/report/**',
+    'test-results/**',
+    'playwright-report/**',
   ]),
 ])
 

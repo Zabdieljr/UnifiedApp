@@ -50,3 +50,9 @@ firestore-debug.log
 !.env.example
 .firebase/logs/vsce-debug.log
 .firebase/logs/vsce-debug.log
+
+# e2e (Playwright): temporary sign-in state, reports, traces
+/e2e/.auth/
+/e2e/report/
+/test-results/
+/playwright-report/
