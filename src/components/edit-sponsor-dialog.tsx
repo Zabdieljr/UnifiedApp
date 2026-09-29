@@ -30,6 +30,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { updateSponsorAction } from '@/app/actions';
 import type { Sponsor } from '@/lib/sponsors-data';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   id: z.string().min(1),
@@ -91,7 +92,7 @@ export function EditSponsorDialog({ sponsor, onSponsorUpdated }: EditSponsorDial
     }
 
     try {
-      const result = await updateSponsorAction(formData);
+      const result = await updateSponsorAction(await getIdTokenOrThrow(), formData);
       if (result.error) {
         setError(result.error);
       } else {

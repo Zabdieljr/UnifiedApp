@@ -22,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { replaceImageInSubtopicGalleryAction } from '@/app/actions/subtopic-actions';
 import { useToast } from '@/hooks/use-toast';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ReplaceGalleryImageDialogProps {
     topicId: string;
@@ -65,7 +66,7 @@ export function ReplaceGalleryImageDialog({ topicId, subTopicId, oldImageUrl, on
     formData.append('newImage', values.newImage);
 
     try {
-      const result = await replaceImageInSubtopicGalleryAction(formData);
+      const result = await replaceImageInSubtopicGalleryAction(await getIdTokenOrThrow(), formData);
 
       if (result.error) {
         setError(result.error);

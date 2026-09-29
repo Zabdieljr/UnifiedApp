@@ -3,7 +3,7 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { CheckCircle, XCircle, HardDrive, AlertTriangle, ChevronDown, UploadCloud } from 'lucide-react';
-import { getStorageDiagnosticsAction } from '@/app/actions';
+import { getStorageDiagnostics } from '@/lib/storage/diagnostics';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { MediaUploadForm } from '@/components/media-upload-form';
 
 
 export default async function MediaPage() {
-  const { checks, error } = await getStorageDiagnosticsAction();
+  const { checks, error } = await getStorageDiagnostics();
 
   const renderDetails = (details: any) => {
     return (

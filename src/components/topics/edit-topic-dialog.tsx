@@ -32,6 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Topic } from '@/app/actions/topic-actions';
 import { Checkbox } from '../ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   title: z.string().min(1, "Nombre is required."),
@@ -106,7 +107,7 @@ export function EditTopicDialog({ topic, onTopicUpdated }: EditTopicDialogProps)
     }
     
     try {
-      const result = await updateTopicAction(topic.id, formData);
+      const result = await updateTopicAction(await getIdTokenOrThrow(), topic.id, formData);
        if (result.error) {
         setError(result.error);
       } else {

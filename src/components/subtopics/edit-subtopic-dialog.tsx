@@ -34,6 +34,7 @@ import { Checkbox } from '../ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { SubTopic } from '@/app/actions/subtopic-actions';
 import { Textarea } from '../ui/textarea';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   title: z.string().min(1, "Name is required."),
@@ -124,7 +125,7 @@ export function EditSubtopicDialog({ topicId, subTopic, onSubtopicUpdated }: Edi
     }
 
     try {
-      const result = await updateSubTopicAction(formData);
+      const result = await updateSubTopicAction(await getIdTokenOrThrow(), formData);
        if (result.error) {
         setError(result.error);
       } else {

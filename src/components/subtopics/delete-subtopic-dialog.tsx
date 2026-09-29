@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deleteSubTopicAction } from '@/app/actions/subtopic-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteSubtopicDialogProps {
   topicId: string;
@@ -36,7 +37,7 @@ export function DeleteSubtopicDialog({ topicId, subTopicId, subTopicName, onSubt
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteSubTopicAction(topicId, subTopicId);
+      const result = await deleteSubTopicAction(await getIdTokenOrThrow(), topicId, subTopicId);
       if (result.error) {
         setError(result.error);
       } else {

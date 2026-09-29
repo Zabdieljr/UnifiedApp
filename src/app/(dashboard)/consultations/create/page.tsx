@@ -22,6 +22,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useCollection, useFirestore, useMemoFirebase, useUser } from "@/firebase";
 import { collection } from "firebase/firestore";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface User {
     uid: string;
@@ -75,7 +76,7 @@ export default function CreateConsultationPage() {
         }
 
         try {
-            const result = await createConsultationAction({
+            const result = await createConsultationAction(await getIdTokenOrThrow(), {
                 ...values,
                 user: selectedUser.displayName,
                 userId: selectedUser.uid,

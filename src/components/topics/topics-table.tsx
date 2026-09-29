@@ -21,6 +21,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useToast } from '@/hooks/use-toast';
 import { updateTopicStatusAction } from '@/app/actions/topic-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface TopicsTableProps {
   topics: Topic[];
@@ -31,7 +32,7 @@ export function TopicsTable({ topics }: TopicsTableProps) {
 
   const handleStatusChange = async (topicId: string, currentStatus: 'Published' | 'Draft') => {
     const newStatus = currentStatus === 'Published' ? 'Draft' : 'Published';
-    const result = await updateTopicStatusAction(topicId, newStatus);
+    const result = await updateTopicStatusAction(await getIdTokenOrThrow(), topicId, newStatus);
 
     if (result.error) {
       toast({

@@ -34,6 +34,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '../ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Textarea } from '../ui/textarea';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   title: z.string().min(1, "Name is required."),
@@ -127,7 +128,7 @@ export function AddSubtopicDialog({ topicId, parentId = null, onSubtopicAdded, t
     }
     
     try {
-      const result = await createSubTopicAction(formData);
+      const result = await createSubTopicAction(await getIdTokenOrThrow(), formData);
        if (result.error) {
         setError(result.error);
       } else {

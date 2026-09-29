@@ -57,6 +57,7 @@ import {
     type ContentType,
     type ContentStatus,
 } from '@/app/actions/discover-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // ─── Meta maps ────────────────────────────────────────────────────────────────
 
@@ -124,7 +125,7 @@ function ContentForm({
             return;
         }
         setIsSaving(true);
-        const res = await saveDiscoverContentAction({ ...form, id: initial.id });
+        const res = await saveDiscoverContentAction(await getIdTokenOrThrow(), { ...form, id: initial.id });
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -424,7 +425,7 @@ function PipelineTab() {
 
     const load = useCallback(async () => {
         setIsLoading(true);
-        const res = await getDiscoverContentAction();
+        const res = await getDiscoverContentAction(undefined, await getIdTokenOrThrow());
         if (res.items) setItems(res.items);
         setIsLoading(false);
     }, []);
@@ -432,7 +433,7 @@ function PipelineTab() {
     useEffect(() => { load(); }, [load]);
 
     const handleDelete = async (id: string) => {
-        const res = await deleteDiscoverContentAction(id);
+        const res = await deleteDiscoverContentAction(await getIdTokenOrThrow(), id);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -442,7 +443,7 @@ function PipelineTab() {
     };
 
     const handleStatusChange = async (id: string, status: ContentStatus) => {
-        const res = await updateContentStatusAction(id, status);
+        const res = await updateContentStatusAction(await getIdTokenOrThrow(), id, status);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -814,7 +815,7 @@ function AIHubTab() {
     useEffect(() => { load(); }, [load]);
 
     const handleApprove = async (id: string) => {
-        const res = await updateContentStatusAction(id, 'published');
+        const res = await updateContentStatusAction(await getIdTokenOrThrow(), id, 'published');
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {
@@ -824,7 +825,7 @@ function AIHubTab() {
     };
 
     const handleReject = async (id: string) => {
-        const res = await deleteDiscoverContentAction(id);
+        const res = await deleteDiscoverContentAction(await getIdTokenOrThrow(), id);
         if (res.error) {
             toast({ variant: 'destructive', title: 'Error', description: res.error });
         } else {

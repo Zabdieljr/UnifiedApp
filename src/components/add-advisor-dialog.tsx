@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { createAdvisorAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -54,7 +55,7 @@ export function AddAdvisorDialog() {
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await createAdvisorAction(values);
+      const result = await createAdvisorAction(await getIdTokenOrThrow(), values);
        if (result.error) {
         setError(result.error);
       } else {

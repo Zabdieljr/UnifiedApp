@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deleteTopicCategoryAction } from '@/app/actions/topic-category-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteTopicCategoryButtonProps {
   categoryId: string;
@@ -34,7 +35,7 @@ export function DeleteTopicCategoryButton({ categoryId, categoryName }: DeleteTo
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteTopicCategoryAction(categoryId);
+      const result = await deleteTopicCategoryAction(await getIdTokenOrThrow(), categoryId);
       if (result.error) {
         setError(result.error);
       } else {

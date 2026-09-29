@@ -32,6 +32,7 @@ import {
 import { ReportDialog } from './report-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export interface Comment {
   id: string;
@@ -168,7 +169,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
     }, 3000);
 
     try {
-      const result = await toggleCommentLikeAction({ postId: post.id, commentId: comment.id, userId: user.uid });
+      const result = await toggleCommentLikeAction(await getIdTokenOrThrow(), { postId: post.id, commentId: comment.id });
       console.log(`[CommentItem] Like saved in ${Date.now() - startTime}ms`);
       clearTimeout(timeoutId);
 
@@ -222,7 +223,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
     }, 3000);
 
     try {
-      const result = await addCommentReactionAction({ postId: post.id, commentId: comment.id, userId: user.uid, reaction });
+      const result = await addCommentReactionAction(await getIdTokenOrThrow(), { postId: post.id, commentId: comment.id, reaction });
       console.log(`[CommentItem] Reaction saved in ${Date.now() - startTime}ms`);
       clearTimeout(timeoutId);
 

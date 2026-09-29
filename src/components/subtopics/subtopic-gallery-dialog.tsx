@@ -28,6 +28,7 @@ import { z } from 'zod';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { EditGalleryImageDialog } from './edit-gallery-image-dialog';
 import { ReplaceGalleryImageDialog } from './replace-gallery-image-dialog';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 
 interface SubtopicGalleryDialogProps {
@@ -75,7 +76,7 @@ export function SubtopicGalleryDialog({ topicId, subTopic, onActionComplete }: S
     if (values.image) formData.append('image', values.image);
 
     try {
-      const result = await uploadImageToSubtopicGalleryAction(formData);
+      const result = await uploadImageToSubtopicGalleryAction(await getIdTokenOrThrow(), formData);
       if (result.error) {
         setUploadError(result.error);
       } else {
@@ -98,7 +99,7 @@ export function SubtopicGalleryDialog({ topicId, subTopic, onActionComplete }: S
     setDeleteError(null);
     setUploadError(null);
     try {
-      const result = await deleteImageFromSubtopicGalleryAction(topicId, subTopic.id, imageUrl);
+      const result = await deleteImageFromSubtopicGalleryAction(await getIdTokenOrThrow(), topicId, subTopic.id, imageUrl);
       if (result.error) {
         setDeleteError(result.error);
       } else {

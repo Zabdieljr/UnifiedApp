@@ -18,6 +18,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { deleteStorageFileAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface DeleteFileButtonProps {
   filePath: string;
@@ -37,7 +38,7 @@ export function DeleteFileButton({ filePath }: DeleteFileButtonProps) {
     setIsDeleting(true);
     setError(null);
     try {
-      const result = await deleteStorageFileAction(filePath);
+      const result = await deleteStorageFileAction(await getIdTokenOrThrow(), filePath);
       if (result.error) {
         setError(result.error);
       } else {

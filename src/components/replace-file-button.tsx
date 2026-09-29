@@ -21,6 +21,10 @@ import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { replaceStorageFileAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { withIdToken } from '@/firebase/id-token';
+
+// Adds the caller's ID token to the FormData (the server action verifies it)
+const replaceStorageFileWithToken = withIdToken(replaceStorageFileAction);
 
 interface ReplaceFileButtonProps {
   filePath: string;
@@ -38,7 +42,7 @@ function SubmitButton() {
 
 export function ReplaceFileButton({ filePath }: ReplaceFileButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [state, formAction] = useActionState(replaceStorageFileAction, {});
+  const [state, formAction] = useActionState(replaceStorageFileWithToken, {});
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
 

@@ -35,6 +35,7 @@ import { ReportDialog } from './report-dialog';
 import { usePermissions } from '@/hooks/use-permissions';
 import { BookmarkButton } from './bookmark-button';
 import { AuthorProfileCard } from './author-profile-card';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export interface MediaItem {
   url: string;
@@ -111,7 +112,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   useEffect(() => {
     // This is a simple implementation. For production, you might want to avoid
     // counting views from the same user repeatedly in a short time.
-    incrementPostViewAction(post.id);
+    getIdTokenOrThrow().then(t => incrementPostViewAction(t, post.id));
   }, [post.id]);
 
   const getInitials = (name: string | null | undefined) => {
@@ -192,7 +193,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     }, 3000);
 
     try {
-      const result = await toggleLikeAction({ postId: post.id, userId: user.uid });
+      const result = await toggleLikeAction(await getIdTokenOrThrow(), { postId: post.id });
       console.log(`[PostCard] Like saved in ${Date.now() - startTime}ms`);
       clearTimeout(timeoutId);
 
@@ -243,7 +244,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     }, 3000);
 
     try {
-      const result = await addOrUpdateReactionAction({ postId: post.id, userId: user.uid, reaction });
+      const result = await addOrUpdateReactionAction(await getIdTokenOrThrow(), { postId: post.id, reaction });
       console.log(`[PostCard] Reaction saved in ${Date.now() - startTime}ms`);
       clearTimeout(timeoutId);
 

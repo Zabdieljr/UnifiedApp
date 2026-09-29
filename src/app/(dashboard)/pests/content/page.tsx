@@ -22,6 +22,7 @@ import { PestTopic, getPestTopicsAction, deletePestTopicAction } from '@/app/act
 import { PestTopicDialog } from '@/components/pest-topic-dialog';
 import { Trash2 } from 'lucide-react';
 import Image from 'next/image';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function PestContentPage() {
     const [topics, setTopics] = useState<PestTopic[]>([]);
@@ -112,7 +113,7 @@ export default function PestContentPage() {
                                                     className="text-destructive hover:text-destructive/90"
                                                     onClick={async () => {
                                                         if (confirm('Are you sure you want to delete this topic?')) {
-                                                            await deletePestTopicAction(topic.id);
+                                                            await deletePestTopicAction(await getIdTokenOrThrow(), topic.id);
                                                             loadTopics();
                                                         }
                                                     }}

@@ -36,6 +36,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { createInteractionAction } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   type: z.enum(['Note', 'Call', 'Meeting']),
@@ -64,7 +65,7 @@ export function LogInteractionDialog({ userId }: LogInteractionDialogProps) {
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await createInteractionAction({ ...values, userId });
+      const result = await createInteractionAction(await getIdTokenOrThrow(), { ...values, userId });
       if (result.error) {
         setError(result.error);
       } else {

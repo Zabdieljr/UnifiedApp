@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useRouter } from 'next/navigation';
 import { seedContentCategoriesAction, seedContentTypesAction } from '@/app/actions/content-meta-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface SeedContentMetaButtonProps {
     type: 'category' | 'type';
@@ -27,7 +28,7 @@ export function SeedContentMetaButton({ type }: SeedContentMetaButtonProps) {
     setError(null);
     try {
       const action = type === 'category' ? seedContentCategoriesAction : seedContentTypesAction;
-      const result = await action();
+      const result = await action(await getIdTokenOrThrow());
       if (result.error) {
         setError(result.error);
       } else {

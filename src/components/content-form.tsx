@@ -31,6 +31,7 @@ import { Topic, SubTopicWithChildren } from "@/app/actions/topic-actions";
 import { ScrollArea } from "./ui/scroll-area";
 import { EditTopicDialog } from "./topics/edit-topic-dialog";
 import { EditSubtopicDialog } from "./subtopics/edit-subtopic-dialog";
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 
 const formSchema = z.object({
@@ -335,7 +336,7 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
 
     const handleCloneTopic = async (originalTopicId: string) => {
         // Pass content ID if editing existing content so the clone is linked
-        const result = await cloneTopicAction(originalTopicId, isEditMode ? content?.id : undefined);
+        const result = await cloneTopicAction(await getIdTokenOrThrow(), originalTopicId, isEditMode ? content?.id : undefined);
         if (result.success && result.newTopicId) {
             // If creating new content (no ID yet), track this clone to link after save
             if (!isEditMode) {
@@ -382,8 +383,8 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
 
         try {
             const result = isEditMode
-                ? await updateContentAction(content.id, formData)
-                : await createContentAction(formData);
+                ? await updateContentAction(await getIdTokenOrThrow(), content.id, formData)
+                : await createContentAction(await getIdTokenOrThrow(), formData);
 
             if (result.error) {
                 setError(result.error);
@@ -392,9 +393,10 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
                 const contentId = (result as { contentId?: string }).contentId;
                 if (!isEditMode && contentId && pendingClonedTopicIds.length > 0) {
                     // Link all pending cloned topics to the new content
+                    const idToken = await getIdTokenOrThrow();
                     await Promise.all(
                         pendingClonedTopicIds.map(topicId =>
-                            linkClonedTopicToContentAction(topicId, contentId)
+                            linkClonedTopicToContentAction(idToken, topicId, contentId)
                         )
                     );
                     setPendingClonedTopicIds([]);  // Clear pending list

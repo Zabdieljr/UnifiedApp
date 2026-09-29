@@ -32,6 +32,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Consultation } from '@/app/(dashboard)/consultations/page';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   title: z.string().min(1, 'Task title is required.'),
@@ -73,7 +74,7 @@ export function CreateFollowUpTaskDialog({ consultation }: CreateFollowUpTaskDia
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await createTaskAction({ 
+      const result = await createTaskAction(await getIdTokenOrThrow(), { 
         ...values, 
         advisorId: consultation.advisorId!, 
         relatedUserId: consultation.userId!,

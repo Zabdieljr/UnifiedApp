@@ -30,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { createOrUpdateTopicCategoryAction, TopicCategory } from '@/app/actions/topic-category-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   id: z.string().optional(),
@@ -61,7 +62,7 @@ export function TopicCategoryDialog({ topicCategory }: TopicCategoryDialogProps)
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await createOrUpdateTopicCategoryAction(values);
+      const result = await createOrUpdateTopicCategoryAction(await getIdTokenOrThrow(), values);
        if (result.error) {
         setError(result.error);
       } else {

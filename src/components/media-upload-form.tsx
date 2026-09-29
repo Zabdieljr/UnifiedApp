@@ -12,6 +12,10 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Loader2, AlertTriangle, Upload } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useToast } from '@/hooks/use-toast';
+import { withIdToken } from '@/firebase/id-token';
+
+// Adds the caller's ID token to the FormData (the server action verifies it)
+const uploadTestFileWithToken = withIdToken<FormState>(uploadTestFileAction);
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -32,7 +36,7 @@ interface FormState {
 const initialState: FormState = {};
 
 export function MediaUploadForm() {
-  const [state, formAction] = useActionState(uploadTestFileAction, initialState);
+  const [state, formAction] = useActionState(uploadTestFileWithToken, initialState);
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
 

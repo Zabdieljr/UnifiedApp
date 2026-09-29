@@ -30,6 +30,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { updateImageInSubtopicGalleryAction, GalleryImage } from '@/app/actions/subtopic-actions';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const formSchema = z.object({
   topicId: z.string(),
@@ -81,7 +82,7 @@ export function EditGalleryImageDialog({ topicId, subTopicId, image, onActionCom
     setIsSubmitting(true);
     setError(null);
     try {
-      const result = await updateImageInSubtopicGalleryAction(values);
+      const result = await updateImageInSubtopicGalleryAction(await getIdTokenOrThrow(), values);
 
       if (result.error) {
         setError(result.error);

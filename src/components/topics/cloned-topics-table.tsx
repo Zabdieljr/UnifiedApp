@@ -24,6 +24,7 @@ import { updateTopicStatusAction } from '@/app/actions/topic-actions';
 import { Badge } from '@/components/ui/badge';
 import { ContentFormDialog } from '@/components/content-form-dialog';
 import type { Content } from '@/app/actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ClonedTopicsTableProps {
     topics: Topic[];
@@ -36,7 +37,7 @@ export function ClonedTopicsTable({ topics, allTopics, contents }: ClonedTopicsT
 
     const handleStatusChange = async (topicId: string, currentStatus: 'Published' | 'Draft') => {
         const newStatus = currentStatus === 'Published' ? 'Draft' : 'Published';
-        const result = await updateTopicStatusAction(topicId, newStatus);
+        const result = await updateTopicStatusAction(await getIdTokenOrThrow(), topicId, newStatus);
 
         if (result.error) {
             toast({

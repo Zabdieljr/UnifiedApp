@@ -25,6 +25,7 @@ import { AttachMediaDialog } from './attach-media-dialog';
 import { Progress } from '@/components/ui/progress';
 import { Card } from '@/components/ui/card';
 import { Separator } from '../ui/separator';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface UploadProgress {
   file: File;
@@ -259,7 +260,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
         setError(result.error);
       } else {
         if (values.resharedFromId) {
-          await incrementPostReshareCountAction(values.resharedFromId);
+          await incrementPostReshareCountAction(await getIdTokenOrThrow(), values.resharedFromId);
         }
         toast({
           title: 'Post Submitted',
