@@ -88,6 +88,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import { ImageUpload } from '@/components/academy/library/image-upload';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function LibraryStudioPage() {
     const router = useRouter();
@@ -326,7 +327,7 @@ export default function LibraryStudioPage() {
                 showTeaser,
             };
 
-            const result = await createLibraryDocument(metadata, user.uid);
+            const result = await createLibraryDocument(await getIdTokenOrThrow(), metadata);
 
             if ('error' in result) {
                 throw new Error(result.error);
@@ -356,7 +357,7 @@ export default function LibraryStudioPage() {
         if (!documentToDelete) return;
         setDeleting(true);
         try {
-            const result = await deleteLibraryDocument(documentToDelete.id);
+            const result = await deleteLibraryDocument(await getIdTokenOrThrow(), documentToDelete.id);
             if ('error' in result) {
                 throw new Error(result.error);
             }
