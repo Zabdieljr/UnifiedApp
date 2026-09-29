@@ -21,6 +21,5 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on user
       - Always-loaded cost is now ~3.4k tokens (was ~4.5k).
       - Stale "do-not-touch" wording in skills now points to the hard gates (section 1a) and
         sensitive areas (section 8).
-- [ ] Owner: install the Google Cloud CLI and run `gcloud auth application-default login`.
-- [ ] Next session: check that Claude Code loads CLAUDE.md → AGENTS.md (run `/memory`) and that
-      the skills appear (type `/`).
+- [x] Owner installed the Google Cloud CLI and set up ADC (2026-09-29).
+- [x] Verified: all 5 project skills load in Claude Code (2026-09-29).

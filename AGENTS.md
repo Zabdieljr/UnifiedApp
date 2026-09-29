@@ -74,6 +74,8 @@ Claude Code enforces the hard gates through `.claude/settings.json`.
 **Local credentials:** the Admin SDK uses Google Application Default Credentials only. Locally,
 that needs `gcloud auth application-default login`. Without it, server actions fail with
 "Could not load the default credentials". That's an environment problem, not a code bug.
+With user ADC, Storage `getSignedUrl` fails locally ("Cannot sign data without `client_email`"),
+so some uploads in topics/subtopics only work in production. This is expected; don't "fix" it.
 **Never add service-account JSON / key-file code paths.**
 
 ## 3. Golden rules (read these even if you skip everything else)

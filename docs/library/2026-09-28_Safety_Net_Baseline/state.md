@@ -148,6 +148,12 @@ so every sync needs care with that file. `staging` needs the same kind of sync.
 - **2026-09-28:** Phase 0.5 security fix for roles/users done on `sep28-safety-net`
   (`require-auth.ts` helper, role + user actions, `/api/debug-roles` removed). Needs a manual
   test before merge.
+- **2026-09-29:** Local ADC set up. The owner installed the gcloud CLI and ran
+  `gcloud auth application-default login` + `set-quota-project beza-nexus` as
+  zabdieljr2@gmail.com.
+  - Build now reads live Firestore with no credential errors (typecheck 0, build 96/96).
+  - The only local limitation: Storage signed URLs need a service account, so signed-URL
+    uploads in topics/subtopics/actions.ts fail locally. Expected; it works in prod.
 - **2026-09-28:** The test account uses **Google sign-in only**. Consequences:
   - Manual click-throughs: the user signs in themselves (Google's popup can't be scripted
     reliably).
