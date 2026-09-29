@@ -14,11 +14,15 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on owner
       was simulated locally without `.env` and passes.
 
 ## Stage 2 — Security sweep
-- [x] Money modules: **live** (PR #148, 2026-09-29).
-- [x] Live Rooms & streams: **live** (PR #149, 2026-09-29).
-- [~] Consultations / bookings / availability: PR #151 (see `2026-09-29_Security_Consultations/`).
-- [ ] Community / chat / bookmarks / notifications / reports
-- [ ] Remaining modules
+- [x] Money modules: live (PR #148)
+- [x] Live Rooms & streams: live (PR #149)
+- [x] Consultations / bookings / availability: live (PR #151)
+- [x] Community / chat / bookmarks / notifications / support / email: live (PR #152)
+- [x] Topics, content, discover, investors, pests, security logs, search, legacy `actions.ts`:
+      live (PR #153)
+- [x] Full scan of every `'use server'` export plus server-rendered admin pages: live (PR #154).
+      Includes a fix for the confirmed live `/users` email leak.
+- [x] QA agent: Playwright E2E with temporary accounts, 48 checks (PR #150)
 - [ ] Firestore rules tests (emulator) + rules cleanup
 - [ ] Dependency vulnerabilities
 - [ ] Firebase App Check

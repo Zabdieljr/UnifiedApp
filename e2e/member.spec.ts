@@ -22,6 +22,7 @@ const MEMBER_PAGES = [
   '/ai-consultant',
   '/ai-summary',
   '/settings',
+  '/orders',
 ]
 
 for (const path of MEMBER_PAGES) {

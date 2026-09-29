@@ -1,0 +1,611 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ============================================
+    // SECURITY: Role checking via Firebase Auth Custom Claims
+    // Primary: Check request.auth.token.role (set via admin SDK, tamper-proof)
+    // Fallback: Check Firestore document (for backward compatibility during migration)
+    // ============================================
+
+    // Helper function to get the user's role from the /users collection (DEPRECATED - use claims)
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+
+    // Helper function to check for Admin role
+    // Priority: Custom claims (fast, secure) > Firestore document (fallback)
+    function isAdmin() {
+      // Primary: Check custom claims (tamper-proof, no read cost)
+      return request.auth.token.isAdmin == true ||
+             request.auth.token.role == 'Admin' ||
+             // Fallback: Check Firestore document (for users not yet migrated)
+             getUserRole(request.auth.uid) == 'Admin';
+    }
+    
+    // Helper function to check for Advisor role
+    function isAdvisor() {
+        return request.auth.token.isAdvisor == true ||
+               request.auth.token.role == 'Advisor' ||
+               getUserRole(request.auth.uid) == 'Advisor';
+    }
+
+    // ============================================
+    // SECURITY: Allowlist of fields users can modify on their own profile
+    // ============================================
+    function isAllowedUserField() {
+      // These are the ONLY fields a user can update on their own document.
+      // CRITICAL: 'role', 'isAdmin', 'credits', 'subscriptionStatus' are NOT allowed.
+      let allowedFields = [
+        'displayName', 'photoURL', 'bio', 'location', 'website', 'phone',
+        'onboardingComplete', 'notificationSettings', 'privacySettings',
+        'following', 'followers', 'followingCount', 'followersCount',
+        'lastSeen', 'timezone', 'language',
+        'city', 'country', 'socialLinks', 'shippingAddresses'
+      ];
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedFields);
+    }
+
+    // Rules for the 'posts' collection
+    match /posts/{postId} {
+        // Allow any authenticated user to list or get posts.
+        allow get, list: if request.auth != null;
+        
+        // Allow any AUTHENTICATED user to create a post.
+        allow create: if request.auth != null;
+        
+        // Allow only the author or an admin to update or delete a post.
+        allow update, delete: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.authorId);
+
+        // Rules for the 'comments' sub-collection
+        match /comments/{commentId} {
+            // Allow any authenticated user to read comments.
+            allow get, list: if request.auth != null;
+            
+            // Allow any AUTHENTICATED user to create a comment.
+            allow create: if request.auth != null;
+            
+            // Allow deletion if user is the comment author, the post author, or an admin.
+            allow delete: if request.auth != null && 
+              (isAdmin() || 
+              request.auth.uid == resource.data.authorId || 
+              request.auth.uid == get(/databases/$(database)/documents/posts/$(postId)).data.authorId);
+
+            // Allow updates for reactions.
+            allow update: if request.auth != null;
+        }
+    }
+
+
+    // Rules for the 'users' collection
+    match /users/{userId} {
+      // MEMBER DIRECTORY: Allow any authenticated user to list users (for member directory)
+      // Note: Only non-sensitive fields should be queried. Sensitive data is protected by field-level security.
+      allow list: if request.auth != null;
+      // Any authenticated user can get user profiles (for member profiles)
+      allow get: if request.auth != null;
+      // SECURITY: Users can ONLY update allowlisted fields. Admins can update any field.
+      // This prevents privilege escalation by blocking updates to 'role', 'credits', etc.
+      allow update: if isAdmin() || (request.auth.uid == userId && isAllowedUserField());
+      // Only Admins can create or delete user documents
+      allow create, delete: if isAdmin();
+      
+
+      // Rules for the 'activityLog' sub-collection
+      match /activityLog/{activityId} {
+          // Admins can read activity logs for analysis.
+          allow read: if isAdmin();
+          // Users can only create log entries for themselves (done via secure server actions).
+          allow write: if request.auth.uid == userId;
+      }
+      
+      // Rules for the 'interactions' sub-collection
+      match /interactions/{interactionId} {
+        // Advisors and Admins can read any user's interactions. A user can read their own.
+        allow get, list: if isAdvisor() || isAdmin() || request.auth.uid == userId;
+        // Only Advisors and Admins can create new interactions for a user.
+        allow write: if isAdvisor() || isAdmin();
+      }
+
+      // Rules for security-related sub-collections
+      match /securityLog/{logId} {
+        allow read, write: if isAdmin();
+      }
+
+      // Rules for shopping_cart sub-collection
+      match /shopping_cart/{itemId} {
+        allow read, write: if request.auth.uid == userId || isAdmin();
+      }
+
+      // Rules for bookmarks sub-collection (saved posts)
+      match /bookmarks/{postId} {
+        // Users can only read and write their own bookmarks
+        allow read, write: if request.auth.uid == userId;
+      }
+
+      // Rules for favorites sub-collection (shop product favorites)
+      match /favorites/{productId} {
+        // Users can only read and write their own favorites
+        allow read, write: if request.auth.uid == userId;
+      }
+
+      // Rules for consents sub-collection (legal disclaimer agreements)
+      // IMMUTABLE AUDIT TRAIL: Users can read their own and create new ones.
+      // No updates or deletes allowed — consent records are permanent.
+      match /consents/{consentId} {
+        allow read: if request.auth.uid == userId || isAdmin();
+        allow create: if request.auth.uid == userId;
+        allow update, delete: if false;
+      }
+    }
+
+    // Rules for the 'settings' collection (app-wide settings including branding)
+    match /settings/{settingId} {
+      // Any authenticated user can read settings (for branding, etc.)
+      // Allow public read access (needed for branding on login page)
+      allow read: if true;
+      // Only Admins can write to settings
+      allow write: if isAdmin();
+    }
+    
+    
+    // Rules for the 'advisors' collection
+    match /advisors/{advisorId} {
+      // Allow an advisor to read their own document (required for subcollection access).
+      // Allow any authenticated user to list all advisors for the directory.
+      allow get, list: if request.auth != null;
+      // Only Admins can write to the main advisor document
+      allow write: if isAdmin();
+
+      // Rules for the 'tasks' sub-collection
+      match /tasks/{taskId} {
+        // An advisor can read (get/list) and write (create/update/delete) tasks in their own sub-collection.
+        allow get, list, write: if request.auth.uid == advisorId;
+      }
+    }
+
+    // Rules for the 'consultations' collection (video consultations)
+    match /consultations/{consultationId} {
+        // Allow any authenticated user to list all consultations. The client will filter.
+        allow list: if request.auth != null;
+        // A user can read a consultation if they are a participant (client or consultant), admin, or advisor
+        allow get: if request.auth != null && 
+          (isAdmin() || isAdvisor() || 
+           request.auth.uid == resource.data.clientId || 
+           request.auth.uid == resource.data.consultantId);
+        // Any authenticated user can create a consultation (booking)
+        allow create: if request.auth != null;
+        // Participants, Admins, or Advisors can update consultations (e.g., change status to in-progress)
+        allow update: if request.auth != null && 
+          (isAdmin() || isAdvisor() || 
+           request.auth.uid == resource.data.clientId || 
+           request.auth.uid == resource.data.consultantId);
+        // Only Admins can delete consultations
+        allow delete: if isAdmin();
+    }
+
+
+    // Rules for the 'calls' collection (WebRTC Signaling)
+    match /calls/{callId} {
+        allow read, write: if request.auth != null; // Participants need to read/write signaling data
+        
+        match /offerCandidates/{candidateId} {
+            allow read, write: if request.auth != null;
+        }
+        
+        match /answerCandidates/{candidateId} {
+            allow read, write: if request.auth != null;
+        }
+    }
+
+    // Rules for the 'reports' collection
+    match /reports/{reportId} {
+      // Any authenticated user can create a report.
+      allow create: if request.auth != null;
+      // Only admins can read, update, or delete reports.
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Rules for read-only collections (public for any authenticated user)
+    match /contents/{contentId} {
+      allow get, list: if request.auth != null;
+    }
+    match /themes/{themeId} {
+       allow get, list: if request.auth != null;
+    }
+     match /pests/{pestId} {
+       allow get, list: if request.auth != null;
+    }
+     match /topics/{topicId} {
+       allow get, list: if true;
+    }
+    match /topics/{topicId}/subtopics/{subtopicId} {
+       allow get, list: if true;
+    }
+     match /content-categories/{categoryId} {
+       allow get, list: if request.auth != null;
+    }
+     match /content-types/{typeId} {
+       allow get, list: if request.auth != null;
+    }
+    match /sponsors/{sponsorId} {
+       allow get, list: if request.auth != null;
+    }
+     match /communities/{communityId} {
+        allow get, list: if true;
+    }
+
+    // Rules for the 'roles' collection (RBAC permissions)
+    match /roles/{roleId} {
+      // Any authenticated user can read roles (needed for client-side permission checks)
+      allow get, list: if request.auth != null;
+      // Only Admins can create, update, or delete roles
+      allow write: if isAdmin();
+    }
+
+    // Rules for Academy
+    match /courses/{courseId} {
+       allow get, list: if true; // Publicly visible (free/paid preview)
+       allow write: if request.auth != null; // TEMPORARY: Allow any user to seed/create for demo
+       
+       // Course reviews subcollection
+       match /reviews/{reviewId} {
+         allow get, list: if true; // Anyone can read reviews
+         allow create: if request.auth != null; // Authenticated users can write reviews
+         allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+       }
+    }
+    
+    // User enrollments
+    match /users/{userId}/enrollments/{enrollmentId} {
+        allow read, write: if request.auth.uid == userId || isAdmin();
+    }
+    
+    // User course notes (lesson notes stored per course)
+    match /users/{userId}/courseNotes/{courseId} {
+        allow read, write: if request.auth.uid == userId;
+    }
+    
+    // User academy stats (XP, levels, achievements, streaks)
+    match /users/{userId}/academy/{docId} {
+        allow read, write: if request.auth.uid == userId;
+    }
+
+    // Shop-related collections (keep existing)
+    match /site_config/{configId} {
+       allow get, list: if true; // Public config for shop theming, etc.
+       // Allow write for owner email or admin role
+       allow write: if request.auth != null && (
+         request.auth.token.email == 'zabdieljr2@gmail.com' || 
+         isAdmin()
+       );
+    }
+    match /studio_presets/{presetId} {
+       allow read, write: if isAdmin();
+    }
+    match /products/{productId} {
+       allow get, list: if true; // Anyone can browse products
+       allow write: if isAdmin();
+       
+       // Product reviews subcollection
+       match /reviews/{reviewId} {
+         allow get, list: if true; // Anyone can read reviews
+         allow create: if request.auth != null; // Authenticated users can write reviews
+         allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
+       }
+    }
+    match /discounts/{discountId} {
+       allow get, list: if request.auth != null; // Authenticated users can check discounts
+       allow write: if isAdmin();
+    }
+    match /orders/{orderId} {
+       // Users can read their own orders, admins can read all
+       allow get: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.userId);
+       // Allow list if user is authenticated - client MUST filter by userId for non-admins
+       // The query constraint ensures users only see their own orders
+       allow list: if request.auth != null;
+       // Authenticated users can create orders
+       allow create: if request.auth != null;
+       // Only admins can update/delete orders
+       allow update, delete: if isAdmin();
+    }
+    match /testimonials/{testimonialId} {
+       allow get, list: if true; // Testimonials are public
+       allow write: if isAdmin();
+    }
+    match /categories/{categoryId} {
+       allow get, list: if true; // Product categories are public
+       allow write: if isAdmin();
+    }
+    match /faqs/{faqId} {
+       allow get, list: if true; // FAQs are public
+       allow write: if isAdmin();
+    }
+
+    // ============================================
+    // NEW FEATURE COLLECTIONS
+    // ============================================
+
+    // Live Streams
+    match /streams/{streamId} {
+      allow get, list: if request.auth != null; // Any authenticated user can browse streams
+      allow create: if request.auth != null; // Any authenticated user can create a stream
+      allow update: if request.auth != null && (isAdmin() || request.auth.uid == resource.data.hostId);
+      allow delete: if isAdmin() || request.auth.uid == resource.data.hostId;
+      
+      // Stream chat messages
+      match /chat/{messageId} {
+        allow get, list: if request.auth != null;
+        allow create: if request.auth != null;
+        allow delete: if isAdmin() || request.auth.uid == resource.data.userId;
+      }
+    }
+
+    // Live Audio Rooms (Server Actions Architecture)
+    match /rooms/{roomId} {
+      // Allow any authenticated user to list/view rooms (needed for real-time listeners)
+      allow get, list: if request.auth != null;
+
+      // Writes are handled via Server Actions (Admin SDK), so we deny client-side writes for security
+      allow write: if false;
+
+      // Room chat messages
+      match /chat/{messageId} {
+        allow get, list: if request.auth != null;
+        allow write: if false; // Chat is also handled via server actions
+      }
+
+      // Live polls — clients read results in real time; create/vote/close/delete
+      // are all handled by server actions (Admin SDK), so client writes are denied.
+      match /polls/{pollId} {
+        allow get, list: if request.auth != null;
+        allow write: if false;
+      }
+
+      // Recommendations board — clients read the live board + recap; pin/edit/unpin/
+      // click all go through server actions (Admin SDK), so client writes are denied.
+      match /recommendations/{recId} {
+        allow get, list: if request.auth != null;
+        allow write: if false;
+      }
+
+      // Shared-files history — clients read; server actions (Admin SDK) write.
+      match /files/{fileId} {
+        allow get, list: if request.auth != null;
+        allow write: if false;
+      }
+
+      // Moderation logs — server-written audit trail, admin-readable only
+      match /moderationLogs/{logId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
+
+      // WebRTC signaling for peer-to-peer audio
+      // Authenticated participants write their own offer/answer/ICE candidates
+      match /webrtc_signals/{pairId} {
+        allow read, write: if request.auth != null;
+
+        match /offer_candidates/{candidateId} {
+          allow read, write: if request.auth != null;
+        }
+        match /answer_candidates/{candidateId} {
+          allow read, write: if request.auth != null;
+        }
+      }
+    }
+
+    // Credit Packages (admin-managed)
+    match /credit_packages/{packageId} {
+      allow get, list: if request.auth != null; // Users can view packages
+      allow write: if isAdmin(); // Only admins can manage packages
+    }
+
+    // User credit transactions
+    match /users/{userId}/credit_transactions/{transactionId} {
+      allow read: if request.auth.uid == userId || isAdmin();
+      allow create: if request.auth != null; // System creates transactions
+      allow update, delete: if isAdmin(); // Only admins can modify
+    }
+
+    // Conversations (Direct Messages)
+    match /conversations/{conversationId} {
+      // Users can read conversations they're part of
+      allow get: if request.auth != null && request.auth.uid in resource.data.participantIds;
+      allow list: if request.auth != null;
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && request.auth.uid in resource.data.participantIds;
+      allow delete: if isAdmin();
+
+      // Messages within conversation
+      match /messages/{messageId} {
+        allow get, list: if request.auth != null;
+        allow create: if request.auth != null;
+        allow update, delete: if request.auth != null && request.auth.uid == resource.data.senderId;
+      }
+    }
+
+    // User notifications
+    match /users/{userId}/notifications/{notificationId} {
+      allow read, write: if request.auth.uid == userId;
+    }
+
+    // Subscriptions collection
+    match /subscriptions/{userId} {
+      // Users can read their own subscription
+      allow get: if request.auth != null && request.auth.uid == userId;
+      // Admins can read all subscriptions (for analytics)
+      allow list: if isAdmin();
+      // Only server-side (admin SDK) should write subscriptions
+      // Users cannot directly modify subscriptions
+      allow write: if isAdmin();
+    }
+
+    // Invoices collection
+    match /invoices/{invoiceId} {
+      // Users can read their own invoices
+      allow get: if request.auth != null && request.auth.uid == resource.data.userId;
+      // Admins can read all invoices
+      allow list: if isAdmin();
+      // Only server-side can write invoices
+      allow write: if isAdmin();
+    }
+
+    // User bookmarks (already exists, but ensure complete coverage)
+    // Covered above in /users/{userId}/bookmarks/{postId}
+
+    // Video Consultations
+    match /consultations/{consultationId} {
+      // Participants (client or consultant) can read their consultations
+      allow get: if request.auth != null && (
+        request.auth.uid == resource.data.clientId || 
+        request.auth.uid == resource.data.consultantId ||
+        isAdmin()
+      );
+      // Any authenticated user can list (filtered by query for their consultations)
+      allow list: if request.auth != null;
+      // Server actions handle creation (admin SDK), but allow for instant calls
+      allow create: if request.auth != null;
+      // Participants can update their consultation status
+      allow update: if request.auth != null && (
+        request.auth.uid == resource.data.clientId || 
+        request.auth.uid == resource.data.consultantId ||
+        isAdmin()
+      );
+      // Only admins can delete consultations
+      allow delete: if isAdmin();
+      
+      // In-call chat messages
+      match /chat/{messageId} {
+        // Participants can read chat messages
+        allow get, list: if request.auth != null;
+        // Any participant can send messages
+        allow create: if request.auth != null;
+        // Users can delete their own messages, admins can delete any
+        allow delete: if request.auth != null && (
+          request.auth.uid == resource.data.userId || 
+          isAdmin()
+        );
+      }
+    }
+
+    // Bookings collection (scheduling locks)
+    match /bookings/{bookingId} {
+      // Only server actions (admin SDK) should write bookings
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    // WebRTC Signaling (calls collection)
+    match /calls/{callId} {
+      // Participants can read/write signaling data
+      allow read, write: if request.auth != null;
+      
+      // ICE candidates subcollections
+      match /offerCandidates/{candidateId} {
+        allow read, write: if request.auth != null;
+      }
+      match /answerCandidates/{candidateId} {
+        allow read, write: if request.auth != null;
+      }
+    }
+
+    // ============================================
+    // SECURITY: Immutable Audit Log (append-only)
+    // ============================================
+    match /security_audit_log/{logId} {
+      // Only server actions (Admin SDK) can create logs
+      // Even admins cannot modify or delete logs - immutable trail
+      allow read: if isAdmin();
+      allow create, update, delete: if false; // Admin SDK bypasses rules
+    }
+
+    // ============================================
+    // SECURITY: Security Alerts (admin read-only)
+    // ============================================
+    match /security_alerts/{alertId} {
+      // Admins can read alerts for the dashboard
+      allow read: if isAdmin();
+      // Only server (Admin SDK) can write alerts
+      allow create, update, delete: if false;
+    }
+
+    // ============================================
+    // SECURITY: Rate Limits (server-only)
+    // ============================================
+    match /rate_limits/{limitId} {
+      // Server-only - used for distributed rate limiting
+      allow read, write: if false;
+    }
+
+    // ============================================
+    // Document Library
+    // ============================================
+    match /library_documents/{documentId} {
+      // Any authenticated user can read document metadata
+      allow get, list: if request.auth != null;
+      // Only admins can create, update, or delete documents
+      allow write: if isAdmin();
+    }
+
+    // Purchase entitlements written by airdrop / server actions.
+    // Users can read their own purchases; only the server (admin SDK) writes.
+    match /users/{uid}/purchases/{documentId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if isAdmin();
+    }
+
+    // Consultation reminders (for email scheduling)
+    match /consultation_reminders/{reminderId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Legal disclaimers (TOS, Privacy, etc.)
+    // Public read: needed for login/register pages and footer links
+    // Admin write: only admins can create/edit legal documents
+    match /disclaimers/{disclaimerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Collection group rule for admin audit: query consents across all users
+    match /{path=**}/consents/{consentId} {
+      allow read: if isAdmin();
+    }
+
+    // ============================================
+    // Content Reports (Trust & Safety)
+    // ============================================
+    match /reports/{reportId} {
+      // Any authenticated user can submit a report
+      allow create: if request.auth != null;
+      // Only admins can read, update, or list reports
+      allow read, update: if isAdmin();
+      // Reports cannot be deleted
+      allow delete: if false;
+    }
+
+    // Support Requests (Contact Us form submissions)
+    // Anyone authenticated can create (submit the form).
+    // Only admins can read and manage requests.
+    match /support_requests/{requestId} {
+      allow create: if request.auth != null;
+      allow read, update, delete: if isAdmin();
+
+      // Admin replies to support requests
+      match /replies/{replyId} {
+        allow read: if isAdmin();
+        allow create: if isAdmin();
+        allow update, delete: if false; // Replies are immutable once sent
+      }
+    }
+
+    // Default catch-all for any other collections not explicitly defined.
+    // By default, only admins can read or write to unspecified collections.
+    match /{path=**}/documents/{document} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

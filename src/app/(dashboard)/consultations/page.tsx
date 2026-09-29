@@ -2,7 +2,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { collection, orderBy, query } from 'firebase/firestore';
+import { collection, orderBy, query, where } from 'firebase/firestore';
 import { useUser, useFirestore, useMemoFirebase } from '@/firebase';
 import { useCollection } from '@/firebase';
 import {
@@ -53,10 +53,15 @@ export default function ConsultationsPage() {
   const canAccessVideoConsultations = canUseFeature('video_consultations');
 
   const consultationsCollectionRef = useMemoFirebase(() => {
-    if (!firestore) return null;
-    // Fetch all consultations, filtering will happen on the client
-    return query(collection(firestore, 'consultations'), orderBy('date', 'desc'));
-  }, [firestore]);
+    if (!firestore || !currentUser || isRoleLoading) return null;
+    // Staff see every consultation. Everyone else queries only their own. Firestore rules
+    // enforce this, so an unfiltered query from a non-staff user is rejected.
+    if (userRole === 'Admin' || userRole === 'Advisor') {
+      return query(collection(firestore, 'consultations'), orderBy('date', 'desc'));
+    }
+    // No orderBy here (it would need a composite index); sorted below instead.
+    return query(collection(firestore, 'consultations'), where('userId', '==', currentUser.uid));
+  }, [firestore, currentUser, userRole, isRoleLoading]);
 
   const { data: allConsultations, isLoading } = useCollection<Consultation>(consultationsCollectionRef);
 
@@ -68,7 +73,11 @@ export default function ConsultationsPage() {
       return allConsultations;
     }
     if (userRole === 'Farmer') {
-      return allConsultations.filter(c => c.userId === currentUser.uid);
+      const toMillis = (d: Consultation['date']) =>
+        !d ? 0 : d instanceof Date ? d.getTime() : d.seconds * 1000;
+      return allConsultations
+        .filter(c => c.userId === currentUser.uid)
+        .sort((a, b) => toMillis(b.date) - toMillis(a.date));
     }
     return [];
   }, [allConsultations, currentUser, userRole]);
