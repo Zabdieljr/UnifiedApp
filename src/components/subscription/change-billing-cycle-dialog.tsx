@@ -18,6 +18,7 @@ import { Loader2, RefreshCcw, ChevronRight, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { calculateSavingsPercentage } from '@/types/subscription';
 import { changeBillingCycleAction } from '@/app/actions/subscription-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ChangeBillingCycleDialogProps {
     userId: string;
@@ -43,7 +44,7 @@ export function ChangeBillingCycleDialog({ userId, children }: ChangeBillingCycl
 
         setIsLoading(true);
         try {
-            const result = await changeBillingCycleAction(userId, selectedCycle);
+            const result = await changeBillingCycleAction(await getIdTokenOrThrow(), selectedCycle);
 
             if (result.success) {
                 toast({

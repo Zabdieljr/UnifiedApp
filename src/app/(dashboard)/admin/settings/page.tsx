@@ -31,6 +31,7 @@ import {
     getPaymentConfigAction,
     setUpgradesEnabledAction,
 } from '@/app/actions/subscription-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function AdminSettingsPage() {
     const { user } = useUser();
@@ -65,7 +66,7 @@ export default function AdminSettingsPage() {
 
         setIsToggling(true);
         try {
-            const result = await setUpgradesEnabledAction(enabled, user.uid);
+            const result = await setUpgradesEnabledAction(await getIdTokenOrThrow(), enabled);
             if (result.success) {
                 setUpgradesEnabled(enabled);
                 toast({

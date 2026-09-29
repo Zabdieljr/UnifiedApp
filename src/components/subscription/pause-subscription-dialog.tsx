@@ -20,6 +20,7 @@ import { Loader2, PauseCircle, ChevronRight, Calendar, Play, AlertTriangle, Info
 import { pauseSubscriptionAction, resumeSubscriptionAction, getPauseUsageAction, PauseUsageInfo } from '@/app/actions/subscription-actions';
 import { addDays, format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface PauseSubscriptionDialogProps {
     userId: string;
@@ -43,7 +44,7 @@ export function PauseSubscriptionDialog({ userId, children }: PauseSubscriptionD
             if (open && userId) {
                 setIsLoadingUsage(true);
                 try {
-                    const usage = await getPauseUsageAction(userId);
+                    const usage = await getPauseUsageAction(await getIdTokenOrThrow());
                     setPauseUsage(usage);
                 } catch (error) {
                     console.error('Failed to fetch pause usage:', error);
@@ -59,7 +60,7 @@ export function PauseSubscriptionDialog({ userId, children }: PauseSubscriptionD
         setIsLoading(true);
         try {
             const pauseUntil = addDays(new Date(), parseInt(pauseDuration));
-            const result = await pauseSubscriptionAction(userId, pauseUntil);
+            const result = await pauseSubscriptionAction(await getIdTokenOrThrow(), pauseUntil);
 
             if (result.success) {
                 toast({
@@ -81,7 +82,7 @@ export function PauseSubscriptionDialog({ userId, children }: PauseSubscriptionD
     const handleResume = async () => {
         setIsLoading(true);
         try {
-            const result = await resumeSubscriptionAction(userId);
+            const result = await resumeSubscriptionAction(await getIdTokenOrThrow());
 
             if (result.success) {
                 toast({

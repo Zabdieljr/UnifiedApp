@@ -57,6 +57,7 @@ import { useSubscription } from '@/context/subscription-context';
 import { Skeleton } from '@/components/ui/skeleton';
 import confetti from 'canvas-confetti';
 import { UserUsage, BillingInvoice } from '@/app/actions/subscription-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Default usage data (fallback)
 const DEFAULT_USAGE: UserUsage = {
@@ -80,9 +81,10 @@ function SubscriptionContent() {
     useEffect(() => {
         async function fetchData() {
             if (!user) return;
+            const idToken = await user.getIdToken();
             const [usage, invoices] = await Promise.all([
-                getUserUsageAction(user.uid),
-                getBillingHistoryAction(user.uid),
+                getUserUsageAction(idToken),
+                getBillingHistoryAction(idToken),
             ]);
             setUsageData(usage);
             setBillingHistory(invoices);
@@ -100,7 +102,7 @@ function SubscriptionContent() {
             throw new Error("Please add a payment method first to subscribe.");
         }
 
-        const result = await changeSubscriptionTierAction(user.uid, newTierId);
+        const result = await changeSubscriptionTierAction(await getIdTokenOrThrow(), newTierId);
         if (!result.success) {
             throw new Error(result.error);
         }

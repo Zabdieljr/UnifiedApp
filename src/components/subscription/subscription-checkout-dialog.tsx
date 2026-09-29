@@ -18,6 +18,7 @@ import { createSubscriptionAction } from '@/app/actions/subscription-actions';
 import { PaymentMethod } from '@/types/credits';
 import { AlertCircle, Loader2, CheckCircle } from 'lucide-react';
 import { CheckCircle2 } from 'lucide-react';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface SubscriptionCheckoutDialogProps {
     open: boolean;
@@ -59,7 +60,7 @@ export function SubscriptionCheckoutDialog({
     async function loadMethods() {
         setLoadingMethods(true);
         try {
-            const result = await getPaymentMethodsAction(user!.uid);
+            const result = await getPaymentMethodsAction(await getIdTokenOrThrow());
             setMethods(result);
             const defaultMethod = result.find(m => m.isDefault);
             if (defaultMethod) {
@@ -95,7 +96,7 @@ export function SubscriptionCheckoutDialog({
 
         try {
             const result = await createSubscriptionAction({
-                userId: user.uid,
+                idToken: await getIdTokenOrThrow(),
                 userEmail: user.email || '',
                 tierId: tier.id,
                 billingCycle,

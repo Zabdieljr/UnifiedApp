@@ -91,6 +91,7 @@ import {
     ConversionFunnelData,
     TrendComparison,
 } from '@/app/actions/subscription-actions';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 // Plan type for UI (compatible with both mock and real data)
 type PlanUI = {
@@ -344,13 +345,14 @@ export default function SubscriptionStudioPage() {
         async function loadData() {
             setIsLoading(true);
             try {
+                const idToken = await getIdTokenOrThrow();
                 const [plans, promos, subscribers, subscriptionStats, funnel, trends] = await Promise.all([
                     getPlansAction(),
-                    getPromotionsAction(),
-                    getRecentSubscribersAction(5),
-                    getSubscriptionStatsAction(),
-                    getConversionFunnelAction(),
-                    getSubscriptionStatsWithTrendsAction(),
+                    getPromotionsAction(idToken),
+                    getRecentSubscribersAction(idToken, 5),
+                    getSubscriptionStatsAction(idToken),
+                    getConversionFunnelAction(idToken),
+                    getSubscriptionStatsWithTrendsAction(idToken),
                 ]);
 
                 // Set conversion funnel data
@@ -419,7 +421,7 @@ export default function SubscriptionStudioPage() {
         try {
             if (editingTier) {
                 // Update existing
-                const result = await updatePlanAction(editingTier.id, {
+                const result = await updatePlanAction(await getIdTokenOrThrow(), editingTier.id, {
                     name: tierForm.name,
                     icon: tierForm.icon,
                     monthlyPrice: tierForm.monthlyPrice,
@@ -439,7 +441,7 @@ export default function SubscriptionStudioPage() {
                 }
             } else {
                 // Create new
-                const result = await createPlanAction({
+                const result = await createPlanAction(await getIdTokenOrThrow(), {
                     name: tierForm.name,
                     icon: tierForm.icon,
                     monthlyPrice: tierForm.monthlyPrice,
@@ -483,7 +485,7 @@ export default function SubscriptionStudioPage() {
 
         setDeletingPlanId(planId);
         try {
-            const result = await deletePlanAction(planId);
+            const result = await deletePlanAction(await getIdTokenOrThrow(), planId);
             if (result.success) {
                 setTiers(prev => prev.filter(t => t.id !== planId));
                 toast({ title: 'Plan deleted successfully' });
@@ -506,7 +508,7 @@ export default function SubscriptionStudioPage() {
             t.id === tierId ? { ...t, isActive: !t.isActive } : t
         ));
 
-        const result = await togglePlanStatusAction(tierId, !tier.isActive);
+        const result = await togglePlanStatusAction(await getIdTokenOrThrow(), tierId, !tier.isActive);
         if (result.success) {
             toast({ title: 'Tier updated' });
         } else {
@@ -527,7 +529,7 @@ export default function SubscriptionStudioPage() {
             p.id === promoId ? { ...p, isActive } : p
         ));
 
-        const result = await togglePromotionAction(promoId, isActive);
+        const result = await togglePromotionAction(await getIdTokenOrThrow(), promoId, isActive);
         if (result.success) {
             toast({ title: isActive ? 'Promotion activated' : 'Promotion deactivated' });
         } else {
@@ -547,7 +549,7 @@ export default function SubscriptionStudioPage() {
 
         setIsCreatingPromo(true);
         try {
-            const result = await createPromotionAction({
+            const result = await createPromotionAction(await getIdTokenOrThrow(), {
                 code: newPromo.code.toUpperCase(),
                 discount: newPromo.discount,
                 type: newPromo.type,
@@ -572,7 +574,7 @@ export default function SubscriptionStudioPage() {
                     description: '',
                 });
                 // Reload promotions
-                const promos = await getPromotionsAction();
+                const promos = await getPromotionsAction(await getIdTokenOrThrow());
                 setPromotions(promos);
             } else {
                 toast({ variant: 'destructive', title: 'Error', description: result.error });

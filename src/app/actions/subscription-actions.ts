@@ -20,6 +20,7 @@ import { getPlanById, getTierLimits } from '@/lib/subscription/plan-helpers';
 import { getGatewayHandler } from '@/lib/payments/gateway-router';
 import { adminDb } from '@/firebase/admin';
 import { revalidatePath } from 'next/cache';
+import { requireUser, requireRole } from '@/lib/security/require-auth';
 
 // ============================================
 // Payment Configuration Actions
@@ -61,9 +62,12 @@ export async function getPaymentConfigAction(): Promise<PaymentConfig> {
  * Set the active payment gateway (Admin only)
  */
 export async function setActiveGatewayAction(
-    gateway: PaymentGateway,
-    adminUserId: string
+    idToken: string,
+    gateway: PaymentGateway
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const adminUserId = caller.uid;
     try {
         const db = adminDb;
 
@@ -100,10 +104,13 @@ export async function setActiveGatewayAction(
  * Only one gateway can be enabled at a time - enabling one disables the other
  */
 export async function toggleGatewayAction(
+    idToken: string,
     gateway: PaymentGateway,
-    enabled: boolean,
-    adminUserId: string
+    enabled: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const adminUserId = caller.uid;
     try {
         const db = adminDb;
 
@@ -156,9 +163,12 @@ export async function toggleGatewayAction(
  * When disabled, all upgrade buttons are hidden from users
  */
 export async function setUpgradesEnabledAction(
-    enabled: boolean,
-    adminUserId: string
+    idToken: string,
+    enabled: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const adminUserId = caller.uid;
     try {
         const db = adminDb;
 
@@ -189,8 +199,11 @@ export async function setUpgradesEnabledAction(
  * Creates one if it doesn't exist. Called when user loads subscription page.
  */
 export async function ensureFreeSubscriptionAction(
-    userId: string
+    idToken: string
 ): Promise<{ success: boolean; existed: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, existed: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -251,6 +264,9 @@ export async function ensureFreeSubscriptionAction(
 export async function createSubscriptionAction(
     payload: CreateSubscriptionPayload
 ): Promise<SubscriptionResult> {
+    const caller = await requireUser(payload.idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     const { logSecurityEvent } = await import('@/lib/security/security-logger');
 
     try {
@@ -295,7 +311,7 @@ export async function createSubscriptionAction(
         }
 
         // Check if user already has an active subscription
-        const existingSubDoc = await db.collection('subscriptions').doc(payload.userId).get();
+        const existingSubDoc = await db.collection('subscriptions').doc(userId).get();
         if (existingSubDoc.exists) {
             const existingSub = existingSubDoc.data() as SubscriptionRecord;
             // Allow upgrade from 'seed' tier (free tier is considered active but upgradable)
@@ -315,7 +331,7 @@ export async function createSubscriptionAction(
             paymentToken: payload.paymentToken,
             planId,
             amount,
-            userId: payload.userId,
+            userId: userId,
             userEmail: payload.userEmail,
         });
 
@@ -343,7 +359,7 @@ export async function createSubscriptionAction(
 
         // Save subscription record to Firestore
         const subscriptionRecord: SubscriptionRecord = {
-            userId: payload.userId,
+            userId: userId,
             userEmail: payload.userEmail,
             tierId: payload.tierId,
             tierName: tier.name,
@@ -360,17 +376,17 @@ export async function createSubscriptionAction(
             updatedAt: now,
         };
 
-        await db.collection('subscriptions').doc(payload.userId).set(subscriptionRecord);
+        await db.collection('subscriptions').doc(userId).set(subscriptionRecord);
 
         // Update user document with subscription tier
-        await db.collection('users').doc(payload.userId).update({
+        await db.collection('users').doc(userId).update({
             subscriptionTier: payload.tierId,
             subscriptionStatus: 'active',
             updatedAt: now,
         });
 
         // Create initial billing invoice record
-        await db.collection('users').doc(payload.userId).collection('invoices').add({
+        await db.collection('users').doc(userId).collection('invoices').add({
             date: now,
             amount: amount,
             status: 'paid',
@@ -387,7 +403,7 @@ export async function createSubscriptionAction(
             category: 'DATA',
             severity: 'INFO',
             action: 'SUBSCRIPTION_CREATED',
-            userId: payload.userId,
+            userId: userId,
             metadata: { tierId: payload.tierId, gateway, amount, billingCycle: payload.billingCycle },
             success: true,
         });
@@ -402,7 +418,7 @@ export async function createSubscriptionAction(
             category: 'DATA',
             severity: 'WARNING',
             action: 'SUBSCRIPTION_FAILED',
-            userId: payload.userId,
+            userId: userId,
             metadata: { tierId: payload.tierId, error: error.message },
             success: false,
         });
@@ -415,9 +431,12 @@ export async function createSubscriptionAction(
  * Cancel a subscription
  */
 export async function cancelSubscriptionAction(
-    userId: string,
+    idToken: string,
     reason?: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -467,8 +486,11 @@ export async function cancelSubscriptionAction(
  * Get user's current subscription
  */
 export async function getSubscriptionAction(
-    userId: string
+    idToken: string
 ): Promise<SubscriptionRecord | null> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return null;
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const subDoc = await db.collection('subscriptions').doc(userId).get();
@@ -496,9 +518,12 @@ export async function getSubscriptionAction(
  * Upgrade or downgrade subscription
  */
 export async function changeSubscriptionTierAction(
-    userId: string,
+    idToken: string,
     newTierId: SubscriptionTierId
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -579,8 +604,11 @@ export async function changeSubscriptionTierAction(
  * Get all subscriptions (Admin)
  */
 export async function getAllSubscriptionsAction(
+    idToken: string,
     limit: number = 50
 ): Promise<SubscriptionRecord[]> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return [];
     try {
         const db = adminDb;
         const snapshot = await db
@@ -609,7 +637,7 @@ export async function getAllSubscriptionsAction(
 /**
  * Get subscription statistics (Admin)
  */
-export async function getSubscriptionStatsAction(): Promise<{
+export async function getSubscriptionStatsAction(idToken: string): Promise<{
     totalActive: number;
     totalCanceled: number;
     monthlyRevenue: number;
@@ -618,6 +646,8 @@ export async function getSubscriptionStatsAction(): Promise<{
     byTier: Record<string, number>;
     byGateway: Record<string, number>;
 }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) throw new Error(caller.error);
     try {
         const db = adminDb;
         const snapshot = await db.collection('subscriptions').get();
@@ -693,7 +723,10 @@ export interface UserUsage {
 /**
  * Get user's usage data for the current billing period
  */
-export async function getUserUsageAction(userId: string): Promise<UserUsage> {
+export async function getUserUsageAction(idToken: string): Promise<UserUsage> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) throw new Error(caller.error);
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -733,7 +766,10 @@ export interface BillingInvoice {
 /**
  * Get user's billing history
  */
-export async function getBillingHistoryAction(userId: string, limit: number = 10): Promise<BillingInvoice[]> {
+export async function getBillingHistoryAction(idToken: string, limit: number = 10): Promise<BillingInvoice[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -772,9 +808,12 @@ export async function getBillingHistoryAction(userId: string, limit: number = 10
  * Change subscription billing cycle (monthly <-> yearly)
  */
 export async function changeBillingCycleAction(
-    userId: string,
+    idToken: string,
     newCycle: 'monthly' | 'yearly'
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -876,9 +915,12 @@ export interface PromoCode {
  * Validate and apply a promo code
  */
 export async function applyPromoCodeAction(
-    userId: string,
+    idToken: string,
     code: string
 ): Promise<{ success: boolean; error?: string; promo?: PromoCode }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const upperCode = code.toUpperCase().trim();
@@ -977,8 +1019,11 @@ export interface PaymentMethod {
  * Get user's saved payment methods
  */
 export async function getPaymentMethodAction(
-    userId: string
+    idToken: string
 ): Promise<PaymentMethod | null> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return null;
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1115,9 +1160,12 @@ export async function getPauseFeatureSettingsAction(): Promise<PauseFeatureSetti
  * Toggle pause feature (Admin only)
  */
 export async function togglePauseFeatureAction(
-    enabled: boolean,
-    adminUserId: string
+    idToken: string,
+    enabled: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const adminUserId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1149,7 +1197,10 @@ export interface PauseUsageInfo {
 /**
  * Get user's pause usage for the year
  */
-export async function getPauseUsageAction(userId: string): Promise<PauseUsageInfo> {
+export async function getPauseUsageAction(idToken: string): Promise<PauseUsageInfo> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) throw new Error(caller.error);
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1199,9 +1250,12 @@ export async function getPauseUsageAction(userId: string): Promise<PauseUsageInf
  * Pause a subscription (temporary hold) with tier-based limits
  */
 export async function pauseSubscriptionAction(
-    userId: string,
+    idToken: string,
     pauseUntil?: Date
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1278,8 +1332,11 @@ export async function pauseSubscriptionAction(
  * Resume a paused subscription
  */
 export async function resumeSubscriptionAction(
-    userId: string
+    idToken: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1351,8 +1408,11 @@ export interface ReferralStats {
  * Get user's referral statistics
  */
 export async function getReferralStatsAction(
-    userId: string
+    idToken: string
 ): Promise<ReferralStats | null> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return null;
+    const userId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1425,9 +1485,13 @@ function generateReferralCode(userId: string): string {
  * Track a referral signup
  */
 export async function trackReferralAction(
-    referralCode: string,
-    newUserId: string
+    idToken: string,
+    referralCode: string
 ): Promise<{ success: boolean; error?: string }> {
+    // The referred user is always the verified caller
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+    const newUserId = caller.uid;
     try {
         const db = adminDb;
 
@@ -1476,8 +1540,11 @@ export async function trackReferralAction(
  * Convert a referral when user subscribes
  */
 export async function convertReferralAction(
+    idToken: string,
     userId: string
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         const db = adminDb;
 
@@ -1544,7 +1611,9 @@ export interface Promotion {
 /**
  * Get all promotions/promo codes
  */
-export async function getPromotionsAction(): Promise<Promotion[]> {
+export async function getPromotionsAction(idToken: string): Promise<Promotion[]> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return [];
     try {
         const db = adminDb;
         const snapshot = await db
@@ -1584,8 +1653,11 @@ export async function getPromotionsAction(): Promise<Promotion[]> {
  * Create a new promotion
  */
 export async function createPromotionAction(
+    idToken: string,
     promo: Omit<Promotion, 'id' | 'usageCount' | 'createdAt' | 'updatedAt'>
 ): Promise<{ success: boolean; promoId?: string; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         const db = adminDb;
 
@@ -1627,9 +1699,12 @@ export async function createPromotionAction(
  * Toggle promotion active status
  */
 export async function togglePromotionAction(
+    idToken: string,
     promoId: string,
     isActive: boolean
 ): Promise<{ success: boolean; error?: string }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return { success: false, error: caller.error };
     try {
         const db = adminDb;
         await db.collection('promoCodes').doc(promoId).update({
@@ -1660,7 +1735,9 @@ export interface RecentSubscriber {
 /**
  * Get recent subscribers for Studio dashboard
  */
-export async function getRecentSubscribersAction(limit: number = 10): Promise<RecentSubscriber[]> {
+export async function getRecentSubscribersAction(idToken: string, limit: number = 10): Promise<RecentSubscriber[]> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return [];
     try {
         const db = adminDb;
 
@@ -1707,6 +1784,15 @@ export async function getRecentSubscribersAction(limit: number = 10): Promise<Re
 // ============================================
 
 export interface CoursePurchasePayload {
+    idToken: string;
+    courseId: string;
+    currency?: string;
+    promoCode?: string;
+    paymentMethodId?: string;
+}
+
+/** Purchase details resolved on the server: buyer from the ID token, name/price from `courses/{id}`. */
+interface ResolvedCoursePurchase {
     userId: string;
     courseId: string;
     courseName: string;
@@ -1728,10 +1814,30 @@ export interface CoursePurchaseResult {
  * Purchase a course (one-time payment)
  */
 export async function purchaseCourseAction(
-    payload: CoursePurchasePayload
+    input: CoursePurchasePayload
 ): Promise<CoursePurchaseResult> {
+    const caller = await requireUser(input.idToken);
+    if ('error' in caller) return { success: false, error: caller.error };
+
     try {
         const db = adminDb;
+
+        // SECURITY: never trust a client-sent price or name. Charge what the course costs.
+        const courseSnap = await db.collection('courses').doc(input.courseId).get();
+        if (!courseSnap.exists) {
+            return { success: false, error: 'Course not found' };
+        }
+        const course = courseSnap.data()!;
+        const payload: ResolvedCoursePurchase = {
+            userId: caller.uid,
+            courseId: input.courseId,
+            courseName: course.title || 'Course',
+            price: Number(course.price) || 0,
+            currency: input.currency,
+            promoCode: input.promoCode,
+            paymentMethodId: input.paymentMethodId,
+        };
+
         const config = await getPaymentConfigAction();
         const gateway = config.activeGateway;
 
@@ -1836,7 +1942,7 @@ export async function purchaseCourseAction(
  */
 async function createCoursePurchaseRecord(
     db: FirebaseFirestore.Firestore,
-    payload: CoursePurchasePayload,
+    payload: ResolvedCoursePurchase,
     finalPrice: number,
     promoCode: string | null,
     transactionId?: string,
@@ -1884,9 +1990,12 @@ async function createCoursePurchaseRecord(
  * Check if user has purchased a course
  */
 export async function hasCoursePurchaseAction(
-    userId: string,
+    idToken: string,
     courseId: string
 ): Promise<boolean> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return false;
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const purchaseDoc = await db
@@ -1907,8 +2016,11 @@ export async function hasCoursePurchaseAction(
  * Get user's purchased courses
  */
 export async function getUserPurchasesAction(
-    userId: string
+    idToken: string
 ): Promise<{ courseId: string; courseName: string; purchasedAt: Date; amount: number }[]> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return [];
+    const userId = caller.uid;
     try {
         const db = adminDb;
         const snapshot = await db
@@ -1949,7 +2061,9 @@ export interface ConversionFunnelData {
  * Get real conversion funnel data
  * Tracks: Total Users → Free Tier → Trial → Paid Subscribers
  */
-export async function getConversionFunnelAction(): Promise<ConversionFunnelData[]> {
+export async function getConversionFunnelAction(idToken: string): Promise<ConversionFunnelData[]> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return [];
     try {
         const db = adminDb;
 
@@ -2021,8 +2135,11 @@ export interface RevenueTrendData {
  * Get revenue trends over time
  */
 export async function getRevenueTrendAction(
+    idToken: string,
     days: number = 30
 ): Promise<RevenueTrendData[]> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return [];
     try {
         const db = adminDb;
         const now = new Date();
@@ -2079,8 +2196,11 @@ export interface SubscriberGrowthData {
  * Get subscriber growth data over time
  */
 export async function getSubscriberGrowthAction(
+    idToken: string,
     days: number = 30
 ): Promise<SubscriberGrowthData[]> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) return [];
     try {
         const db = adminDb;
         const now = new Date();
@@ -2163,12 +2283,14 @@ export interface TrendComparison {
 /**
  * Get subscription stats with trend comparison (current vs previous period)
  */
-export async function getSubscriptionStatsWithTrendsAction(): Promise<{
+export async function getSubscriptionStatsWithTrendsAction(idToken: string): Promise<{
     activeSubscribers: TrendComparison;
     monthlyRevenue: TrendComparison;
     avgRevenuePerUser: TrendComparison;
     churnRate: TrendComparison;
 }> {
+    const caller = await requireRole(idToken, ['Admin']);
+    if ('error' in caller) throw new Error(caller.error);
     try {
         const db = adminDb;
         const now = new Date();

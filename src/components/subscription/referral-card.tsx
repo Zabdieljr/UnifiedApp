@@ -11,6 +11,7 @@ import { Gift, Copy, Users, Award, Trophy, Check, Share2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface ReferralCardProps {
     userId: string;
@@ -27,7 +28,7 @@ export function ReferralCard({ userId }: ReferralCardProps) {
             if (!userId) return;
             setIsLoading(true);
             try {
-                const data = await getReferralStatsAction(userId);
+                const data = await getReferralStatsAction(await getIdTokenOrThrow());
                 setStats(data);
             } catch (error) {
                 console.error('Failed to fetch referral stats:', error);

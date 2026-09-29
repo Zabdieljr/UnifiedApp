@@ -37,6 +37,7 @@ import {
     toggleGatewayAction,
 } from '@/app/actions/subscription-actions';
 import Link from 'next/link';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface GatewayCardProps {
     gateway: PaymentGateway;
@@ -181,7 +182,7 @@ export default function PaymentSettingsPage() {
         if (!user) return;
         setActionLoading(true);
 
-        const result = await toggleGatewayAction(gateway, enabled, user.uid);
+        const result = await toggleGatewayAction(await getIdTokenOrThrow(), gateway, enabled);
 
         if (result.success) {
             toast({
@@ -204,7 +205,7 @@ export default function PaymentSettingsPage() {
         if (!user) return;
         setActionLoading(true);
 
-        const result = await setActiveGatewayAction(gateway, user.uid);
+        const result = await setActiveGatewayAction(await getIdTokenOrThrow(), gateway);
 
         if (result.success) {
             toast({

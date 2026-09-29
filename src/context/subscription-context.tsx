@@ -106,7 +106,7 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
                     } else {
                         // User has no subscription - auto-create free tier
                         console.log('No subscription found, creating free tier for user:', user.uid);
-                        const result = await ensureFreeSubscriptionAction(user.uid);
+                        const result = await ensureFreeSubscriptionAction(await user.getIdToken());
                         if (result.error) {
                             console.error('Failed to create free subscription:', result.error);
                             // Still set to null, but don't error out
