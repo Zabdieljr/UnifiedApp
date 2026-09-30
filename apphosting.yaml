@@ -29,6 +29,9 @@ env:
     value: "1:300510548806:web:67a7c76ac724843d210b47"
   - variable: NEXT_PUBLIC_FIREBASE_DATABASE_URL
     value: "https://beza-nexus-default-rtdb.firebaseio.com/"
+  # App Check site key (Fraud Defense / reCAPTCHA Enterprise key "beza-web"). Public, not a secret.
+  - variable: NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY
+    value: "6LfCiNYtAAAAAFI-WqfTivsuZgWX1nXHT7MCD8mB"
 
   # Server-side configuration (Admin SDK) - Used for ID Check
   # Used by admin.ts: const projectId = process.env.FIREBASE_PROJECT_ID
