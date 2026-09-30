@@ -4,7 +4,7 @@
 
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
-import { ai, DEFAULT_MODEL } from '@/ai/genkit';
+import { generateWithFallback } from '@/ai/genkit';
 import { adminDb, adminRtdb, adminStorage } from '@/firebase/admin';
 import { AGENTS, AgentDefinition, AgentId, agentUid, DEFAULT_AGENT_AUDIENCE, nextRoomSlot } from './definitions';
 
@@ -15,7 +15,6 @@ export interface AgentRunResult {
     checks?: { name: string; ok: boolean; detail: string }[];
 }
 
-const MODEL = DEFAULT_MODEL;
 
 function definition(id: AgentId): AgentDefinition {
     return AGENTS.find(a => a.id === id)!;
@@ -34,8 +33,7 @@ async function context(): Promise<{ brand: string; tagline: string; audience: st
 
 async function write<T extends z.ZodTypeAny>(agent: AgentDefinition, task: string, schema: T): Promise<z.infer<T>> {
     const { brand, tagline, audience } = await context();
-    const { output } = await ai.generate({
-        model: MODEL,
+    const { output } = await generateWithFallback({
         system: `You are ${agent.name}, the ${agent.role} of ${brand}${tagline ? ` ("${tagline}")` : ''}, an online community for ${audience}.
 You are an AI agent and never pretend to be human. Write in friendly, practical American English for working professionals.
 Never invent specific code section numbers, prices, laws, company names or job openings. Keep safety advice general and point people to the NEC, OSHA and their local authority.
@@ -259,7 +257,7 @@ async function runTester(): Promise<AgentRunResult> {
         return snap.exists() ? 'presence readable' : 'reachable';
     });
     await check('AI', async () => {
-        const { text } = await ai.generate({ model: MODEL, prompt: 'Reply with the single word OK.' });
+        const { text } = await generateWithFallback({ prompt: 'Reply with the single word OK.' });
         if (!/ok/i.test(text)) throw new Error(`unexpected reply: ${text.slice(0, 40)}`);
         return 'model responded';
     });
@@ -279,8 +277,20 @@ async function runTester(): Promise<AgentRunResult> {
 /** Short, readable error text (no raw URLs) for the dashboard. */
 export function friendlyError(error: unknown): string {
     const message = String((error as any)?.message || error);
-    if (/generativelanguage\.googleapis\.com|API key/i.test(message)) {
-        return 'The AI service refused the request. Check the Gemini API key.';
+    if (/503|UNAVAILABLE|high demand|overloaded/i.test(message)) {
+        return 'The AI service is busy right now (Google overload). Try again in a minute.';
+    }
+    if (/402|credits are depleted|prepayment/i.test(message)) {
+        return 'The AI credits are used up. Add credits in Google AI Studio.';
+    }
+    if (/429|RESOURCE_EXHAUSTED|quota|rate limit/i.test(message)) {
+        return 'The AI usage limit was reached. Try again later.';
+    }
+    if (/API key not valid|API_KEY_INVALID|401|403/i.test(message)) {
+        return 'The AI service rejected the API key. Check GEMINI_API_KEY.';
+    }
+    if (/404|no longer available/i.test(message)) {
+        return 'The AI model is no longer available. Update the model name.';
     }
     return message.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 }
