@@ -7,6 +7,7 @@ import {
   Activity,
   FileText,
   Bug,
+  Radio,
 } from 'lucide-react';
 import {
   Card,
@@ -37,6 +38,8 @@ import { UserData } from '@/components/users-table';
 import { Content } from '@/app/actions';
 import { Pest } from '@/app/actions';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 
 
 // Mock data for initial display
@@ -61,6 +64,8 @@ const initialBehaviorData = [
 export default function DashboardPage() {
   const { userRole, isRoleLoading } = useUser();
   const firestore = useFirestore();
+  const { brand } = useBrand();
+  const agriculture = isAgricultureEnabled(brand);
   const [stats, setStats] = useState(initialStats);
   const [behaviorData, setBehaviorData] = useState(initialBehaviorData);
   const [activitiesToday, setActivitiesToday] = useState(0);
@@ -78,14 +83,21 @@ export default function DashboardPage() {
     return collection(firestore, 'contents');
   }, [firestore]);
 
+  // Agriculture pack: pest reports. Otherwise the card shows live rooms.
   const pestsCollectionRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !agriculture) return null;
     return collection(firestore, 'pests');
-  }, [firestore]);
+  }, [firestore, agriculture]);
+
+  const roomsCollectionRef = useMemoFirebase(() => {
+    if (!firestore || agriculture) return null;
+    return collection(firestore, 'rooms');
+  }, [firestore, agriculture]);
 
   const { data: users, isLoading: usersLoading } = useCollection<UserData>(usersCollectionRef);
   const { data: contents, isLoading: contentsLoading } = useCollection<Content>(contentsCollectionRef);
   const { data: pests, isLoading: pestsLoading } = useCollection<Pest>(pestsCollectionRef);
+  const { data: rooms, isLoading: roomsLoading } = useCollection(roomsCollectionRef);
 
   useEffect(() => {
     const fetchActivities = async () => {
@@ -139,7 +151,7 @@ export default function DashboardPage() {
 
 
   return (
-    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Farmer', 'Sponsor', 'Moderator']}>
+    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Member', 'Sponsor', 'Moderator']}>
       <div className="space-y-6">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-primary">Dashboard</h1>
@@ -168,15 +180,27 @@ export default function DashboardPage() {
               {contentsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{contents ? contents.length : '0'}</div>}
             </CardContent>
           </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">Plagas Reports</CardTitle>
-              <Bug className="h-6 w-6 text-destructive" />
-            </CardHeader>
-            <CardContent>
-              {pestsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{pests ? pests.length : '0'}</div>}
-            </CardContent>
-          </Card>
+          {agriculture ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Pest Reports</CardTitle>
+                <Bug className="h-6 w-6 text-destructive" />
+              </CardHeader>
+              <CardContent>
+                {pestsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{pests ? pests.length : '0'}</div>}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Live Rooms</CardTitle>
+                <Radio className="h-6 w-6 text-violet-500" />
+              </CardHeader>
+              <CardContent>
+                {roomsLoading ? <Skeleton className="h-8 w-1/4" /> : <div className="text-2xl font-bold">{rooms ? rooms.length : '0'}</div>}
+              </CardContent>
+            </Card>
+          )}
           <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Activities Today</CardTitle>
@@ -189,7 +213,7 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
+          <div className={agriculture ? 'lg:col-span-2 space-y-6' : 'lg:col-span-3 space-y-6'}>
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -216,9 +240,11 @@ export default function DashboardPage() {
             <DashboardClient totalUsers={stats.totalUsers} userGrowthData={stats.userGrowthData} />
             {userRole === 'Advisor' && <MyTasksWidget />}
           </div>
-          <div className="lg:col-span-1">
-            <MoonPhaseCard />
-          </div>
+          {agriculture && (
+            <div className="lg:col-span-1">
+              <MoonPhaseCard />
+            </div>
+          )}
         </div>
 
       </div>

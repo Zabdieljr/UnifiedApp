@@ -3,7 +3,7 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, orderBy, query, getCountFromServer } from 'firebase/firestore';
+import { collection, orderBy, query, getCountFromServer, where } from 'firebase/firestore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { NewPostForm } from '@/components/community/new-post-form';
@@ -110,7 +110,11 @@ export default function CommunityPage() {
     async function fetchStats() {
       if (!firestore) return;
       try {
-        const postsSnapshot = await getCountFromServer(collection(firestore, 'posts'));
+        const [allPostsSnapshot, hiddenPostsSnapshot] = await Promise.all([
+          getCountFromServer(collection(firestore, 'posts')),
+          getCountFromServer(query(collection(firestore, 'posts'), where('hidden', '==', true))),
+        ]);
+        const postsSnapshot = { data: () => ({ count: allPostsSnapshot.data().count - hiddenPostsSnapshot.data().count }) };
         const usersSnapshot = await getCountFromServer(collection(firestore, 'users'));
         setStats({
           totalPosts: postsSnapshot.data().count,
@@ -130,7 +134,8 @@ export default function CommunityPage() {
     return query(collection(firestore, 'posts'), orderBy('createdAt', 'desc'));
   }, [firestore]);
 
-  const { data: posts, isLoading } = useCollection<Post>(postsQuery);
+  const { data: allPosts, isLoading } = useCollection<Post>(postsQuery);
+  const posts = useMemo(() => allPosts?.filter(p => !p.hidden) ?? null, [allPosts]);
 
   // Scroll to highlighted post
   useEffect(() => {
@@ -184,7 +189,7 @@ export default function CommunityPage() {
   }, [posts]);
 
   return (
-    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Farmer', 'Moderator', 'Regular']}>
+    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Member', 'Moderator', 'Regular']}>
       <div className="space-y-6">
         {/* Hero Header */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 p-6 md:p-8">
@@ -203,7 +208,7 @@ export default function CommunityPage() {
                   Community Hub
                 </h1>
                 <p className="text-white/80 text-lg">
-                  Connect, share, and grow together 🌱
+                  Connect, share, and grow together
                 </p>
               </div>
 
@@ -227,7 +232,7 @@ export default function CommunityPage() {
                   >
                     <Lock className="h-4 w-4" />
                     Upgrade to Post
-                    <Badge className="bg-amber-500 text-white ml-1">Sprout+</Badge>
+                    <Badge className="bg-amber-500 text-white ml-1">Pro+</Badge>
                   </Button>
                 </Link>
               )}

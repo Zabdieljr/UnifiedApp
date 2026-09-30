@@ -946,10 +946,10 @@ export default function LibraryStudioPage() {
                                                 <Label>Minimum Subscription Tier</Label>
                                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                                                     {[
-                                                        { id: 'seed', name: 'Seed', icon: '🌱', desc: 'Free tier' },
-                                                        { id: 'sprout', name: 'Sprout', icon: '🌿', desc: '$9.99/mo' },
-                                                        { id: 'bloom', name: 'Bloom', icon: '🌺', desc: '$29.99/mo' },
-                                                        { id: 'harvest', name: 'Harvest', icon: '🌳', desc: '$99.99/mo' },
+                                                        { id: 'seed', name: 'Free', icon: '⭐', desc: 'Free tier' },
+                                                        { id: 'sprout', name: 'Pro', icon: '⚡', desc: '$9.99/mo' },
+                                                        { id: 'bloom', name: 'Business', icon: '💼', desc: '$29.99/mo' },
+                                                        { id: 'harvest', name: 'Enterprise', icon: '🏢', desc: '$99.99/mo' },
                                                     ].map(tier => (
                                                         <button
                                                             key={tier.id}

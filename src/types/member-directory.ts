@@ -76,31 +76,31 @@ export type DirectoryViewMode = 'grid' | 'list';
 
 // Predefined expertise areas
 export const EXPERTISE_OPTIONS = [
-    'Agriculture',
-    'Animal Husbandry',
     'Business',
     'Community Building',
-    'Education',
-    'Environment',
-    'Health & Wellness',
+    'Customer Service',
+    'Education & Training',
+    'Electrical',
+    'Engineering',
+    'Health & Safety',
+    'Leadership',
     'Marketing',
-    'Nutrition',
-    'Organic Farming',
-    'Sustainability',
+    'Project Management',
+    'Sales',
     'Technology',
 ] as const;
 
 // Predefined interest areas
 export const INTEREST_OPTIONS = [
-    'Gardening',
-    'Homesteading',
-    'Natural Products',
-    'Permaculture',
-    'Regenerative Agriculture',
-    'Self-Sufficiency',
-    'Traditional Medicine',
-    'Urban Farming',
-    'Wildlife Conservation',
+    'Apprenticeships',
+    'Career Growth',
+    'Certifications',
+    'Entrepreneurship',
+    'Mentorship',
+    'Networking',
+    'Renewable Energy',
+    'Safety',
+    'Smart Home & Automation',
 ] as const;
 
 // Badge presets

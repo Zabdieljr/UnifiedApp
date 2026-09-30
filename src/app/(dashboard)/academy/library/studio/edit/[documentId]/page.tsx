@@ -693,10 +693,10 @@ export default function EditDocumentPage() {
                                         <Label>Minimum Subscription Tier</Label>
                                         <div className="grid grid-cols-4 gap-3">
                                             {[
-                                                { id: 'seed', name: 'Seed', icon: '🌱' },
-                                                { id: 'sprout', name: 'Sprout', icon: '🌿' },
-                                                { id: 'bloom', name: 'Bloom', icon: '🌺' },
-                                                { id: 'harvest', name: 'Harvest', icon: '🌳' },
+                                                { id: 'seed', name: 'Free', icon: '⭐' },
+                                                { id: 'sprout', name: 'Pro', icon: '⚡' },
+                                                { id: 'bloom', name: 'Business', icon: '💼' },
+                                                { id: 'harvest', name: 'Enterprise', icon: '🏢' },
                                             ].map(tier => (
                                                 <button
                                                     key={tier.id}

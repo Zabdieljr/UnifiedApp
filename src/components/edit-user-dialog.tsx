@@ -43,6 +43,8 @@ import { UserData } from './users-table';
 import { useUser, useFirestore } from '@/firebase';
 import { Advisor } from '@/app/(dashboard)/advisors/page';
 import { doc, getDoc } from 'firebase/firestore';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 
 
 const formSchema = z.object({
@@ -68,6 +70,8 @@ interface EditUserDialogProps {
 
 export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const { brand } = useBrand();
+  const agriculture = isAgricultureEnabled(brand);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
@@ -294,7 +298,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                       ) : (
                         <>
                           <SelectItem value="pending">pending</SelectItem>
-                          <SelectItem value="Farmer">Farmer</SelectItem>
+                          <SelectItem value="Member">Member</SelectItem>
                           <SelectItem value="Advisor">Advisor (Expert)</SelectItem>
                           <SelectItem value="Investor">Investor</SelectItem>
                           <SelectItem value="Moderator">Moderator</SelectItem>
@@ -379,6 +383,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
             <hr className="my-4" />
             <h3 className="text-lg font-semibold">CRM Details</h3>
 
+            {agriculture && (<>
             <FormField
               control={form.control}
               name="farmName"
@@ -420,6 +425,7 @@ export function EditUserDialog({ userToEdit, children }: EditUserDialogProps) {
                 </FormItem>
               )}
             />
+            </>)}
 
             <FormField
               control={form.control}

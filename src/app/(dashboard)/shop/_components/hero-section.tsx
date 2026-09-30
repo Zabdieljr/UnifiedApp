@@ -30,8 +30,8 @@ interface HeroSectionProps {
 }
 
 const defaultConfig: HeroConfig = {
-    title: 'The Power of Natural Elements',
-    subtitle: 'Feel the difference that pure, organic ingredients can make. Our range is designed to nourish your body from the inside out.',
+    title: 'Everything You Need, In One Place',
+    subtitle: 'Quality products picked for our community, ready when you are.',
     imageUrl: '',
     overlayOpacity: 50,
     ctaText: 'Shop Now',

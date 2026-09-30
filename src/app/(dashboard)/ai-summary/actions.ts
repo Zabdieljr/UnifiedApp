@@ -42,7 +42,7 @@ async function getPostsForTopic(topicId: string): Promise<Post[]> {
     return [];
   }
 
-  const posts = snapshot.docs.map(doc => ({
+  const posts = snapshot.docs.filter(doc => doc.get('hidden') !== true).map(doc => ({
     id: doc.id,
     ...doc.data(),
   })) as Post[];

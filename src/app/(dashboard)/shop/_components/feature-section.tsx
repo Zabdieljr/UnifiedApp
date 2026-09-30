@@ -21,8 +21,8 @@ interface FeatureSectionProps {
 
 const defaultConfig: FeaturesConfig = {
   enabled: true,
-  title: 'Consciously crafted from farm to bottle.',
-  subtitle: 'We believe better health starts with the best ingredients, so our products are impeccably sourced, crafted with plants at the peak of their potency, and purely processed.',
+  title: 'Quality you can count on.',
+  subtitle: 'Every product is chosen with care, tested by people who use it, and backed by our team.',
   items: [],
   layout: 'grid',
   columns: 3,

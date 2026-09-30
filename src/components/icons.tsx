@@ -3,7 +3,7 @@
 import { useBrand } from "@/context/brand-context";
 import Image from "next/image";
 
-export function MykywaLogo(props: React.HTMLAttributes<HTMLDivElement> & { showText?: boolean }) {
+export function BrandLogo(props: React.HTMLAttributes<HTMLDivElement> & { showText?: boolean }) {
   const { showText = true, ...rest } = props;
   const { brand, isLoading } = useBrand();
 
