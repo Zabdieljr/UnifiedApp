@@ -1,5 +1,7 @@
+'use client';
 
 import Link from 'next/link';
+import { useBrand } from '@/context/brand-context';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Facebook, Instagram, Youtube, Package, Github } from 'lucide-react';
@@ -61,12 +63,14 @@ interface FooterProps {
 }
 
 export default function Footer({ studioMode = false, config }: FooterProps) {
+  const { brand } = useBrand();
+  const brandName = brand?.identity?.name || 'Store';
   // Use studio config if provided, otherwise use defaults
-  const tagline = config?.tagline || 'Pure Ingredients, Naturally Powerful.';
+  const tagline = config?.tagline || 'Quality you can count on.';
   const sections = config?.columns || defaultFooterSections;
   const socials = config?.socials || { instagram: '#', facebook: '#', youtube: '#', github: '#' };
   const copyrightText = config?.copyright?.replace('{year}', new Date().getFullYear().toString())
-    || `© ${new Date().getFullYear()} Premium Select Naturals. All Rights Reserved.`;
+    || `© ${new Date().getFullYear()} ${brandName}. All Rights Reserved.`;
 
   return (
     <footer className="bg-muted/40 text-foreground border-t">
@@ -76,7 +80,7 @@ export default function Footer({ studioMode = false, config }: FooterProps) {
           <div className="md:col-span-1">
             <Link href="/" className="flex items-center space-x-2 mb-4">
               <Package className="h-6 w-6 text-primary" />
-              <span className="font-bold text-lg font-headline">Premium Select Naturals</span>
+              <span className="font-bold text-lg font-headline">{brandName}</span>
             </Link>
             <p className="text-sm text-muted-foreground">{tagline}</p>
             <div className="flex space-x-4 mt-4">

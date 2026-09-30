@@ -44,6 +44,8 @@ export interface MediaItem {
 
 export interface Post {
   id: string;
+  /** Hidden by an admin (kept in the database, never shown) */
+  hidden?: boolean;
   authorId: string;
   authorName: string;
   authorAvatarUrl?: string;

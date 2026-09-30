@@ -19,7 +19,7 @@ export interface LearningStats {
 }
 
 const LEVELS = [
-    { name: 'Novice', minXP: 0, icon: '🌱' },
+    { name: 'Novice', minXP: 0, icon: '⭐' },
     { name: 'Learner', minXP: 100, icon: '📚' },
     { name: 'Scholar', minXP: 500, icon: '🎓' },
     { name: 'Expert', minXP: 1500, icon: '🏆' },

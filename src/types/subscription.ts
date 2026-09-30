@@ -42,9 +42,9 @@ export interface UserSubscription {
 export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     {
         id: 'seed',
-        name: 'Seed',
+        name: 'Free',
         tagline: 'Start your journey',
-        icon: '🌱',
+        icon: '⭐',
         monthlyPrice: 0,
         yearlyPrice: 0,
         features: [
@@ -60,9 +60,9 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     },
     {
         id: 'sprout',
-        name: 'Sprout',
-        tagline: 'Grow your skills',
-        icon: '🌿',
+        name: 'Pro',
+        tagline: 'Level up your skills',
+        icon: '⚡',
         monthlyPrice: 9.99,
         yearlyPrice: 99.99,
         badge: 'Popular',
@@ -80,14 +80,14 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     },
     {
         id: 'bloom',
-        name: 'Bloom',
-        tagline: 'Flourish & create',
-        icon: '🌺',
+        name: 'Business',
+        tagline: 'Lead & create',
+        icon: '💼',
         monthlyPrice: 29.99,
         yearlyPrice: 299.99,
         recommended: true,
         features: [
-            { name: 'Everything in Sprout', included: true },
+            { name: 'Everything in Pro', included: true },
             { name: 'Live Studio Access', included: true, highlight: true },
             { name: 'Zero Transaction Fees', included: true, highlight: true },
             { name: 'Advanced Analytics', included: true, highlight: true },
@@ -101,13 +101,13 @@ export const SUBSCRIPTION_TIERS: SubscriptionTier[] = [
     },
     {
         id: 'harvest',
-        name: 'Harvest',
+        name: 'Enterprise',
         tagline: 'Enterprise excellence',
-        icon: '🌳',
+        icon: '🏢',
         monthlyPrice: 99.99,
         yearlyPrice: 999.99,
         features: [
-            { name: 'Everything in Bloom', included: true },
+            { name: 'Everything in Business', included: true },
             { name: 'White-label Solution', included: true, highlight: true },
             { name: 'Dedicated Account Manager', included: true, highlight: true },
             { name: 'Custom Integrations', included: true, highlight: true },

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Bug, Home, Leaf, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar, Receipt, Scale, TrendingUp, Compass, KeyRound } from 'lucide-react';
+import { BookOpen, Bug, Home, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, Palette, UserCheck, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar, Receipt, Scale, TrendingUp, Compass, KeyRound } from 'lucide-react';
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -14,7 +14,9 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { MykywaLogo } from './icons';
+import { BrandLogo } from './icons';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled, isAgricultureRoute } from '@/lib/brand/packs';
 import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
 import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { useUser } from '@/firebase';
@@ -67,7 +69,7 @@ const navGroups: NavGroup[] = [
       { href: '/expert-dashboard', label: 'Expert Dashboard', icon: BarChart3, permission: 'VideoCalls' },
       { href: '/expert-availability', label: 'My Availability', icon: Calendar, permission: 'VideoCalls' },
       { href: '/consultations', label: 'Consultations', icon: MessageSquare, permission: 'Consultations' },
-      { href: '/advisors', label: 'Advisors', icon: Leaf, permission: 'Advisors' },
+      { href: '/advisors', label: 'Advisors', icon: UserCheck, permission: 'Advisors' },
       { href: '/pests', label: 'Pests', icon: Bug, permission: 'Pests' },
       { href: '/pest-identification', label: 'Pest ID', icon: Wand2, permission: 'Pest ID' },
       { href: '/moon-phase', label: 'Moon Phase', icon: Moon, permission: 'Moon Phase' },
@@ -87,7 +89,7 @@ const navGroups: NavGroup[] = [
   {
     label: "Admin",
     items: [
-      { href: '/settings/branding', label: 'Branding', icon: Leaf, permission: 'Branding' },
+      { href: '/settings/branding', label: 'Branding', icon: Palette, permission: 'Branding' },
       { href: '/community/reports', label: 'Moderation', icon: ShieldAlert, permission: 'Moderation' },
       { href: '/users', label: 'Users', icon: Users, permission: 'Users' },
       { href: '/users/analysis', label: 'User Analysis', icon: UserSearch, permission: 'UserAnalysis' },
@@ -134,6 +136,7 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
   const { user } = useUser();
   const { upgradesEnabled } = useSubscription();
   const totalUnreadCount = useTotalUnreadCount(user?.uid);
+  const { brand } = useBrand();
 
   // Helper to check if a link should be shown
   const shouldShowLink = (link: NavItem) => {
@@ -145,6 +148,8 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
     if (userRole === 'Investor' && (link.href === '/pricing' || link.href === '/subscription')) {
       return false;
     }
+    // Industry-pack pages only show when the brand switched the pack on
+    if (isAgricultureRoute(link.href) && !isAgricultureEnabled(brand)) return false;
     if (link.alwaysShow) return true;
     if (!hasPermission(link.permission, 'view')) return false;
     if (deletePermissionRequired.includes(link.href)) {
@@ -162,7 +167,7 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
   return (
     <>
       <div className="flex items-center p-4 h-[60px]">
-        <MykywaLogo />
+        <BrandLogo />
       </div>
 
       <div className="flex-1 overflow-auto py-2">

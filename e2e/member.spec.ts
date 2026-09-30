@@ -17,9 +17,6 @@ const MEMBER_PAGES = [
   '/messages',
   '/video-consultations',
   '/discover',
-  '/moon-phase',
-  '/pest-identification',
-  '/ai-consultant',
   '/ai-summary',
   '/settings',
   '/orders',
@@ -60,4 +57,21 @@ test('member can open a library document in the reader', async ({ page }) => {
   await expect(page.getByText('Cannot open document')).toHaveCount(0)
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 60_000 })
   await expectHealthy(page, errors)
+})
+
+// Industry packs: the Agriculture pack is off for this brand, so its pages and links are hidden.
+const AGRICULTURE_PAGES = ['/pests', '/pest-identification', '/moon-phase', '/ai-consultant']
+
+for (const path of AGRICULTURE_PAGES) {
+  test(`agriculture page ${path} is switched off`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page.getByText('Feature not enabled')).toBeVisible({ timeout: 60_000 })
+  })
+}
+
+test('sidebar shows no agriculture links', async ({ page }) => {
+  await openAndSettle(page, '/community')
+  for (const label of ['Pests', 'Pest ID', 'Moon Phase', 'AI Consultant']) {
+    await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0)
+  }
 })

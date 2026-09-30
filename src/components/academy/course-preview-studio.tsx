@@ -428,7 +428,7 @@ export function CoursePreviewStudio({ course, onEdit }: CoursePreviewStudioProps
                                     </div>
                                     <div className="flex-1 mx-4">
                                         <div className="bg-background rounded-md px-3 py-1 text-xs text-center text-muted-foreground">
-                                            academy.mykywa.com/course/{course.id || 'preview'}
+                                            /academy/{course.id || 'preview'}
                                         </div>
                                     </div>
                                 </div>

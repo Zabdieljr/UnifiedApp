@@ -12,7 +12,9 @@
 
 import { usePathname } from 'next/navigation';
 import { usePermissions, PermissionKey } from '@/hooks/use-permissions';
-import { ShieldAlert, ArrowLeft } from 'lucide-react';
+import { ShieldAlert, ArrowLeft, PackageX } from 'lucide-react';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled, isAgricultureRoute } from '@/lib/brand/packs';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 
@@ -91,10 +93,36 @@ const ALWAYS_ACCESSIBLE = [
 export function PermissionGate({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const { hasPermission, isLoading } = usePermissions();
+    const { brand, isLoading: isBrandLoading } = useBrand();
 
     // Don't block during loading — show children with loading state handled elsewhere
     if (isLoading) {
         return <>{children}</>;
+    }
+
+    // Industry-pack pages are hidden unless the brand switched the pack on (Branding settings)
+    if (!isBrandLoading && isAgricultureRoute(pathname) && !isAgricultureEnabled(brand)) {
+        return (
+            <div className="flex items-center justify-center min-h-[60vh]">
+                <div className="max-w-md w-full text-center space-y-6">
+                    <div className="mx-auto w-16 h-16 rounded-2xl bg-muted flex items-center justify-center">
+                        <PackageX className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <div className="space-y-2">
+                        <h2 className="text-2xl font-bold tracking-tight">Feature not enabled</h2>
+                        <p className="text-muted-foreground text-sm">
+                            This feature isn't enabled for your organization.
+                        </p>
+                    </div>
+                    <Button asChild variant="outline">
+                        <Link href="/dashboard" className="inline-flex items-center gap-2">
+                            <ArrowLeft className="h-4 w-4" />
+                            Back to Dashboard
+                        </Link>
+                    </Button>
+                </div>
+            </div>
+        );
     }
 
     // Check if route is always accessible

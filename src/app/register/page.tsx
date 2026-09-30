@@ -12,7 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Loader2, AlertTriangle, User, Mail, Lock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
-import { MykywaLogo } from '@/components/icons';
+import { BrandLogo } from '@/components/icons';
 import { DisclaimerCheckbox } from '@/components/legal/disclaimer-checkbox';
 import { submitConsentAction } from '@/app/actions/consent-actions';
 
@@ -120,7 +120,7 @@ export default function RegisterPage() {
             <Card className="w-full max-w-md shadow-2xl">
                 <CardHeader className="text-center">
                     <div className="mx-auto mb-4 flex justify-center">
-                        <MykywaLogo className="h-16 w-auto text-primary" />
+                        <BrandLogo className="h-16 w-auto text-primary" />
                     </div>
                     <CardTitle>Create an Account</CardTitle>
                     <CardDescription>Join us today and start your journey</CardDescription>

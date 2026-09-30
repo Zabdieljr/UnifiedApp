@@ -32,7 +32,7 @@ interface RoleBasedGuardProps {
 const ROLE_TO_PRIMARY_FEATURE: Record<string, PermissionKey> = {
   'Admin': 'Users',
   'Advisor': 'Consultations',
-  'Farmer': 'Community',
+  'Member': 'Community',
   'Moderator': 'Moderation',
   'Regular': 'Community',
   'Sponsor': 'Sponsors',
@@ -94,7 +94,7 @@ export function RoleBasedGuard({
       // Fallback: Community is a very common feature, check that
       if (!isAuthorized && hasPermission('Community', 'view')) {
         // Check if Community-related roles are in allowedRoles
-        const communityRoles = ['Farmer', 'Regular', 'Advisor', 'Moderator', 'Admin'];
+        const communityRoles = ['Member', 'Regular', 'Advisor', 'Moderator', 'Admin'];
         if (allowedRoles.some(r => communityRoles.includes(r))) {
           isAuthorized = true;
         }

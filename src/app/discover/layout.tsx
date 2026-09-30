@@ -82,7 +82,7 @@ export default function DiscoverLayout({ children }: { children: React.ReactNode
                             <Sparkles className="h-4 w-4 text-white/30" />
                         )}
                         <p className="text-xs text-white/30">
-                            © {new Date().getFullYear()} {identity?.name || 'Premium Select Naturals'}. All rights reserved.
+                            © {new Date().getFullYear()} {identity?.name || 'Community'}. All rights reserved.
                         </p>
                     </div>
                     <div className="flex items-center gap-6">

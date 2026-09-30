@@ -53,7 +53,7 @@ export default function AdvisorsPage() {
             <div>
               <CardTitle>Advisor Directory</CardTitle>
               <CardDescription>
-                Manage your agricultural advisors and view their details.
+                Manage your advisors and view their details.
               </CardDescription>
             </div>
             <AddAdvisorDialog />

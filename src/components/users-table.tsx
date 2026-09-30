@@ -18,16 +18,20 @@ import { updateUserStatusAction } from '@/app/actions';
 import { useUser } from '@/firebase';
 import type { UserRecord } from 'firebase-admin/auth';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 import { HelpCircle, ShieldAlert, ChevronDown, ChevronRight, MapPin, Leaf, Briefcase, Ghost } from 'lucide-react';
 import { Button } from './ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 
 export interface UserData extends Partial<UserRecord> {
   uid: string;
-  role?: 'Admin' | 'Farmer' | 'Advisor' | 'Investor' | 'Moderator' | 'Regular' | 'Sponsor' | 'pending';
+  role?: 'Admin' | 'Member' | 'Advisor' | 'Investor' | 'Moderator' | 'Regular' | 'Sponsor' | 'pending';
   lastSignInTime?: string;
   farmName?: string;
   farmLocation?: string;
+  city?: string;
+  country?: string;
   mainCrops?: string[];
   assignedAdvisorId?: string;
   lastContactDate?: { seconds: number; nanoseconds: number } | string;
@@ -80,6 +84,8 @@ const StatusToggle = ({ user, currentUser }: { user: UserData; currentUser: any 
 
 export function UsersTable({ users }: UsersTableProps) {
   const { user: currentUser } = useUser();
+  const { brand } = useBrand();
+  const agriculture = isAgricultureEnabled(brand);
   const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
   const toggleRow = (uid: string) => {
@@ -141,7 +147,7 @@ export function UsersTable({ users }: UsersTableProps) {
         {users.length > 0 ? (
           users.map((user) => {
             const isExpanded = expandedRows.has(user.uid);
-            const hasFarmInfo = user.farmName || user.farmLocation || (user.mainCrops && user.mainCrops.length > 0);
+            const hasFarmInfo = agriculture && (user.farmName || user.farmLocation || (user.mainCrops && user.mainCrops.length > 0));
 
             return (
               <Fragment key={user.uid}>

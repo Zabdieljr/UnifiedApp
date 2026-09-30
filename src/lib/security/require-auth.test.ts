@@ -47,8 +47,8 @@ describe('requireUser', () => {
 
   it('falls back to users/{uid}.role when claims have no role', async () => {
     tokens.t1 = 'u1'
-    docs['users/u1'] = { role: 'Farmer' }
-    expect(await requireUser('t1')).toEqual({ uid: 'u1', role: 'Farmer' })
+    docs['users/u1'] = { role: 'Member' }
+    expect(await requireUser('t1')).toEqual({ uid: 'u1', role: 'Member' })
   })
 
   it('defaults to pending when no role exists anywhere', async () => {

@@ -7,10 +7,26 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { BrandProvider } from '@/context/brand-context';
 import { FontLoader } from '@/components/branding/font-loader';
 
-export const metadata: Metadata = {
-  title: 'BEZA UnifiedAPP',
-  description: 'Your smart farming companion',
-};
+// Title and description follow the brand (Branding settings), so every white-label brand shows
+// its own name in the browser tab and in link previews.
+export async function generateMetadata(): Promise<Metadata> {
+  const fallback: Metadata = {
+    title: 'Community',
+    description: 'Community, live events, learning and more in one app',
+  };
+  try {
+    const { adminDb } = await import('@/firebase/admin');
+    const identity = (await adminDb.doc('settings/brand').get()).data()?.identity;
+    if (!identity?.name) return fallback;
+    return {
+      title: identity.name,
+      description: identity.tagline || fallback.description,
+      ...(identity.faviconUrl ? { icons: { icon: identity.faviconUrl } } : {}),
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 export default function RootLayout({
   children,

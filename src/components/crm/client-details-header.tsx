@@ -6,6 +6,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { User, Mail, MapPin, Wheat, Milestone, CalendarDays } from 'lucide-react';
 import type { UserData } from '../users-table';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 
 interface ClientDetailsHeaderProps {
   user: UserData;
@@ -34,6 +36,8 @@ const InfoItem = ({ icon, label, value }: { icon: React.ReactNode, label: string
 };
 
 export function ClientDetailsHeader({ user }: ClientDetailsHeaderProps) {
+    const { brand } = useBrand();
+    const agriculture = isAgricultureEnabled(brand);
     const getInitials = (name: string) => {
         const names = name.split(' ');
         if (names.length > 1) return `${names[0][0]}${names[names.length - 1][0]}`.toUpperCase();
@@ -59,9 +63,15 @@ export function ClientDetailsHeader({ user }: ClientDetailsHeaderProps) {
                          <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-y-4 gap-x-6 text-sm">
                             <InfoItem icon={<User className="h-4 w-4" />} label="Assigned Advisor" value={user.assignedAdvisorId || 'Unassigned'} />
                              <InfoItem icon={<CalendarDays className="h-4 w-4" />} label="Last Contact" value={user.lastContactDate as string | undefined} />
-                            <InfoItem icon={<Milestone className="h-4 w-4" />} label="Farm Name" value={user.farmName || 'N/A'} />
-                            <InfoItem icon={<MapPin className="h-4 w-4" />} label="Farm Location" value={user.farmLocation || 'N/A'} />
-                            <InfoItem icon={<Wheat className="h-4 w-4" />} label="Main Crops" value={user.mainCrops} />
+                            {agriculture ? (
+                                <>
+                                    <InfoItem icon={<Milestone className="h-4 w-4" />} label="Farm Name" value={user.farmName || 'N/A'} />
+                                    <InfoItem icon={<MapPin className="h-4 w-4" />} label="Farm Location" value={user.farmLocation || 'N/A'} />
+                                    <InfoItem icon={<Wheat className="h-4 w-4" />} label="Main Crops" value={user.mainCrops} />
+                                </>
+                            ) : (
+                                <InfoItem icon={<MapPin className="h-4 w-4" />} label="Location" value={[user.city, user.country].filter(Boolean).join(', ') || 'N/A'} />
+                            )}
                         </div>
                     </div>
                 </div>

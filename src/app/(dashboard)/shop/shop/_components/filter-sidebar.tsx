@@ -12,6 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { SlidersHorizontal } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useMemo } from 'react';
+import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 
 export type Filters = {
   categories: string[];
@@ -26,23 +29,19 @@ interface FilterSidebarProps {
   className?: string;
 }
 
-const healthGoals = [
-  'Immune',
-  'Mood + Stress',
-  'Healthy Aging',
-  'Detox + Digestion',
-  'Hair + Skin + Nails',
-  'Energy + Recovery',
-  'Joint + Bone',
-  'Foundational Wellness',
-  'Pregnancy + Lactation Safe',
-  'Heart Health',
-  'New',
-];
-
-const forms = ['Capsule', 'Powder', 'Tablet'];
+// Category options come from the shop's own categories (Shop admin), skipping disabled ones
+function useShopCategoryNames(): string[] {
+  const firestore = useFirestore();
+  const categoriesQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'categories') : null), [firestore]);
+  const { data } = useCollection<{ name: string; status?: string }>(categoriesQuery);
+  return useMemo(
+    () => (data ?? []).filter(c => c.status !== 'disabled' && c.name).map(c => c.name).sort(),
+    [data],
+  );
+}
 
 const FilterContent = ({ filters, onFilterChange }: Pick<FilterSidebarProps, 'filters' | 'onFilterChange'>) => {
+  const categoryNames = useShopCategoryNames();
   const handleCategoryChange = (category: string) => {
     const newCategories = filters.categories.includes(category)
       ? filters.categories.filter(c => c !== category)
@@ -50,12 +49,6 @@ const FilterContent = ({ filters, onFilterChange }: Pick<FilterSidebarProps, 'fi
     onFilterChange({ ...filters, categories: newCategories });
   };
 
-  const handleFormChange = (form: string) => {
-    const newForms = filters.forms.includes(form)
-      ? filters.forms.filter(f => f !== form)
-      : [...filters.forms, form];
-    onFilterChange({ ...filters, forms: newForms });
-  };
 
   const clearFilters = () => {
     onFilterChange({ categories: [], forms: [], priceRange: undefined, minRating: undefined });
@@ -71,12 +64,12 @@ const FilterContent = ({ filters, onFilterChange }: Pick<FilterSidebarProps, 'fi
         <h3 className="text-lg font-semibold font-headline">Filter</h3>
         <Button variant="link" size="sm" onClick={clearFilters} disabled={filters.categories.length === 0 && filters.forms.length === 0} className="p-0 h-auto">Clear all</Button>
       </div>
-      <Accordion type="multiple" defaultValue={['category', 'form']} className="w-full">
+      <Accordion type="multiple" defaultValue={['category']} className="w-full">
         <AccordionItem value="category">
-          <AccordionTrigger className="font-semibold hover:no-underline">Health Goals</AccordionTrigger>
+          <AccordionTrigger className="font-semibold hover:no-underline">Categories</AccordionTrigger>
           <AccordionContent>
             <div className="space-y-2">
-              {healthGoals.map(goal => (
+              {categoryNames.map(goal => (
                 <div key={goal} className="flex items-center space-x-2">
                   <Checkbox
                     id={`cat-${goal}`}
@@ -85,25 +78,6 @@ const FilterContent = ({ filters, onFilterChange }: Pick<FilterSidebarProps, 'fi
                   />
                   <Label htmlFor={`cat-${goal}`} className="font-normal">
                     {goal}
-                  </Label>
-                </div>
-              ))}
-            </div>
-          </AccordionContent>
-        </AccordionItem>
-        <AccordionItem value="form">
-          <AccordionTrigger className="font-semibold hover:no-underline">Form</AccordionTrigger>
-          <AccordionContent>
-            <div className="space-y-2">
-              {forms.map(form => (
-                <div key={form} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={`form-${form}`}
-                    checked={filters.forms.includes(form)}
-                    onCheckedChange={() => handleFormChange(form)}
-                  />
-                  <Label htmlFor={`form-${form}`} className="font-normal">
-                    {form}
                   </Label>
                 </div>
               ))}

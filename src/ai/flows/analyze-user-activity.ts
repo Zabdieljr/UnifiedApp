@@ -35,7 +35,7 @@ export type AnalyzeUserActivityInput = z.infer<typeof AnalyzeUserActivityInputSc
 const AnalyzeUserActivityOutputSchema = z.object({
   classification: z.enum(['Power User', 'Normal User', 'At-Risk']),
   justification: z.string().describe('A brief justification for the classification.'),
-  suggestedRole: z.enum(['Farmer', 'Advisor', 'Sponsor', 'Moderator']).optional().describe('A suggested role for a pending user.'),
+  suggestedRole: z.enum(['Member', 'Advisor', 'Sponsor', 'Moderator']).optional().describe('A suggested role for a pending user.'),
   suggestionReason: z.string().optional().describe('A brief reason for the role suggestion.'),
   primaryInterest: z.string().optional().describe('The topic ID the user interacts with most.'),
 });
@@ -68,7 +68,7 @@ const analysisPrompt = ai.definePrompt({
   - If they view CRM pages or look at advisor lists, suggest 'Advisor'.
   - If they view sponsor pages, suggest 'Sponsor'.
   - If they mostly post and comment, suggest 'Moderator'.
-  - Otherwise, default to 'Farmer'.
+  - Otherwise, default to 'Member'.
   Provide a one-sentence reason for your role suggestion. If the user's role is not 'pending', do not suggest a role.
   
   TASK 3: DETERMINE PRIMARY INTEREST
@@ -87,7 +87,7 @@ export const analyzeUserActivityFlow = ai.defineFlow(
       return {
         classification: 'At-Risk',
         justification: 'User has no recorded activity in the last 30 days.',
-        suggestedRole: 'Farmer',
+        suggestedRole: 'Member',
         suggestionReason: 'No activity to suggest a different role.',
         primaryInterest: '',
       } as AnalyzeUserActivityOutput;
