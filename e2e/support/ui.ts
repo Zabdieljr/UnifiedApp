@@ -16,14 +16,21 @@ export async function acceptConsents(page: Page) {
     const agree = page.getByRole('button', { name: 'I Agree' })
     const visible = await agree.isVisible({ timeout: 5_000 }).catch(() => false)
     if (!visible) return
-    await page.getByRole('dialog').evaluate((dialog) => {
-      for (const el of Array.from(dialog.querySelectorAll<HTMLElement>('*'))) {
-        if (el.scrollHeight > el.clientHeight + 2) {
-          el.scrollTop = el.scrollHeight
-          el.dispatchEvent(new Event('scroll', { bubbles: true }))
+    // "I Agree" stays disabled while the terms text loads and while the previous consent is
+    // still saving (slow on a cold dev server), so keep scrolling until it unlocks or closes
+    for (let attempt = 0; attempt < 60 && !(await agree.isEnabled().catch(() => true)); attempt++) {
+      if (!(await agree.isVisible())) return
+      await page.getByRole('dialog').evaluate((dialog) => {
+        for (const el of Array.from(dialog.querySelectorAll<HTMLElement>('*'))) {
+          if (el.scrollHeight > el.clientHeight + 2) {
+            el.scrollTop = el.scrollHeight
+            el.dispatchEvent(new Event('scroll', { bubbles: true }))
+          }
         }
-      }
-    })
+      }).catch(() => {})
+      await page.waitForTimeout(500)
+    }
+    if (!(await agree.isVisible())) return
     await expect(agree).toBeEnabled({ timeout: 10_000 })
     await agree.click()
     await expect(agree).toBeHidden({ timeout: 15_000 }).catch(() => {})

@@ -13,6 +13,10 @@ beforeAll(async () => {
   await env.clearStorage();
   await env.withSecurityRulesDisabled(async (ctx) => {
     await ctx.storage().ref('brand/logo.png').putString('logo');
+    await ctx.storage().ref('library/documents/paid.pdf').putString('pdf');
+    await ctx.storage().ref('library/images/thumbnails/cover.png').putString('img');
+    await ctx.storage().ref('posts/other/photo.png').putString('img');
+    await ctx.storage().ref('rootfile.png').putString('img');
   });
 });
 
@@ -39,6 +43,18 @@ describe('staff-managed assets', () => {
       await assertSucceeds(upload('admin', CLAIMS.admin, path));
     });
   }
+  it('paid library PDFs: members cannot read or list them; admins can', async () => {
+    const member = env.authenticatedContext('member', CLAIMS.member).storage();
+    await assertFails(member.ref('library/documents/paid.pdf').getMetadata());
+    await assertFails(member.ref('library/documents').listAll());
+    await assertSucceeds(env.authenticatedContext('admin', CLAIMS.admin).storage().ref('library/documents/paid.pdf').getMetadata());
+  });
+  it('library cover images and other folders stay readable by members', async () => {
+    const member = env.authenticatedContext('member', CLAIMS.member).storage();
+    await assertSucceeds(member.ref('library/images/thumbnails/cover.png').getMetadata());
+    await assertSucceeds(member.ref('posts/other/photo.png').getMetadata());
+    await assertSucceeds(member.ref('rootfile.png').getMetadata());
+  });
   it('brand assets stay publicly readable', async () => {
     await assertSucceeds(env.unauthenticatedContext().storage().ref('brand/logo.png').getMetadata());
   });
