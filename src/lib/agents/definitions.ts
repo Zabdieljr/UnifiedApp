@@ -67,6 +67,11 @@ export const AGENTS: AgentDefinition[] = [
 
 export const AGENT_IDS = AGENTS.map(a => a.id);
 
+/** Agents members can chat with (1:1 advisor chat, limited per member per day and week). */
+export const CHAT_AGENTS: AgentId[] = ['recruiting'];
+
+export const CHAT_LIMITS = { questionMaxChars: 500, historyTurns: 4, answerMaxWords: 120 };
+
 /** Firestore uid of the agent's member profile (users/{uid}); agents have no login. */
 export function agentUid(id: AgentId): string {
     return `agent-${id}`;

@@ -29,6 +29,8 @@ export const ACTION_LIMITS = {
     contactFormGlobal: { maxRequests: 30, windowMs: 10 * MINUTE }, // public form, everyone combined
     loginFailureIp: { maxRequests: 30, windowMs: MINUTE },   // public login-failure logging, per IP
     agentRun: { maxRequests: 20, windowMs: 24 * 60 * MINUTE }, // AI agent runs, per agent per day
+    agentChatDay: { maxRequests: 3, windowMs: 24 * 60 * MINUTE },     // advisor chat questions, per member per day
+    agentChatWeek: { maxRequests: 10, windowMs: 7 * 24 * 60 * MINUTE }, // advisor chat questions, per member per week
 } satisfies Record<string, WindowConfig>;
 
 export type ActionLimit = keyof typeof ACTION_LIMITS;
@@ -84,6 +86,19 @@ export async function checkActionLimit(limit: ActionLimit, subject: string): Pro
     } catch (error) {
         console.error('[checkActionLimit] limiter unavailable, allowing request:', error);
         return null;
+    }
+}
+
+/** Read-only view of a limit (nothing is counted), e.g. to show "2 of 3 left today". */
+export async function getActionLimitStatus(limit: ActionLimit, subject: string): Promise<{ remaining: number; max: number; resetAt: number | null }> {
+    const config = ACTION_LIMITS[limit];
+    try {
+        const snap = await adminDb.collection('rate_limits').doc(limitDocId(limit, subject)).get();
+        const state = snap.data() as WindowState | undefined;
+        if (!state || Date.now() >= state.resetAt) return { remaining: config.maxRequests, max: config.maxRequests, resetAt: null };
+        return { remaining: Math.max(0, config.maxRequests - state.count), max: config.maxRequests, resetAt: state.resetAt };
+    } catch {
+        return { remaining: config.maxRequests, max: config.maxRequests, resetAt: null };
     }
 }
 

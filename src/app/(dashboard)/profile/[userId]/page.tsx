@@ -39,11 +39,15 @@ import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 import Link from 'next/link';
 import { decodeUserId } from '@/lib/user-id-encoder';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { AgentChat } from '@/components/agents/agent-chat';
+import { CHAT_AGENTS, isAgentId } from '@/lib/agents/definitions';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface UserProfile {
     id: string;
     isAgent?: boolean;
+    agentId?: string;
     name?: string;
     displayName?: string;
     email: string;
@@ -106,6 +110,7 @@ export default function UserProfilePage() {
     const [isLoading, setIsLoading] = useState(true);
     const [isFollowing, setIsFollowing] = useState(false);
     const [isFollowLoading, setIsFollowLoading] = useState(false);
+    const [isAgentChatOpen, setIsAgentChatOpen] = useState(false);
 
     // Fetch user profile
     useEffect(() => {
@@ -242,7 +247,16 @@ export default function UserProfilePage() {
     };
 
 
+    // AI agents can't receive direct messages; advisor agents open their chat instead
+    const chatAgentId = profile?.isAgent && profile.agentId && isAgentId(profile.agentId) && CHAT_AGENTS.includes(profile.agentId)
+        ? profile.agentId
+        : null;
+
     const handleMessage = () => {
+        if (chatAgentId) {
+            setIsAgentChatOpen(true);
+            return;
+        }
         toast({
             title: '💬 Message',
             description: `Starting chat with ${profile?.name || profile?.displayName || 'this user'}...`,
@@ -392,13 +406,15 @@ export default function UserProfilePage() {
                                         )}
                                         {isFollowing ? 'Following' : 'Follow'}
                                     </Button>
-                                    <Button
-                                        onClick={handleMessage}
-                                        className="bg-blue-500 hover:bg-blue-600 text-white gap-2"
-                                    >
-                                        <MessageCircle className="h-4 w-4" />
-                                        Message
-                                    </Button>
+                                    {(!profile.isAgent || chatAgentId) && (
+                                        <Button
+                                            onClick={handleMessage}
+                                            className="bg-blue-500 hover:bg-blue-600 text-white gap-2"
+                                        >
+                                            <MessageCircle className="h-4 w-4" />
+                                            {chatAgentId ? 'Chat' : 'Message'}
+                                        </Button>
+                                    )}
                                 </>
                             )}
                         </div>
@@ -540,6 +556,15 @@ export default function UserProfilePage() {
                     </Card>
                 </TabsContent>
             </Tabs>
+
+            {chatAgentId && (
+                <Dialog open={isAgentChatOpen} onOpenChange={setIsAgentChatOpen}>
+                    <DialogContent className="max-w-2xl">
+                        <DialogTitle className="sr-only">Chat with {userName}</DialogTitle>
+                        <AgentChat agentId={chatAgentId} />
+                    </DialogContent>
+                </Dialog>
+            )}
         </div>
     );
 }
