@@ -27,6 +27,8 @@ import {
     Clock,
 } from 'lucide-react';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 
 function getRoleVariant(role: string) {
     switch (role) {
@@ -44,6 +46,8 @@ function getRoleVariant(role: string) {
 export default function UserProfilePage() {
     const { id } = useParams<{ id: string }>();
     const [user, setUser] = useState<UserProfile | null | undefined>(undefined);
+    const { brand } = useBrand();
+    const agriculture = isAgricultureEnabled(brand);
 
     useEffect(() => {
         getIdTokenOrThrow()
@@ -154,23 +158,27 @@ export default function UserProfilePage() {
                                 </div>
                             </div>
 
-                            {/* Farm Info */}
+                            {/* Details (farm fields only with the Agriculture pack) */}
                             <div className="space-y-4">
                                 <h3 className="font-semibold flex items-center gap-2">
                                     <Briefcase className="h-4 w-4" />
-                                    Farm Information
+                                    {agriculture ? 'Farm Information' : 'Details'}
                                 </h3>
                                 <div className="space-y-3 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Farm Name</span>
-                                        <span>{user.farmName || 'Not set'}</span>
-                                    </div>
-                                    <Separator />
-                                    <div className="flex justify-between">
-                                        <span className="text-muted-foreground">Farm Location</span>
-                                        <span>{user.farmLocation || 'Not set'}</span>
-                                    </div>
-                                    <Separator />
+                                    {agriculture && (
+                                        <>
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">Farm Name</span>
+                                                <span>{user.farmName || 'Not set'}</span>
+                                            </div>
+                                            <Separator />
+                                            <div className="flex justify-between">
+                                                <span className="text-muted-foreground">Farm Location</span>
+                                                <span>{user.farmLocation || 'Not set'}</span>
+                                            </div>
+                                            <Separator />
+                                        </>
+                                    )}
                                     <div className="flex justify-between items-center">
                                         <span className="text-muted-foreground">Location</span>
                                         <span className="flex items-center gap-1">
@@ -180,6 +188,7 @@ export default function UserProfilePage() {
                                                 : 'Not set'}
                                         </span>
                                     </div>
+                                    {agriculture && (<>
                                     <Separator />
                                     <div className="flex justify-between items-start">
                                         <span className="text-muted-foreground">Main Crops</span>
@@ -196,6 +205,7 @@ export default function UserProfilePage() {
                                             )}
                                         </div>
                                     </div>
+                                    </>)}
                                     {user.assignedAdvisorName && (
                                         <>
                                             <Separator />

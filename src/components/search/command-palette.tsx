@@ -77,7 +77,7 @@ function generateMockResults(query: string): SearchResult[] {
     });
 
     // Posts
-    const posts = ['How to grow tomatoes', 'Best practices for React', 'Live streaming tips', 'Credit system guide'];
+    const posts = ['Getting started guide', 'Best practices', 'Live streaming tips', 'Credit system guide'];
     posts.filter(p => p.toLowerCase().includes(q)).forEach((title, i) => {
         results.push({
             id: `post-${i}`,
@@ -118,7 +118,7 @@ function generateMockResults(query: string): SearchResult[] {
     });
 
     // Products
-    const products = ['Premium Seeds Pack', 'Organic Fertilizer', 'Garden Tools Set'];
+    const products = ['Starter Kit', 'Pro Toolkit', 'Safety Gear Set'];
     products.filter(p => p.toLowerCase().includes(q)).forEach((title, i) => {
         results.push({
             id: `product-${i}`,

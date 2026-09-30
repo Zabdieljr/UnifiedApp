@@ -17,6 +17,8 @@ import { createContentAction, updateContentAction } from "@/app/actions";
 import { getPestsForContentAction, Pest, clonePestAction, linkPestToContentAction, resolvePestsAction } from "@/app/actions/pest-actions";
 import { AssociatedPestsList } from "@/components/pests/associated-pests-list";
 import { DEFAULT_PEST_CATEGORIES } from "@/lib/constants";
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 import { cloneTopicAction, getTopicsForContentAction, linkClonedTopicToContentAction } from "@/app/actions/topic-actions";
 import { getContentCategoriesAction, getContentTypesAction, ContentCategory, ContentType } from "@/app/actions/content-meta-actions";
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -172,6 +174,8 @@ const TopicTreeItem = ({
 
 export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
     const { toast } = useToast();
+    const { brand } = useBrand();
+    const agriculture = isAgricultureEnabled(brand);
     const router = useRouter();
     const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -525,6 +529,7 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
                             />
                         </CardContent>
                     </Card>
+                    {agriculture && (
                     <Card className="lg:col-span-2">
                         <CardHeader>
                             <CardTitle>ASSOCIATED PESTS</CardTitle>
@@ -585,6 +590,7 @@ export function ContentForm({ content, onFormSubmit }: ContentFormProps) {
                             </div>
                         </CardContent>
                     </Card>
+                    )}
                 </div>
 
                 <Card>

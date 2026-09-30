@@ -8,6 +8,7 @@ import { TerminologyEditor } from '@/components/branding/terminology-editor';
 import { TypographyEditor } from '@/components/branding/typography-editor';
 import { IdentityEditor } from '@/components/branding/identity-editor';
 import { LoginPageEditor } from '@/components/branding/login-page-editor';
+import { ModulesEditor } from '@/components/branding/modules-editor';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -179,6 +180,15 @@ function BrandingPageContent() {
                             Login Page
                         </div>
                         <LoginPageEditor />
+                    </div>
+
+                    {/* Industry Packs Section */}
+                    <div className="space-y-4">
+                        <div className="flex items-center gap-2 text-lg font-semibold text-foreground/80">
+                            <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-xs text-primary">5</span>
+                            Industry Packs
+                        </div>
+                        <ModulesEditor />
                     </div>
                 </div>
 

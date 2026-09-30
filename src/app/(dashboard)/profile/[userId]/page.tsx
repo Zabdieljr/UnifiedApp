@@ -355,9 +355,6 @@ export default function UserProfilePage() {
                                     </Badge>
                                 )}
                             </div>
-                            {profile.farmName && (
-                                <p className="text-white/80 mt-1">🌾 {profile.farmName}</p>
-                            )}
                         </div>
 
                         {/* Action buttons */}

@@ -17,8 +17,6 @@ import {
     Star,
     BookOpen,
     MessageSquare,
-    Moon,
-    Bug,
     Coins,
     Radio,
     Loader2,
@@ -87,14 +85,14 @@ const CATEGORIES = [
     {
         id: 'ai',
         label: 'The AI Edge',
-        description: 'An intelligent AI consultant, moon phase planner, pest identification scanner, and smart content summaries — all in one hub.',
+        description: 'Smart AI summaries of your community, instant answers, and insights that keep everyone in the loop — all in one hub.',
         icon: Bot,
         accent: '#0284c7',
         gradient: 'from-sky-600/25 via-sky-500/8 to-transparent',
         border: 'border-sky-500/20 hover:border-sky-500/50',
         iconBg: 'bg-sky-500/15',
         iconColor: 'text-sky-400',
-        features: ['AI Consultant', 'Moon Phase Tracker', 'Pest ID Scanner', 'Smart Summaries'],
+        features: ['AI Feed Summaries', 'Smart Search', 'Engagement Insights', 'Live Recaps'],
         href: '/',
     },
     {
@@ -128,10 +126,10 @@ const HIGHLIGHTS = [
     { icon: BookOpen,     label: 'Academy',             color: 'text-amber-400',  desc: 'Expert-led courses and curated content' },
     { icon: MessageSquare,label: 'Messaging',           color: 'text-blue-400',   desc: 'Private and group messaging channels' },
     { icon: Mic,          label: 'Podcasts',            color: 'text-rose-400',   desc: 'Community-created audio content' },
-    { icon: Moon,         label: 'Moon Phase Planner',  color: 'text-indigo-400', desc: 'AI-powered lunar scheduling insights' },
-    { icon: Bug,          label: 'Pest Identifier',     color: 'text-emerald-400',desc: 'Scan and identify pests instantly with AI' },
+    { icon: Video,        label: 'Video Consultations', color: 'text-indigo-400', desc: 'Book 1-on-1 video calls with experts' },
+    { icon: ShoppingBag,  label: 'Store',               color: 'text-emerald-400',desc: 'Sell and buy products inside the community' },
     { icon: Coins,        label: 'Credits & Commerce',  color: 'text-yellow-400', desc: 'Earn and spend credits in the ecosystem' },
-    { icon: Zap,          label: 'AI Consultant',       color: 'text-sky-400',    desc: 'Get personalized AI-driven guidance' },
+    { icon: Zap,          label: 'AI Summaries',        color: 'text-sky-400',    desc: 'Catch up on what matters in seconds' },
 ];
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────

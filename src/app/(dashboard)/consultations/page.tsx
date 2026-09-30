@@ -72,7 +72,7 @@ export default function ConsultationsPage() {
     if (userRole === 'Admin' || userRole === 'Advisor') {
       return allConsultations;
     }
-    if (userRole === 'Farmer') {
+    if (userRole === 'Member') {
       const toMillis = (d: Consultation['date']) =>
         !d ? 0 : d instanceof Date ? d.getTime() : d.seconds * 1000;
       return allConsultations
@@ -103,7 +103,7 @@ export default function ConsultationsPage() {
   const pageIsLoading = isUserLoading || isRoleLoading || isLoading;
 
   return (
-    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Farmer']}>
+    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Member']}>
       <div className="space-y-6">
         <Card>
           <CardHeader>

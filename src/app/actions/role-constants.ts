@@ -291,7 +291,7 @@ export const DEFAULT_ROLES: Role[] = [
         },
     },
     {
-        name: 'Farmer',
+        name: 'Member',
         description: 'Can view the library, submit consultations, and manage their own profile and settings.',
         isSystem: true,
         permissions: {

@@ -30,19 +30,19 @@ import {
 } from '@/components/ui/chart';
 
 const activityData = [
-    { name: 'Jan', Plagas: 40, Temas: 24 },
-    { name: 'Feb', Plagas: 30, Temas: 13 },
-    { name: 'Mar', Plagas: 20, Temas: 98 },
-    { name: 'Apr', Plagas: 27, Temas: 39 },
-    { name: 'May', Plagas: 18, Temas: 48 },
-    { name: 'Jun', Plagas: 23, Temas: 38 },
-    { name: 'Jul', Plagas: 34, Temas: 43 },
+    { name: 'Jan', Posts: 40, Topics: 24 },
+    { name: 'Feb', Posts: 30, Topics: 13 },
+    { name: 'Mar', Posts: 20, Topics: 98 },
+    { name: 'Apr', Posts: 27, Topics: 39 },
+    { name: 'May', Posts: 18, Topics: 48 },
+    { name: 'Jun', Posts: 23, Topics: 38 },
+    { name: 'Jul', Posts: 34, Topics: 43 },
 ];
 
 const asesoriasData = [
-    { name: 'Agrícola', value: 60, fill: 'hsl(var(--chart-1))' },
-    { name: 'Nutrición', value: 20, fill: 'hsl(var(--chart-3))'  },
-    { name: 'Agua y Riego', value: 20, fill: 'hsl(var(--chart-2))'  },
+    { name: 'Technical', value: 60, fill: 'hsl(var(--chart-1))' },
+    { name: 'Safety', value: 20, fill: 'hsl(var(--chart-3))'  },
+    { name: 'Career', value: 20, fill: 'hsl(var(--chart-2))'  },
 ];
 
 interface DashboardClientProps {
@@ -74,7 +74,7 @@ export function DashboardClient({ totalUsers, userGrowthData }: DashboardClientP
         
         <Card className="lg:col-span-1">
           <CardHeader>
-            <CardTitle>Plagas vs Temas Activity</CardTitle>
+            <CardTitle>Posts vs Topics Activity</CardTitle>
           </CardHeader>
           <CardContent className="pl-2">
             <ChartContainer config={{}} className="h-[250px] w-full">
@@ -84,8 +84,8 @@ export function DashboardClient({ totalUsers, userGrowthData }: DashboardClientP
                     <YAxis stroke="hsl(var(--muted-foreground))" />
                     <Tooltip content={<ChartTooltipContent />} />
                     <Legend iconType="plainline" />
-                    <Line type="monotone" dataKey="Plagas" stroke="#ef4444" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="Temas" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="Posts" stroke="#ef4444" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="Topics" stroke="#3b82f6" strokeWidth={2} dot={false} />
                 </LineChart>
             </ChartContainer>
           </CardContent>
@@ -94,7 +94,7 @@ export function DashboardClient({ totalUsers, userGrowthData }: DashboardClientP
 
        <Card>
           <CardHeader>
-            <CardTitle>Asesorías by Category</CardTitle>
+            <CardTitle>Consultations by Category</CardTitle>
           </CardHeader>
           <CardContent>
              <ChartContainer config={{}} className="h-[300px] w-full">

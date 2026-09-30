@@ -14,15 +14,19 @@ import { Button } from '../ui/button';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import type { UserRecord } from 'firebase-admin/auth';
+import { useBrand } from '@/context/brand-context';
+import { isAgricultureEnabled } from '@/lib/brand/packs';
 
 export interface UserData extends Partial<UserRecord> {
   id: string; // Ensure id is always present
   uid: string;
-  role?: 'Admin' | 'Farmer' | 'Advisor' | 'Moderator' | 'Sponsor' | 'pending';
+  role?: 'Admin' | 'Member' | 'Advisor' | 'Moderator' | 'Sponsor' | 'pending';
   lastSignInTime?: string;
   farmName?: string;
   farmLocation?: string;
   mainCrops?: string[];
+  city?: string;
+  country?: string;
   assignedAdvisorId?: string;
   lastContactDate?: { seconds: number; nanoseconds: number } | string;
 }
@@ -32,6 +36,8 @@ interface ClientsTableProps {
 }
 
 export function ClientsTable({ users }: ClientsTableProps) {
+  const { brand } = useBrand();
+  const agriculture = isAgricultureEnabled(brand);
     const formatDate = (date: { seconds: number; nanoseconds: number } | string | undefined) => {
         if (!date) return 'N/A';
         if (typeof date === 'string') return date;
@@ -47,8 +53,8 @@ export function ClientsTable({ users }: ClientsTableProps) {
       <TableHeader>
         <TableRow>
           <TableHead>Client Name</TableHead>
-          <TableHead>Farm Location</TableHead>
-          <TableHead>Main Crops</TableHead>
+          <TableHead>{agriculture ? 'Farm Location' : 'Location'}</TableHead>
+          {agriculture && <TableHead>Main Crops</TableHead>}
           <TableHead>Last Contact</TableHead>
           <TableHead>
             <span className="sr-only">Actions</span>
@@ -60,13 +66,19 @@ export function ClientsTable({ users }: ClientsTableProps) {
           users.map((user) => (
             <TableRow key={user.id}>
               <TableCell className="font-medium">{user.displayName}</TableCell>
-              <TableCell>{user.farmLocation || 'N/A'}</TableCell>
               <TableCell>
-                {user.mainCrops && user.mainCrops.length > 0 
-                  ? user.mainCrops.join(', ') 
-                  : 'N/A'
-                }
+                {agriculture
+                  ? user.farmLocation || 'N/A'
+                  : [user.city, user.country].filter(Boolean).join(', ') || 'N/A'}
               </TableCell>
+              {agriculture && (
+                <TableCell>
+                  {user.mainCrops && user.mainCrops.length > 0
+                    ? user.mainCrops.join(', ')
+                    : 'N/A'
+                  }
+                </TableCell>
+              )}
               <TableCell>
                 {formatDate(user.lastContactDate)}
               </TableCell>

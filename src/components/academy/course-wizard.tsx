@@ -381,7 +381,7 @@ export function CourseWizard({ initialCourse, onSave }: CourseWizardProps) {
                                         </Label>
                                         <Input
                                             id="title"
-                                            placeholder="e.g., Master Modern Agriculture"
+                                            placeholder="e.g., Mastering the Essentials"
                                             value={title}
                                             onChange={(e) => setTitle(e.target.value)}
                                             className="h-14 text-lg bg-background/50 border-border/50 focus:border-primary transition-colors"
@@ -520,9 +520,9 @@ export function CourseWizard({ initialCourse, onSave }: CourseWizardProps) {
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="Beginner">🌱 Beginner</SelectItem>
-                                                        <SelectItem value="Intermediate">🌿 Intermediate</SelectItem>
-                                                        <SelectItem value="Advanced">🌳 Advanced</SelectItem>
+                                                        <SelectItem value="Beginner">🔰 Beginner</SelectItem>
+                                                        <SelectItem value="Intermediate">📘 Intermediate</SelectItem>
+                                                        <SelectItem value="Advanced">🏆 Advanced</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             </div>
@@ -668,7 +668,8 @@ export function CourseWizard({ initialCourse, onSave }: CourseWizardProps) {
                                                 <SelectValue placeholder="Select category" />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                <SelectItem value="agriculture">🌾 Agriculture</SelectItem>
+                                                <SelectItem value="trades">🛠️ Skilled Trades</SelectItem>
+                                                <SelectItem value="safety">🦺 Safety & Compliance</SelectItem>
                                                 <SelectItem value="technology">💻 Technology</SelectItem>
                                                 <SelectItem value="business">📈 Business</SelectItem>
                                                 <SelectItem value="design">🎨 Design</SelectItem>

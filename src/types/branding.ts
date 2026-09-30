@@ -114,6 +114,12 @@ export interface LoginPageConfig {
     imageScale?: number; // 50-200 (percentage zoom)
 }
 
+// Industry packs a brand can switch on
+export interface BrandModules {
+    /** Pests, pest ID, moon phase and the farming AI advisor */
+    agriculture?: boolean;
+}
+
 // Complete brand configuration
 export interface BrandConfig {
     id: string;
@@ -123,6 +129,8 @@ export interface BrandConfig {
     socialLinks: SocialLinks;
     footer: FooterConfig;
     loginPage: LoginPageConfig;
+    /** Optional industry packs (off unless enabled). See src/lib/brand/packs.ts */
+    modules?: BrandModules;
     createdAt?: { seconds: number; nanoseconds: number };
     updatedAt?: { seconds: number; nanoseconds: number };
 }

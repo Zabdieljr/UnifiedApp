@@ -4,7 +4,7 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 export default function PestIdentificationPage() {
   return (
-    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Farmer']}>
+    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Member']}>
       <div>
         <PestIdentificationForm />
       </div>

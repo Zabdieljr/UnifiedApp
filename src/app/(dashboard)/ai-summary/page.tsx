@@ -5,7 +5,7 @@ import { Zap } from 'lucide-react';
 
 export default function AiSummaryPage() {
   return (
-    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Farmer', 'Moderator']}>
+    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Member', 'Moderator']}>
        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2">
          <SummaryForm />

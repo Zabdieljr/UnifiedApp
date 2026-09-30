@@ -184,7 +184,7 @@ export default function CommunityPage() {
   }, [posts]);
 
   return (
-    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Farmer', 'Moderator', 'Regular']}>
+    <RoleBasedGuard allowedRoles={['Admin', 'Advisor', 'Member', 'Moderator', 'Regular']}>
       <div className="space-y-6">
         {/* Hero Header */}
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 via-purple-600 to-indigo-700 p-6 md:p-8">
@@ -203,7 +203,7 @@ export default function CommunityPage() {
                   Community Hub
                 </h1>
                 <p className="text-white/80 text-lg">
-                  Connect, share, and grow together 🌱
+                  Connect, share, and grow together
                 </p>
               </div>
 
@@ -227,7 +227,7 @@ export default function CommunityPage() {
                   >
                     <Lock className="h-4 w-4" />
                     Upgrade to Post
-                    <Badge className="bg-amber-500 text-white ml-1">Sprout+</Badge>
+                    <Badge className="bg-amber-500 text-white ml-1">Pro+</Badge>
                   </Button>
                 </Link>
               )}
