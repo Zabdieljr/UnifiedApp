@@ -54,7 +54,8 @@ export async function getLibraryDocuments(category?: string): Promise<any[]> {
         }
 
         const snapshot = await query.get();
-        return snapshot.docs.map(doc => serializeDocument(doc)).filter(Boolean);
+        // Hidden documents stay in the database but are never listed
+        return snapshot.docs.filter(doc => doc.get('hidden') !== true).map(doc => serializeDocument(doc)).filter(Boolean);
     } catch (error) {
         console.error('[LibraryService] Error fetching documents:', error);
         throw error;

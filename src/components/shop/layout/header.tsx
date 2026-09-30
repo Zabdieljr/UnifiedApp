@@ -2,6 +2,7 @@
 "use client";
 
 import Link from 'next/link';
+import { useBrand } from '@/context/brand-context';
 import { ShoppingCart, Wrench, Package, LogOut, LogIn, Menu, User, Loader2, Contact, LayoutDashboard, BarChart3, ShoppingBag, FileText, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -58,7 +59,8 @@ export default function Header({ studioMode = false, config }: HeaderProps) {
   };
 
   // Use studio config if provided, otherwise use defaults
-  const siteName = config?.siteName || 'Premium Select Naturals';
+  const { brand } = useBrand();
+  const siteName = config?.siteName || brand?.identity?.name || 'Store';
   const navLinks = config?.navLinks || [{ id: '1', label: 'Shop', href: '/shop/shop' }];
 
   return (

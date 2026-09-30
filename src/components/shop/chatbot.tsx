@@ -26,11 +26,10 @@ interface Message {
 }
 
 const DEFAULT_KNOWLEDGE_BASE = `
-Welcome to Premium Select Naturals! We sell high-quality, natural wellness products.
-- Our main products are Celestial Glow Serum, Nebula Night Cream, Cosmic Clarifying Cleanser, and Stardust Soothing Toner.
+Welcome to our store! We carry products, gear and training picked for our community.
 - Shipping is free on all orders over $100. For orders under $100, standard shipping is $5.
-- We have a 30-day return policy for unopened products. Please contact customer support to initiate a return.
-- Our products are cruelty-free and made with ethically sourced ingredients.
+- We have a 30-day return policy for unused items. Please contact customer support to initiate a return.
+- Not sure what you need? Ask about a product and we'll help you find the right one.
 `;
 
 const renderContentWithLinks = (content: string) => {
@@ -66,7 +65,7 @@ const renderContentWithLinks = (content: string) => {
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', content: "Hello! How can I help you with Premium Select Naturals' products today?" },
+    { role: 'assistant', content: "Hello! How can I help you with our products today?" },
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -130,7 +129,7 @@ export default function Chatbot() {
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <Bot className="h-6 w-6 text-primary" />
-            Premium Select Naturals Assistant
+            Store Assistant
           </SheetTitle>
         </SheetHeader>
         <ScrollArea className="flex-grow my-4 -mx-6 px-6" ref={scrollAreaRef}>

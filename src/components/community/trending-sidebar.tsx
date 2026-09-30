@@ -115,7 +115,8 @@ export function TrendingSidebar() {
         );
     }, [firestore]);
 
-    const { data: posts, isLoading } = useCollection<Post>(postsQuery);
+    const { data: allPosts, isLoading } = useCollection<Post>(postsQuery);
+    const posts = useMemo(() => allPosts?.filter(p => !p.hidden) ?? null, [allPosts]);
 
     // Fetch live rooms
     useEffect(() => {

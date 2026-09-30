@@ -106,7 +106,7 @@ export type SiteConfig = {
 
 const defaultConfig: SiteConfig = {
     header: {
-        siteName: 'Premium Select Naturals',
+        siteName: '',
         logoUrl: '',
         navLinks: [{ id: '1', label: 'Shop', href: '/shop' }],
         announcementBar: { enabled: false, text: '' },
@@ -142,7 +142,7 @@ const defaultConfig: SiteConfig = {
             },
         ],
         socials: { instagram: '#', facebook: '#', youtube: '#', github: '#' },
-        copyright: '© {year} Premium Select Naturals. All Rights Reserved.',
+        copyright: '',
     },
     homepage: {
         hero: {

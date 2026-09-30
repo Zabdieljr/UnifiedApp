@@ -287,7 +287,8 @@ export default function RoomsLobbyPage() {
             fsLimit(30)
         );
         const unsubEnded = onSnapshot(endedQuery, (snapshot) => {
-            const ended = snapshot.docs.map(doc => {
+            // Rooms hidden by an admin stay in the database but aren't listed
+            const ended = snapshot.docs.filter(doc => doc.get('hidden') !== true).map(doc => {
                 const data = doc.data();
                 return {
                     id: doc.id,

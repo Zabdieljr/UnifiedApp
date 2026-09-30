@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, collection, query, where, orderBy, limit, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
@@ -144,7 +144,8 @@ export default function UserProfilePage() {
         );
     }, [firestore, userId]);
 
-    const { data: posts, isLoading: postsLoading } = useCollection<Post>(postsQuery);
+    const { data: allPosts, isLoading: postsLoading } = useCollection<Post>(postsQuery);
+    const posts = useMemo(() => allPosts?.filter(p => !p.hidden) ?? null, [allPosts]);
 
     const getInitials = (name?: string) => {
         if (!name) return '??';

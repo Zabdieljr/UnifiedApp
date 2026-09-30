@@ -10,7 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getAllTopicsWithSubtopicsAction } from '@/app/actions';
 import { Topic, SubTopicWithChildren } from '@/app/actions/topic-actions';
 import {
-  Leaf,
+  Hash,
   Sprout,
   Wheat,
   Droplet,
@@ -30,7 +30,7 @@ import {
 
 // Topic icons with gradient colors
 const topicConfig: { [key: string]: { icon: React.ElementType; gradient: string } } = {
-  default: { icon: Leaf, gradient: 'from-green-500 to-emerald-500' },
+  default: { icon: Hash, gradient: 'from-green-500 to-emerald-500' },
   'agua y riego': { icon: Droplet, gradient: 'from-blue-500 to-cyan-500' },
   'nutrición': { icon: Sprout, gradient: 'from-amber-500 to-yellow-500' },
   'planta o cultivo': { icon: Wheat, gradient: 'from-orange-500 to-red-500' },

@@ -3,7 +3,7 @@
 
 import { useMemo, useState, useEffect } from 'react';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { collection, orderBy, query, getCountFromServer } from 'firebase/firestore';
+import { collection, orderBy, query, getCountFromServer, where } from 'firebase/firestore';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { NewPostForm } from '@/components/community/new-post-form';
@@ -110,7 +110,11 @@ export default function CommunityPage() {
     async function fetchStats() {
       if (!firestore) return;
       try {
-        const postsSnapshot = await getCountFromServer(collection(firestore, 'posts'));
+        const [allPostsSnapshot, hiddenPostsSnapshot] = await Promise.all([
+          getCountFromServer(collection(firestore, 'posts')),
+          getCountFromServer(query(collection(firestore, 'posts'), where('hidden', '==', true))),
+        ]);
+        const postsSnapshot = { data: () => ({ count: allPostsSnapshot.data().count - hiddenPostsSnapshot.data().count }) };
         const usersSnapshot = await getCountFromServer(collection(firestore, 'users'));
         setStats({
           totalPosts: postsSnapshot.data().count,
@@ -130,7 +134,8 @@ export default function CommunityPage() {
     return query(collection(firestore, 'posts'), orderBy('createdAt', 'desc'));
   }, [firestore]);
 
-  const { data: posts, isLoading } = useCollection<Post>(postsQuery);
+  const { data: allPosts, isLoading } = useCollection<Post>(postsQuery);
+  const posts = useMemo(() => allPosts?.filter(p => !p.hidden) ?? null, [allPosts]);
 
   // Scroll to highlighted post
   useEffect(() => {

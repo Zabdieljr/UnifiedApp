@@ -18,15 +18,12 @@ import { RouteGuard } from '@/components/auth/route-guard';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 const DEFAULT_KNOWLEDGE_BASE = `
-Premium Select Naturals is a family-owned American company dedicated to providing the highest quality natural products.
+Our store carries products, gear and training picked for our community.
 
-When you mention a product that has a link, please format it as a clickable Markdown link.
+When you mention a product that has a link, please format it as a clickable Markdown link, e.g. [Product Name](/products/product-id).
 
-- Our flagship product is Humic/Fulvic Minerals, which can be found at /products/humic-fulvic-minerals
-- Other products include Formula H-7 (/products/formula-h7), Silver Mouth Spray (/products/silver-mouth-spray), and Black Seed Oil (/products/black-seed-oil).
 - Shipping is free on all orders over $100. For orders under $100, standard shipping is $5.
-- We have a 60-day money-back guarantee. Please contact customer support for assistance.
-- Our products are cruelty-free and made with ethically sourced ingredients.
+- We have a 30-day return policy for unused items. Please contact customer support for assistance.
 `;
 
 

@@ -14,6 +14,7 @@ import type { PromoCode } from '@/lib/products';
 import { useToast } from '@/hooks/use-toast';
 import { Copy, Package } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useBrand } from '@/context/brand-context';
 
 interface GiftCardPreviewDialogProps {
   isOpen: boolean;
@@ -27,6 +28,8 @@ export function GiftCardPreviewDialog({
   discount,
 }: GiftCardPreviewDialogProps) {
   const { toast } = useToast();
+  const { brand } = useBrand();
+  const brandName = brand?.identity?.name || 'Our Store';
 
   if (!discount) {
     return null;
@@ -61,7 +64,7 @@ export function GiftCardPreviewDialog({
             <div className="relative z-10 flex justify-between items-start">
                  <div className="flex items-center gap-2">
                     <Package className="h-6 w-6" />
-                    <span className="font-bold text-lg font-headline">Premium Select Naturals</span>
+                    <span className="font-bold text-lg font-headline">{brandName}</span>
                 </div>
                 <div className="text-right">
                     <p className="font-semibold text-2xl">${balance.toFixed(2)}</p>
@@ -74,7 +77,7 @@ export function GiftCardPreviewDialog({
                     {discount.code}
                 </p>
                 <div className="flex justify-between items-center text-xs opacity-80">
-                     <p>Issued by Premium Select Naturals</p>
+                     <p>Issued by {brandName}</p>
                      <p>Valid Thru: {discount.validThru}</p>
                 </div>
             </div>

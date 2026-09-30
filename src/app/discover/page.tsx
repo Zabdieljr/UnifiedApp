@@ -273,15 +273,11 @@ export default function DiscoverPage() {
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
                     >
-                        <span className="text-white">
-                            {identity?.name || 'Premium Select'}
-                        </span>
-                        <br />
                         <span
                             className="bg-clip-text text-transparent"
-                            style={{ backgroundImage: 'linear-gradient(135deg, #a78bfa 0%, #f59e0b 50%, #34d399 100%)' }}
+                            style={{ backgroundImage: 'linear-gradient(135deg, #ffffff 0%, #a78bfa 45%, #f59e0b 100%)' }}
                         >
-                            Naturals
+                            {identity?.name || 'Community'}
                         </span>
                     </motion.h1>
 
