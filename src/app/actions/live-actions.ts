@@ -371,8 +371,9 @@ export async function leaveRoomAction(roomId: string, idToken: string): Promise<
 
         const newTotal = updatedSpeakers.length + updatedListeners.length;
 
-        // If host leaves and room is empty, end the room
-        if (roomData.hostId === userId || newTotal === 0) {
+        // If host leaves and room is empty, end the room. Scheduled rooms haven't started yet, so
+        // people dropping in early and leaving must not end them.
+        if (roomData.status !== 'scheduled' && (roomData.hostId === userId || newTotal === 0)) {
             await roomRef.update({
                 status: 'ended',
                 endedAt: new Date(),

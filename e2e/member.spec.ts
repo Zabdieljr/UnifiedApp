@@ -75,3 +75,14 @@ test('sidebar shows no agriculture links', async ({ page }) => {
     await expect(page.getByRole('link', { name: label, exact: true })).toHaveCount(0)
   }
 })
+
+// Career Advisor: members can open the AI advisor chat (no question sent: that uses the paid AI)
+test('member can open the Career Advisor chat', async ({ page }) => {
+  test.setTimeout(180_000)
+  await openAndSettle(page, '/career-advisor')
+  await page.getByRole('button', { name: 'I Agree' }).waitFor({ timeout: 10_000 }).catch(() => {})
+  await acceptConsents(page)
+  await expect(page.getByRole('heading', { name: 'Career Advisor' })).toBeVisible({ timeout: 60_000 })
+  // Either the question counter (advisor on) or the offline notice (advisor off)
+  await expect(page.getByTestId('agent-chat-remaining').or(page.getByText('The advisor is offline right now'))).toBeVisible({ timeout: 60_000 })
+})

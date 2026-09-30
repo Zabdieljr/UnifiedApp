@@ -12,7 +12,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
 import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
-import { AGENTS, AgentId } from '@/lib/agents/definitions';
+import { encodeUserId } from '@/lib/user-id-encoder';
+import { AGENTS, AgentId, CHAT_AGENTS } from '@/lib/agents/definitions';
 import {
     listAgentsAction,
     listAgentActivityAction,
@@ -132,6 +133,16 @@ function AgentsDashboard() {
                                 </div>
                                 <p className="text-muted-foreground">{def.description}</p>
                                 <p><span className="font-medium">Run now:</span> <span className="text-muted-foreground">{def.action}</span></p>
+                                {CHAT_AGENTS.includes(def.id) && (
+                                    <p>
+                                        <span className="font-medium">Chat:</span>{' '}
+                                        <span className="text-muted-foreground">
+                                            Members can ask it career questions (3 per day, 10 per week) in{' '}
+                                            <Link href="/career-advisor" className="underline">Career Advisor</Link>.
+                                            {' '}{status?.chatCount ?? 0} answered so far.
+                                        </span>
+                                    </p>
+                                )}
                                 <div className="rounded-lg bg-muted/50 p-3 space-y-1">
                                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                                         <span>Last run {ago(status?.lastRunAt ?? null)}</span>
@@ -161,7 +172,7 @@ function AgentsDashboard() {
                                     </Button>
                                     {status && (
                                         <Button asChild variant="ghost" size="sm" className="gap-1">
-                                            <Link href={`/profile/${status.uid}`}>Profile <ExternalLink className="h-3 w-3" /></Link>
+                                            <Link href={`/profile/${encodeUserId(status.uid)}`}>Profile <ExternalLink className="h-3 w-3" /></Link>
                                         </Button>
                                     )}
                                 </div>

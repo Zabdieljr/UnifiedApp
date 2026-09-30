@@ -2,10 +2,10 @@
 
 import { FieldValue } from 'firebase-admin/firestore';
 import { adminDb } from '@/firebase/admin';
-import { requireRole } from '@/lib/security/require-auth';
-import { checkActionLimit } from '@/lib/security/action-limits';
-import { AGENTS, AgentId, agentUid, isAgentId } from '@/lib/agents/definitions';
-import { ensureAgentProfile, friendlyError, runAgent, setAgentPresence } from '@/lib/agents/run-agent';
+import { requireRole, requireUser } from '@/lib/security/require-auth';
+import { checkActionLimit, getActionLimitStatus } from '@/lib/security/action-limits';
+import { AGENTS, AgentId, agentUid, CHAT_AGENTS, CHAT_LIMITS, isAgentId } from '@/lib/agents/definitions';
+import { answerAsAgent, ensureAgentProfile, friendlyError, runAgent, setAgentPresence } from '@/lib/agents/run-agent';
 
 export interface AgentStatus {
     id: AgentId;
@@ -15,6 +15,7 @@ export interface AgentStatus {
     lastSummary: string | null;
     lastOk: boolean | null;
     runCount: number;
+    chatCount: number;
 }
 
 export interface AgentActivity {
@@ -46,6 +47,7 @@ export async function listAgentsAction(idToken: string): Promise<{ agents?: Agen
                     lastSummary: d.lastSummary ?? null,
                     lastOk: typeof d.lastOk === 'boolean' ? d.lastOk : null,
                     runCount: d.runCount || 0,
+                    chatCount: d.chatCount || 0,
                 };
             }),
         };
@@ -157,4 +159,84 @@ export async function runAgentAction(idToken: string, agentId: string): Promise<
     return result.ok
         ? { success: true, summary: result.summary, link: result.link, checks: result.checks }
         : { success: false, error: result.summary, checks: result.checks };
+}
+
+// ============================================
+// Advisor chat (members): short answers, limited per member per day and week
+// ============================================
+
+export interface AgentChatStatus {
+    available: boolean;
+    remainingToday: number;
+    maxToday: number;
+    remainingWeek: number;
+    maxWeek: number;
+    resetAt: number | null;
+}
+
+async function chatStatus(agentId: AgentId, uid: string): Promise<AgentChatStatus> {
+    const enabled = (await adminDb.doc(`agents/${agentId}`).get()).get('enabled') === true;
+    const [day, week] = await Promise.all([
+        getActionLimitStatus('agentChatDay', uid),
+        getActionLimitStatus('agentChatWeek', uid),
+    ]);
+    const blocking = [day, week].filter(l => l.remaining === 0 && l.resetAt).map(l => l.resetAt as number);
+    return {
+        available: enabled,
+        remainingToday: day.remaining,
+        maxToday: day.max,
+        remainingWeek: week.remaining,
+        maxWeek: week.max,
+        resetAt: blocking.length ? Math.max(...blocking) : null,
+    };
+}
+
+/** Whether a member can chat with the agent now, and how many questions they have left. */
+export async function getAgentChatStatusAction(idToken: string, agentId: string): Promise<{ status?: AgentChatStatus; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    if (!isAgentId(agentId) || !CHAT_AGENTS.includes(agentId)) return { error: 'This agent does not chat' };
+    try {
+        return { status: await chatStatus(agentId, caller.uid) };
+    } catch (error) {
+        console.error('[getAgentChatStatusAction] Error:', error);
+        return { error: 'Failed to load chat status' };
+    }
+}
+
+/** Ask the advisor agent one question (counts against the member's daily and weekly limits). */
+export async function askAgentAction(
+    idToken: string,
+    agentId: string,
+    question: string,
+    history: { role: 'user' | 'agent'; text: string }[] = [],
+): Promise<{ answer?: string; status?: AgentChatStatus; error?: string }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller) return { error: caller.error };
+    if (!isAgentId(agentId) || !CHAT_AGENTS.includes(agentId)) return { error: 'This agent does not chat' };
+    const text = String(question || '').trim();
+    if (!text) return { error: 'Type a question first' };
+    if (text.length > CHAT_LIMITS.questionMaxChars) return { error: `Keep questions under ${CHAT_LIMITS.questionMaxChars} characters` };
+    const cleanHistory = (Array.isArray(history) ? history : [])
+        .slice(-CHAT_LIMITS.historyTurns * 2)
+        .filter(h => (h?.role === 'user' || h?.role === 'agent') && typeof h?.text === 'string')
+        .map(h => ({ role: h.role, text: h.text.slice(0, 800) }));
+
+    try {
+        const status = await chatStatus(agentId, caller.uid);
+        if (!status.available) return { error: 'The advisor is offline right now', status };
+        if (status.remainingToday === 0 || status.remainingWeek === 0) {
+            return { error: status.remainingWeek === 0 ? "You've used this week's questions" : "You've used today's questions", status };
+        }
+        // Count the question on both windows before calling the AI
+        const limited = (await checkActionLimit('agentChatDay', caller.uid)) || (await checkActionLimit('agentChatWeek', caller.uid));
+        if (limited) return { error: limited, status: await chatStatus(agentId, caller.uid) };
+
+        const answer = await answerAsAgent(agentId, text, cleanHistory);
+        await adminDb.doc(`agents/${agentId}`).set({ chatCount: FieldValue.increment(1), lastChatAt: FieldValue.serverTimestamp() }, { merge: true });
+        return { answer, status: await chatStatus(agentId, caller.uid) };
+    } catch (error) {
+        console.error('[askAgentAction] Error:', error);
+        return { error: friendlyError(error) };
+    }
 }

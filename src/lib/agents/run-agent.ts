@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { generateWithFallback } from '@/ai/genkit';
 import { adminDb, adminRtdb, adminStorage } from '@/firebase/admin';
-import { AGENTS, AgentDefinition, AgentId, agentUid, DEFAULT_AGENT_AUDIENCE, nextRoomSlot } from './definitions';
+import { AGENTS, AgentDefinition, AgentId, agentUid, CHAT_LIMITS, DEFAULT_AGENT_AUDIENCE, nextRoomSlot } from './definitions';
 
 export interface AgentRunResult {
     ok: boolean;
@@ -272,6 +272,28 @@ async function runTester(): Promise<AgentRunResult> {
         summary: failed === 0 ? `All ${checks.length} checks passed` : `${failed} of ${checks.length} checks failed`,
         checks,
     };
+}
+
+/** One advisor-chat answer (short, honest, on-topic). History is the last few turns. */
+export async function answerAsAgent(
+    id: AgentId,
+    question: string,
+    history: { role: 'user' | 'agent'; text: string }[],
+): Promise<string> {
+    const agent = definition(id);
+    const { brand, audience } = await context();
+    const transcript = history
+        .map(h => `${h.role === 'user' ? 'Member' : agent.name}: ${h.text}`)
+        .join('\n');
+    const { text } = await generateWithFallback({
+        system: `You are ${agent.name}, the ${agent.role} of ${brand}, an online community for ${audience}. You are an AI career advisor, not a human; say so if asked.
+Help with careers in the trade: apprenticeships, licensing steps, certifications, resumes, interviews, pay negotiation, finding work and growing a contracting business.
+Answer in at most ${CHAT_LIMITS.answerMaxWords} words, friendly and practical. Never invent job openings, companies, laws, code sections or exact pay figures; for state-specific licensing rules, tell them to confirm with their state licensing board.
+If the question is not about careers or the community, politely say you can only help with career questions.`,
+        prompt: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ''}Member: ${question}\n${agent.name}:`,
+        config: { maxOutputTokens: 400 },
+    });
+    return text.trim();
 }
 
 /** Short, readable error text (no raw URLs) for the dashboard. */

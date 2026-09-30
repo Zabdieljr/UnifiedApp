@@ -39,9 +39,12 @@ export async function getActiveUserCountAction(idToken: string) {
             return { error: 'Unauthorized. Admin role required.' };
         }
 
-        // Total count
-        const totalSnapshot = await adminDb.collection('users').count().get();
-        const totalCount = totalSnapshot.data().count;
+        // Total count. AI agents (users/agent-*, isAgent: true) are not people and are never billed.
+        const [totalSnapshot, agentSnapshot] = await Promise.all([
+            adminDb.collection('users').count().get(),
+            adminDb.collection('users').where('isAgent', '==', true).count().get(),
+        ]);
+        const totalCount = totalSnapshot.data().count - agentSnapshot.data().count;
 
         // Active: exclude 'pending' and any archived users
         // We count all users whose role is NOT 'pending'
@@ -85,10 +88,11 @@ export async function getUserCountsByRoleAction(idToken: string) {
         }
 
         // Fetch all users — just the role field
-        const snapshot = await adminDb.collection('users').select('role').get();
+        const snapshot = await adminDb.collection('users').select('role', 'isAgent').get();
 
         const roleCounts: Record<string, number> = {};
         snapshot.docs.forEach(doc => {
+            if (doc.get('isAgent') === true) return; // AI agents aren't billable members
             const role = doc.data().role || 'unknown';
             roleCounts[role] = (roleCounts[role] || 0) + 1;
         });

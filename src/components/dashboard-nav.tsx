@@ -65,6 +65,7 @@ const navGroups: NavGroup[] = [
     label: "Tools",
     items: [
       { href: '/academy', label: 'Academy', icon: GraduationCap, permission: 'Academy' },
+      { href: '/career-advisor', label: 'Career Advisor', icon: Bot, permission: 'Community' },
       { href: '/video-consultations', label: 'Video Calls', icon: Video, permission: 'VideoCalls' },
       { href: '/expert-dashboard', label: 'Expert Dashboard', icon: BarChart3, permission: 'VideoCalls' },
       { href: '/expert-availability', label: 'My Availability', icon: Calendar, permission: 'VideoCalls' },
