@@ -95,7 +95,7 @@ export function MemberCard({
                         )}
                     </Link>
                     <p className="text-xs text-muted-foreground truncate">
-                        {member.role}
+                        {member.isAgent ? 'AI Agent' : member.role}
                     </p>
                 </div>
             </div>
@@ -143,7 +143,7 @@ export function MemberCard({
                     </Link>
                     <div className="flex items-center justify-center gap-2 mt-1">
                         <Badge variant={getRoleBadgeVariant(member.role)} className="text-xs">
-                            {member.role}
+                            {member.isAgent ? 'AI Agent' : member.role}
                         </Badge>
                         {member.isOnline ? (
                             <span className="text-xs text-green-500 font-medium">Online</span>

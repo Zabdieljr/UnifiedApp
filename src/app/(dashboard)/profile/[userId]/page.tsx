@@ -43,6 +43,7 @@ import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 interface UserProfile {
     id: string;
+    isAgent?: boolean;
     name?: string;
     displayName?: string;
     email: string;
@@ -340,6 +341,9 @@ export default function UserProfilePage() {
                         <div className="flex-1 text-white">
                             <div className="flex items-center gap-3 flex-wrap">
                                 <h1 className="text-2xl sm:text-3xl font-bold">{userName}</h1>
+                                {profile.isAgent && (
+                                    <Badge className="bg-violet-500/80 text-white hover:bg-violet-500">AI Agent</Badge>
+                                )}
                                 {showRoleBadge && (
                                     <Badge className="bg-white/20 text-white hover:bg-white/30">
                                         {profile.role}

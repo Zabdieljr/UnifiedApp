@@ -28,6 +28,7 @@ export const ACTION_LIMITS = {
     contactFormIp: { maxRequests: 3, windowMs: 10 * MINUTE },     // public form (sends email), per IP
     contactFormGlobal: { maxRequests: 30, windowMs: 10 * MINUTE }, // public form, everyone combined
     loginFailureIp: { maxRequests: 30, windowMs: MINUTE },   // public login-failure logging, per IP
+    agentRun: { maxRequests: 20, windowMs: 24 * 60 * MINUTE }, // AI agent runs, per agent per day
 } satisfies Record<string, WindowConfig>;
 
 export type ActionLimit = keyof typeof ACTION_LIMITS;
