@@ -9,16 +9,20 @@ runConfig:
   # more instances in response to increased traffic.
   maxInstances: 1
 
+# NOTE: App Hosting ignores this top-level `secrets:` block (secrets must be listed under `env:`
+# with a `secret:` field), so FIREBASE_SERVICE_ACCOUNT_JSON has never reached the app. The app
+# uses Application Default Credentials and must not use a key file, so it is left unused on purpose.
 secrets:
   - variable: FIREBASE_SERVICE_ACCOUNT_JSON
     secret: firebase-service-account-json
-  # Gemini API key (Cloud Secret Manager). Overrides the old key in the committed .env at runtime.
+
+env:
+  # Gemini API key from Cloud Secret Manager. Overrides the invalid key in the committed .env.
   - variable: GEMINI_API_KEY
     secret: GEMINI_API_KEY
     availability:
       - RUNTIME
 
-env:
   # Client-side configuration (NEXT_PUBLIC_) - STAGING (beza-nexus)
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
     value: "AIzaSyDqoBMcmFusBooWWPushikYVtQV9FxRfvw"
