@@ -26,6 +26,8 @@ export interface MemberProfile {
     };
     badges?: MemberBadge[];
     isVerified?: boolean;
+    /** AI agent member (shows an "AI Agent" badge) */
+    isAgent?: boolean;
     isOnline?: boolean;
     lastActive?: Timestamp | { seconds: number; nanoseconds: number };
     joinedAt?: Timestamp | { seconds: number; nanoseconds: number };

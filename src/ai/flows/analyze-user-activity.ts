@@ -45,7 +45,6 @@ const analysisPrompt = ai.definePrompt({
   name: 'analyzeUserActivityPrompt',
   input: { schema: AnalyzeUserActivityInputSchema },
   output: { schema: AnalyzeUserActivityOutputSchema },
-  model: 'gemini-1.5-flash',
   prompt: `You are a user behavior analyst for an agricultural community platform. You will perform three tasks.
   
   TASK 1: CLASSIFY USER BEHAVIOR

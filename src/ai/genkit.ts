@@ -8,7 +8,12 @@ import {googleAI} from '@genkit-ai/google-genai';
 
 // Initialize Genkit and configure the Google AI plugin.
 // The API key is sourced from the `GEMINI_API_KEY` environment variable.
+// Default model: the "latest Flash" alias, so Google's model retirements don't break the app
+// (gemini-1.5-flash and gemini-2.5-flash were retired). Flows use it unless they pick a model.
+export const DEFAULT_MODEL = googleAI.model('gemini-flash-latest');
+
 export const ai = genkit({
   plugins: [googleAI()],
+  model: DEFAULT_MODEL,
 });
 

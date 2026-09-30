@@ -57,7 +57,6 @@ export const identifyPestFlow = ai.defineFlow(
         }
 
         const { output } = await ai.generate({
-            model: 'gemini-1.5-flash',
             prompt: prompt,
             output: {
                 schema: IdentifyPestOutputSchema

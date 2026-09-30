@@ -31,6 +31,11 @@ NODE_PATH=./node_modules node docs/library/2026-09-30_Electrician_Demo/demo-swit
 NODE_PATH=./node_modules node docs/library/2026-09-30_Electrician_Demo/demo-rooms.js --restore
 ```
 Note: restoring puts back the original shop text and banner photo too.
+
+Extras added later the same day (posts with video/PDF/link, a YouTube course, library PDFs, shop products):
+```
+NODE_PATH=./node_modules node docs/library/2026-09-30_Electrician_Demo/demo-extras.js --restore
+```
 Backups live in Firestore `_backups/demo-switch-2026-09-30` and
 `_backups/demo-switch-rooms-2026-09-30` (server-only).
 

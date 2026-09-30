@@ -39,7 +39,6 @@ const analysisPrompt = ai.definePrompt({
   name: 'detectSecurityThreatsPrompt',
   input: { schema: DetectThreatsInputSchema },
   output: { schema: DetectThreatsOutputSchema },
-  model: 'gemini-1.5-flash',
   prompt: `You are a security analyst for an online platform. Your task is to analyze a user's recent login activity to detect potential security threats.
 
   Analyze the following login events for User ID: {{userId}}

@@ -61,6 +61,7 @@ export function useMemberSearch(initialFilters?: Partial<DirectoryFilters>) {
                         socialLinks: data.socialLinks,
                         badges: data.badges || [],
                         isVerified: data.isVerified || false,
+                        isAgent: data.isAgent === true,
                         lastActive: data.lastActive,
                         joinedAt: data.createdAt,
                         followersCount: data.followersCount || 0,

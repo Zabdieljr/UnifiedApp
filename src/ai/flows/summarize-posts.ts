@@ -31,7 +31,6 @@ const summarizePostsPrompt = ai.definePrompt({
   name: 'summarizePostsPrompt',
   input: {schema: SummarizePostsInputSchema},
   output: {schema: SummarizePostsOutputSchema},
-  model: 'gemini-1.5-flash',
   prompt: `You are an expert community moderator, skilled at distilling key insights from user posts.
 
   Summarize the following posts from the {{wallName}} wall, identifying the most talked about issues and topics.  Provide a concise summary that captures the essence of the discussion.

@@ -33,7 +33,6 @@ const prompt = ai.definePrompt({
   name: 'aiChatFarmingAdvicePrompt',
   input: {schema: AiChatFarmingAdviceInputSchema},
   output: {schema: AiChatFarmingAdviceOutputSchema},
-  model: 'gemini-1.5-flash',
   prompt: `You are an expert agricultural consultant providing advice to farmers.
 
 You will provide personalized advice on crop management, pest control, and sustainable practices based on the farmer's region and crop type.

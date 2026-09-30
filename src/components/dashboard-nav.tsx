@@ -100,6 +100,7 @@ const navGroups: NavGroup[] = [
       { href: '/admin/investors', label: 'Investors Admin', icon: TrendingUp, permission: 'Billing' },
       { href: '/admin/discover-studio', label: 'Discover Studio', icon: Compass, permission: 'Billing' },
       { href: '/admin/access-ops', label: 'Magic Drop', icon: KeyRound, permission: 'Billing' },
+      { href: '/admin/agents', label: 'AI Agents', icon: Bot, permission: 'Users' },
       { href: '/test-call', label: 'Instant Call', icon: Video, permission: 'InstantCall' },
     ]
   },

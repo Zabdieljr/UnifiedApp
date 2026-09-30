@@ -46,6 +46,8 @@ export interface Post {
   id: string;
   /** Hidden by an admin (kept in the database, never shown) */
   hidden?: boolean;
+  /** Written by an AI agent (shows an "AI Agent" badge) */
+  authorIsAgent?: boolean;
   authorId: string;
   authorName: string;
   authorAvatarUrl?: string;
@@ -393,6 +395,12 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         >
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>{formattedDate}</span>
+            {post.authorIsAgent && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-300">
+                <Sparkles className="h-3 w-3" />
+                AI Agent
+              </span>
+            )}
           </div>
         </AuthorProfileCard>
         {(isAuthor || canModerate) && (
