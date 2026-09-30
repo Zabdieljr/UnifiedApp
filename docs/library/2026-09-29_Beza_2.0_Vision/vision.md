@@ -85,6 +85,16 @@ Every live event becomes lasting content. Brands get a course catalog without ex
   course.
 - Staging runs every change against fake brands before it reaches real ones.
 
+### Mobile: installable web app first (owner decision, 2026-09-30)
+- Every brand's web app becomes **installable on phones**: an icon on the home screen, full
+  screen, push notifications and offline basics. One build serves every brand, with no app store
+  accounts or reviews.
+- **Native store apps come later**, for brands that pay for them. The existing Mykywa Flutter
+  app (reviewed in `docs/library/2026-09-30_Mykywa_Mobile_Review/review.md`) is the candidate
+  base. It would become one shared "Beza mobile" app on the same backend, not a separate product.
+- **Mykywa today lives in three places** (the Flutter app, the web fork branch, and separate
+  Firebase projects). It moves onto the platform as a brand (Move 1), and the forks retire.
+
 ## 5. The "wow" moments per priority area
 **Community & members**
 - A feed that opens with "3 things you missed" (AI digest) instead of an endless scroll.
