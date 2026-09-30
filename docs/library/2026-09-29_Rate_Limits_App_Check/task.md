@@ -9,13 +9,14 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on the ow
 - [x] Unit tests (`applyWindow`, `limitDocId`) + emulator test (`checkActionLimit`)
 - [x] typecheck · lint (no new warnings) · unit 52/52 · emulator 47/47 · build · E2E 52/52
 - [x] `server-action` skill: rate-limit costly/spammy actions
-- [?] Owner: merge
+- [x] Merged #158; rollout b322d4e SUCCEEDED
 
 ## Part 2: App Check
-- [?] Owner: register the web app for App Check with reCAPTCHA Enterprise (Firebase console)
-- [?] Owner (hard gate): `NEXT_PUBLIC_RECAPTCHA_SITE_KEY` in the App Hosting environment
-- [ ] Client init (no-op without the key) + debug token for local/E2E
-- [ ] Monitor verified vs unverified traffic for about a week
+- [x] Owner created Fraud Defense key `beza-web` (6LfCiNYtAAAAAFI-WqfTivsuZgWX1nXHT7MCD8mB, score-based; domains: hosted.app, localhost, currenthire.us, currenthire.net)
+- [x] Key registered for App Check on "Unified App Web" (1:300510548806:web:67a7c76ac724843d210b47); enforcement UNENFORCED on all services
+- [~] `NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY` in `apphosting.yaml` + client init in `src/firebase/index.ts` (PR; owner merges)
+- [x] Verified on a local production build: reCAPTCHA loads under the CSP, token exchange returns 200
+- [ ] Monitor verified vs unverified traffic for about a week (Firebase console → App Check → APIs)
 - [?] Owner (hard gate): enforce for Firestore, RTDB, Storage
 
 ## Follow-ups

@@ -12,8 +12,27 @@ import { firebaseConfig } from '@/lib/firebase/config';
 export { firebaseConfig };
 
 import { getStorage } from 'firebase/storage';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 
 // ... (existing imports)
+
+// App Check (reCAPTCHA Enterprise / Fraud Defense) proves requests come from this web app.
+// Only runs in the browser and only when the site key is configured, so it's a no-op otherwise.
+// Enforcement is switched on separately in the Firebase console.
+let appCheckStarted = false;
+function startAppCheck(app: FirebaseApp) {
+  const siteKey = process.env.NEXT_PUBLIC_RECAPTCHA_ENTERPRISE_SITE_KEY;
+  if (appCheckStarted || typeof window === 'undefined' || !siteKey) return;
+  appCheckStarted = true;
+  try {
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  } catch (error) {
+    console.warn('[AppCheck] initialization failed:', error);
+  }
+}
 
 let firebaseApp: FirebaseApp;
 let auth: ReturnType<typeof getAuth>;
@@ -27,6 +46,8 @@ export function initializeFirebase() {
   } else {
     firebaseApp = getApp();
   }
+  // Before any Firestore/Database/Storage use, so their requests carry App Check tokens
+  startAppCheck(firebaseApp);
   auth = getAuth(firebaseApp);
   db = getFirestore(firebaseApp);
   rtdb = getDatabase(firebaseApp);
