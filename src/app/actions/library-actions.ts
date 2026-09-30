@@ -11,6 +11,8 @@ import {
     GradientPreset
 } from '@/types/library';
 import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
+import { getStorage } from 'firebase-admin/storage';
+import { parseStorageDownloadUrl } from '@/lib/storage/download-url';
 
 const COLLECTION_NAME = 'library_documents';
 
@@ -22,9 +24,13 @@ function serializeDocument(doc: FirebaseFirestore.DocumentSnapshot): any {
     const data = doc.data();
     if (!data) return null;
 
+    // SECURITY: never send the file's download URL in listings (paid PDFs would be free).
+    // Readers get a short-lived link from getLibraryDocumentFileUrl after an access check.
+    const { url, ...rest } = data;
     return {
         id: doc.id,
-        ...data,
+        ...rest,
+        hasFile: Boolean(url),
         createdAt: data.createdAt?.toDate?.()?.toISOString() || null,
         updatedAt: data.updatedAt?.toDate?.()?.toISOString() || null,
     };
@@ -399,6 +405,42 @@ export async function checkDocumentAccess(
     } catch (error: any) {
         console.error('[LibraryService] Error checking access:', error);
         return { hasAccess: false, reason: error.message };
+    }
+}
+
+/**
+ * Get a link to read a document's file. Access is checked first (free, role, purchase,
+ * subscription or granted), then a 15-minute signed URL is returned, so a shared link expires.
+ */
+export async function getLibraryDocumentFileUrl(
+    idToken: string,
+    documentId: string
+): Promise<{ url: string } | { error: string }> {
+    const access = await checkDocumentAccess(idToken, documentId);
+    if (!access.hasAccess) return { error: access.reason || 'Access denied' };
+
+    try {
+        const doc = await adminDb.collection(COLLECTION_NAME).doc(documentId).get();
+        const storedUrl = doc.data()?.url as string | undefined;
+        if (!storedUrl) return { error: 'This document has no file' };
+
+        const location = parseStorageDownloadUrl(storedUrl);
+        if (location) {
+            try {
+                const [signedUrl] = await getStorage().bucket(location.bucket).file(location.path).getSignedUrl({
+                    action: 'read',
+                    expires: Date.now() + 15 * 60 * 1000,
+                });
+                return { url: signedUrl };
+            } catch (error) {
+                // e.g. local ADC can't sign; the caller is entitled, so fall back to the stored URL
+                console.error('[getLibraryDocumentFileUrl] Signing failed, using stored URL:', error);
+            }
+        }
+        return { url: storedUrl };
+    } catch (error) {
+        console.error('[getLibraryDocumentFileUrl] Error:', error);
+        return { error: 'Failed to open document' };
     }
 }
 

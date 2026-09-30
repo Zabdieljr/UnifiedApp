@@ -25,9 +25,11 @@ service firebase.storage {
       allow read; // Hero images, shop assets
     }
     
-    // Authenticated-only reads for other paths
-    match /{allPaths=**} {
-      allow read: if request.auth != null;
+    // Authenticated-only reads for other paths. `library/` is excluded: paid PDFs are read only
+    // through a short-lived signed link after an access check (rules are OR'ed, so the
+    // exclusion has to live here).
+    match /{folder}/{allPaths=**} {
+      allow read: if request.auth != null && folder != 'library';
     }
 
     // Users can only write to their own avatar directory.
@@ -85,10 +87,13 @@ service firebase.storage {
       allow write: if isAdmin();
     }
 
-    // Document Library PDFs (admin uploads)
+    // Document Library PDFs (admin uploads). Members read them via signed links only.
     match /library/{allPaths=**} {
+      allow read, write: if isAdmin();
+    }
+    // Library cover and hero images stay readable by members.
+    match /library/images/{allPaths=**} {
       allow read: if request.auth != null;
-      allow write: if isAdmin();
     }
 
     // Live Rooms: shared-stage PDFs and recommendation thumbnails uploaded by

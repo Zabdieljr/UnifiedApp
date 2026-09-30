@@ -16,7 +16,7 @@ beforeAll(async () => {
     const full = { view: true, edit: true, delete: true };
     const none = { view: false, edit: false, delete: false };
     await fs.doc('roles/Admin').set({ name: 'Admin', permissions: { Academy: full } });
-    await fs.doc('roles/Community Admin').set({ name: 'Community Admin', permissions: { Academy: full } });
+    await fs.doc('roles/Community Admin').set({ name: 'Community Admin', permissions: { Academy: full, Library: full } });
     await fs.doc('roles/Farmer').set({ name: 'Farmer', permissions: { Academy: { ...none, view: true } } });
 
     await fs.doc('users/admin').set({ role: 'Admin' });
@@ -44,6 +44,7 @@ beforeAll(async () => {
 
     await fs.doc('courses/course1').set({ title: 'Soil 101', price: 10 });
     await fs.doc('site_config/theme').set({ primary: '#000' });
+    await fs.doc('library_documents/doc1').set({ title: 'Paid guide', url: 'https://example/secret', accessType: 'paid' });
   });
 });
 
@@ -164,6 +165,17 @@ describe('site_config', () => {
     await assertSucceeds(db('admin', CLAIMS.admin).doc('site_config/theme').set({ primary: '#111' }));
     await assertFails(db('stranger', { ...CLAIMS.member, email: 'zabdieljr2@gmail.com' }).doc('site_config/theme').set({ primary: '#f00' }));
     await assertSucceeds(env.unauthenticatedContext().firestore().doc('site_config/theme').get());
+  });
+});
+
+describe('library documents', () => {
+  it('members cannot read documents (they hold the file URL)', async () => {
+    await assertFails(db('member', CLAIMS.member).doc('library_documents/doc1').get());
+    await assertFails(db('member', CLAIMS.member).collection('library_documents').get());
+  });
+  it('admins and library editors can', async () => {
+    await assertSucceeds(db('admin', CLAIMS.admin).collection('library_documents').get());
+    await assertSucceeds(db('editor', CLAIMS.editor).doc('library_documents/doc1').get());
   });
 });
 

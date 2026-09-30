@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SecurePdfViewer } from '@/components/academy/library/secure-pdf-viewer';
-import { getLibraryDocument, checkDocumentAccess } from '@/app/actions/library-actions';
+import { getLibraryDocument, checkDocumentAccess, getLibraryDocumentFileUrl } from '@/app/actions/library-actions';
 import { LibraryDocument, getGradientPreset } from '@/types/library';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +62,8 @@ export default function DocumentLandingPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [isViewerOpen, setIsViewerOpen] = useState(false);
+    const [fileUrl, setFileUrl] = useState<string | null>(null);
+    const [isOpening, setIsOpening] = useState(false);
     const [hasAccess, setHasAccess] = useState(false);
     const [accessReason, setAccessReason] = useState<string>('');
 
@@ -93,6 +95,30 @@ export default function DocumentLandingPage() {
             fetchDocument();
         }
     }, [documentId, user, userRole]);
+
+    // The file link is fetched only when reading starts: the server checks access and returns a
+    // short-lived signed link (listings never include it).
+    const openViewer = async () => {
+        if (fileUrl) {
+            setIsViewerOpen(true);
+            return;
+        }
+        setIsOpening(true);
+        try {
+            const result = await getLibraryDocumentFileUrl(await getIdTokenOrThrow(), documentId);
+            if ('error' in result) {
+                toast({ variant: 'destructive', title: 'Cannot open document', description: result.error });
+                return;
+            }
+            setFileUrl(result.url);
+            setIsViewerOpen(true);
+        } catch (err) {
+            console.error('[DocumentLanding] Error opening document:', err);
+            toast({ variant: 'destructive', title: 'Cannot open document', description: 'Please try again.' });
+        } finally {
+            setIsOpening(false);
+        }
+    };
 
     // Get gradient style from preset or custom
     const getGradientStyle = () => {
@@ -289,7 +315,8 @@ export default function DocumentLandingPage() {
                             {hasAccess || document.accessType === 'free' ? (
                                 <Button
                                     size="lg"
-                                    onClick={() => setIsViewerOpen(true)}
+                                    onClick={openViewer}
+                                    disabled={isOpening}
                                     className="rounded-full px-8 h-14 text-lg bg-white text-black hover:bg-white/90 shadow-2xl gap-2"
                                 >
                                     <BookOpen className="w-5 h-5" />
@@ -440,7 +467,8 @@ export default function DocumentLandingPage() {
                         {(hasAccess || document.accessType === 'free') && (
                             <Button
                                 size="lg"
-                                onClick={() => setIsViewerOpen(true)}
+                                onClick={openViewer}
+                                disabled={isOpening}
                                 className="rounded-full px-12 h-14 text-lg shadow-lg shadow-primary/20 gap-2"
                             >
                                 <BookOpen className="w-5 h-5" />
@@ -453,7 +481,7 @@ export default function DocumentLandingPage() {
 
             {/* Full-Screen PDF Viewer Modal */}
             <AnimatePresence>
-                {isViewerOpen && (
+                {isViewerOpen && fileUrl && (
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
@@ -477,7 +505,7 @@ export default function DocumentLandingPage() {
                         </motion.div>
 
                         <SecurePdfViewer
-                            url={document.url}
+                            url={fileUrl}
                             title={document.title}
                             className="h-screen rounded-none"
                         />

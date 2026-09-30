@@ -552,8 +552,9 @@ service cloud.firestore {
     // Document Library
     // ============================================
     match /library_documents/{documentId} {
-      // Any authenticated user can read document metadata
-      allow get, list: if request.auth != null;
+      // Documents hold the file's download URL, so only library editors read them directly.
+      // Members get metadata (without the URL) through server actions.
+      allow get, list: if hasPermission('Library', 'edit');
       // Only admins can create, update, or delete documents
       allow write: if isAdmin();
     }
