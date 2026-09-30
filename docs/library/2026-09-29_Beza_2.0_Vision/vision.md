@@ -124,13 +124,18 @@ Each phase ships in small PRs, with automated tests and the owner's merge.
 - **Money:** paying members per brand, revenue per brand, churn.
 - **Quality:** zero critical security findings; every release passes the automated suite.
 
-## 8. Decisions for the owner
-These shape the plan, and I'll ask about them before the relevant phase starts:
-1. **First target customers:** which industries after agriculture (coaching, wellness, hiring,
-   associations…)?
-2. **Business model:** monthly fee per brand, revenue share, or both?
-3. **Brand isolation:** one Firebase project per brand (stronger isolation; the app already works
+## 8. Decisions
+**Locked with the owner (2026-09-29):**
+1. **Target customers (after agriculture): all four:** hiring & careers, associations & groups,
+   coaches & creators, wellness & health. The Brand Kit therefore needs a pack per vertical, and
+   the core pillars must stay industry-neutral.
+2. **Business model: monthly fee per brand + a revenue share** on what brands sell through the
+   app. Move 4's checkout must record which brand each sale belongs to, and the platform's share.
+3. **CurrentHire: the flagship demo brand.** We can build and demo new features on it first.
+4. **First build after the foundation: the Brand Kit** (Move 1).
+
+**Still open (asked before the relevant phase):**
+5. **Brand isolation:** one Firebase project per brand (stronger isolation; the app already works
    this way) or all brands in one shared project (cheaper at scale, more engineering). My
    recommendation: **one project per brand**, fully automated by the launch script.
-4. **What to retire:** anything in the 39 areas you know is unused or not worth keeping.
-5. **CurrentHire:** is it the flagship demo brand, a paying customer, or both?
+6. **What to retire:** anything in the 39 areas you know is unused or not worth keeping.
