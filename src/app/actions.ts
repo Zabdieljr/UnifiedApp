@@ -57,6 +57,7 @@ import { identifyPest, IdentifyPestInputSchema } from '@/ai/flows/identify-pest'
 
 import { IdentifyPestOutput } from '@/ai/flows/identify-pest';
 import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
+import { checkActionLimit } from '@/lib/security/action-limits';
 
 export type PestIdState = {
     result?: IdentifyPestOutput;
@@ -1596,6 +1597,8 @@ export async function createPostAction(formData: FormData) {
 
     try {
         const decodedToken = await adminAuth.verifyIdToken(idToken);
+        const limited = await checkActionLimit('post', decodedToken.uid);
+        if (limited) return { error: limited };
         const user = await adminAuth.getUser(decodedToken.uid);
 
         // Check if topicId is valid direclty first
@@ -1926,6 +1929,8 @@ export async function createCommentAction(values: z.infer<typeof createCommentSc
 
     try {
         const decodedToken = await adminAuth.verifyIdToken(idToken);
+        const limited = await checkActionLimit('comment', decodedToken.uid);
+        if (limited) return { error: limited };
         const user = await adminAuth.getUser(decodedToken.uid);
         const postRef = adminDb.collection('posts').doc(postId);
 
@@ -2190,6 +2195,8 @@ export async function identifyPestAction(prevState: PestIdState, formData: FormD
     // SECURITY: runs the paid Gemini model, so it requires the Pest ID feature
     const caller = await requirePermission(formData.get('idToken') as string, 'Pest ID', 'view');
     if ('error' in caller) return { error: caller.error, timestamp: Date.now() };
+    const limited = await checkActionLimit('ai', caller.uid);
+    if (limited) return { error: limited, timestamp: Date.now() };
     const rawInput = {
         image: formData.get('image') as string,
         description: formData.get('description') as string,

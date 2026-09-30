@@ -7,6 +7,7 @@ import type { Query } from 'firebase-admin/firestore';
 import { z } from 'zod';
 import { Post } from '@/components/community/post-card';
 import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
+import { checkActionLimit } from '@/lib/security/action-limits';
 
 const SummaryFormSchema = z.object({
   topicId: z.string().default('all'),
@@ -56,6 +57,8 @@ export async function getSummaryAction(
 ): Promise<FormState> {
   const caller = await requirePermission(formData.get('idToken') as string, 'AI', 'view');
   if ('error' in caller) return { message: caller.error };
+  const limited = await checkActionLimit('ai', caller.uid);
+  if (limited) return { message: limited };
   const validatedFields = SummaryFormSchema.safeParse({
     topicId: formData.get('topicId'),
   });

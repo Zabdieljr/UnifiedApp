@@ -18,6 +18,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
+import { checkActionLimit } from '@/lib/security/action-limits';
 
 // ============================================
 // Types
@@ -104,6 +105,8 @@ export async function createReportAction(data: {
 }): Promise<{ success?: boolean; error?: string }> {
   try {
     const decoded = await adminAuth.verifyIdToken(data.idToken);
+    const limited = await checkActionLimit('report', decoded.uid);
+    if (limited) return { error: limited };
 
     const report = {
       type: data.type,
@@ -200,6 +203,8 @@ export async function submitReportAction(
 ) {
   try {
     const decoded = await adminAuth.verifyIdToken(idToken);
+    const limited = await checkActionLimit('report', decoded.uid);
+    if (limited) return { error: limited };
     const headerStore = await headers();
 
     const report = {

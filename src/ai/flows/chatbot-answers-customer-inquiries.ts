@@ -11,6 +11,7 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 import { requireUser, requireRole, requirePermission } from '@/lib/security/require-auth';
+import { checkActionLimit } from '@/lib/security/action-limits';
 
 const AnswerCustomerInquiryInputSchema = z.object({
   question: z.string().describe('The customer inquiry.'),
@@ -27,6 +28,8 @@ export async function answerCustomerInquiry(idToken: string, input: AnswerCustom
   // SECURITY: runs a paid model; signed-in users only
   const caller = await requireUser(idToken);
   if ('error' in caller) throw new Error(caller.error);
+  const limited = await checkActionLimit('ai', caller.uid);
+  if (limited) throw new Error(limited);
   return answerCustomerInquiryFlow(input);
 }
 

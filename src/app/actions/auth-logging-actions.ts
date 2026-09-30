@@ -9,6 +9,7 @@
 
 import { logLoginSuccess, logLoginFailure, logSecurityEvent } from '@/lib/security/security-logger';
 import { checkBruteForce, handleThreatResponse } from '@/lib/security/threat-response';
+import { checkActionLimit, getClientIp } from '@/lib/security/action-limits';
 
 /**
  * Log a successful login attempt
@@ -33,6 +34,11 @@ export async function logLoginFailureAction(
     errorCode?: string
 ): Promise<{ shouldChallenge: boolean; isBlocked: boolean }> {
     try {
+        // Public endpoint: stop log/alert flooding. Over the limit, skip logging and ask for a challenge.
+        if (await checkActionLimit('loginFailureIp', await getClientIp())) {
+            return { shouldChallenge: true, isBlocked: false };
+        }
+
         // Log the failure
         await logLoginFailure(email, undefined, errorCode);
 
