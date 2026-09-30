@@ -67,6 +67,6 @@ separately, on different databases.
    **brand on the UnifiedApp platform** (Brand Kit + Agriculture pack), installable on phones
    as a web app. The web fork and the separate projects are retired once members and data are
    moved.
-3. **The Flutter app is frozen, not deleted.** It's a strong base if brands later pay for store
-   apps. Then it would become one shared "Beza mobile" app that talks to the same backend, not a
-   separate product.
+3. **The Flutter app keeps going.** The owner is actively building it and plans to merge it with
+   this web app later, as one shared "Beza mobile" app on the same backend. Mobile work is
+   scheduled after the current web task list.

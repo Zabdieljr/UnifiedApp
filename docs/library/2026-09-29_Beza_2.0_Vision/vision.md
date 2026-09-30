@@ -89,9 +89,10 @@ Every live event becomes lasting content. Brands get a course catalog without ex
 - Every brand's web app becomes **installable on phones**: an icon on the home screen, full
   screen, push notifications and offline basics. One build serves every brand, with no app store
   accounts or reviews.
-- **Native store apps come later**, for brands that pay for them. The existing Mykywa Flutter
-  app (reviewed in `docs/library/2026-09-30_Mykywa_Mobile_Review/review.md`) is the candidate
-  base. It would become one shared "Beza mobile" app on the same backend, not a separate product.
+- **Native mobile comes later.** The owner is actively building a Flutter app on the same
+  stack (reviewed in `docs/library/2026-09-30_Mykywa_Mobile_Review/review.md`). It will
+  eventually **merge with this web app** as the shared "Beza mobile" app on the same backend.
+  Until then, web work stays the focus.
 - **Mykywa today lives in three places** (the Flutter app, the web fork branch, and separate
   Firebase projects). It moves onto the platform as a brand (Move 1), and the forks retire.
 
