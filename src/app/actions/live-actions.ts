@@ -20,30 +20,49 @@ async function isRoomManagerOrAdmin(roomId: string, uid: string, role: string): 
     return !!data && (data.hostId === uid || (data.coHosts ?? []).includes(uid));
 }
 
+/** Live Streams are rooms with format 'stream' (the host broadcasts; viewers watch and chat). */
 export async function getLiveStreamsAction(): Promise<LiveStream[]> {
     try {
-        const snapshot = await adminDb
-            .collection('live_streams')
-            .where('status', 'in', ['live', 'scheduled'])
-            .orderBy('startedAt', 'desc')
-            .limit(20)
-            .get();
-
-        if (snapshot.empty) {
-            return [];
-        }
-
-        return snapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-                startedAt: data.startedAt?.toDate(),
-                scheduledAt: data.scheduledAt?.toDate(),
-                createdAt: data.createdAt?.toDate(),
-                updatedAt: data.updatedAt?.toDate(),
-            } as LiveStream;
-        });
+        // Recent rooms, filtered in code (same approach as getLiveRoomsAction: no extra index)
+        const snapshot = await adminDb.collection('rooms').orderBy('createdAt', 'desc').limit(50).get();
+        const now = Date.now();
+        return snapshot.docs
+            .map(doc => convertRoomData(doc))
+            .filter(room => room.format === 'stream' && (room.status === 'live' || room.status === 'scheduled'))
+            // A live stream older than 4 hours was abandoned (same rule as rooms)
+            .filter(room => room.status !== 'live' || now - new Date(room.startedAt || room.createdAt || 0).getTime() < 4 * 60 * 60 * 1000)
+            .map(room => {
+                const viewers = (room.listeners || []).length;
+                return {
+                    id: room.id,
+                    title: room.title,
+                    description: room.description || '',
+                    category: (room.streamCategory || 'casual') as LiveStream['category'],
+                    status: room.status === 'scheduled' ? 'scheduled' : 'live',
+                    host: {
+                        userId: room.hostId,
+                        displayName: room.hostName,
+                        photoURL: room.hostPhotoURL,
+                        followers: 0,
+                        isVerified: false,
+                    },
+                    coHosts: [],
+                    scheduledAt: room.scheduledFor,
+                    startedAt: room.startedAt,
+                    viewerCount: viewers,
+                    peakViewers: Math.max(viewers, (room.peakParticipants || 1) - 1),
+                    totalViews: Math.max(viewers, (room.peakParticipants || 1) - 1),
+                    likes: room.reactionsCount || 0,
+                    isRecordingEnabled: !!room.isRecording,
+                    isPublic: room.visibility === 'public',
+                    chatEnabled: true,
+                    reactionsEnabled: true,
+                    quality: 'auto',
+                    tags: room.tags || [],
+                    createdAt: room.createdAt || new Date(),
+                    updatedAt: room.startedAt || room.createdAt || new Date(),
+                } as LiveStream;
+            });
     } catch (error) {
         console.error('[getLiveStreamsAction] Error:', error);
         return [];
@@ -162,6 +181,10 @@ export async function createRoomAction(idToken: string, data: CreateRoomData): P
     if ('error' in caller) return { success: false, error: caller.error };
     const userId = caller.uid;
     if (!userId) return { success: false, error: 'User ID required' };
+    const title = String(data?.title ?? '').trim().slice(0, 120);
+    if (!title) return { success: false, error: 'Add a title first' };
+    const isStream = data.format === 'stream';
+    const streamCategory = isStream && /^[a-z]{2,20}$/.test(String(data.streamCategory ?? '')) ? data.streamCategory : undefined;
 
     try {
         const roomRef = adminDb.collection('rooms').doc();
@@ -204,8 +227,8 @@ export async function createRoomAction(idToken: string, data: CreateRoomData): P
 
         const newRoom: Record<string, any> = {
             id: roomRef.id,
-            title: data.title,
-            description: data.description,
+            title,
+            description: String(data.description ?? '').trim().slice(0, 1000),
             categoryId: data.categoryId,
             status: 'live',
             visibility: data.visibility || 'public',
@@ -229,6 +252,12 @@ export async function createRoomAction(idToken: string, data: CreateRoomData): P
             reactionsCount: 0,
         };
         if (branding) newRoom.branding = branding;
+        if (isStream) {
+            newRoom.format = 'stream';
+            if (streamCategory) newRoom.streamCategory = streamCategory;
+        }
+        // Firestore rejects undefined values (e.g. a room created without a category)
+        for (const key of Object.keys(newRoom)) if (newRoom[key] === undefined) delete newRoom[key];
 
         await roomRef.set(newRoom);
         revalidatePath('/rooms');

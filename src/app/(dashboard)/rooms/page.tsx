@@ -318,6 +318,8 @@ export default function RoomsLobbyPage() {
 
     // Filter rooms
     const filteredRooms = rooms.filter((room) => {
+        // Live Streams have their own page (/live)
+        if (room.format === 'stream') return false;
         if (searchQuery) {
             const query = searchQuery.toLowerCase();
             if (!room.title.toLowerCase().includes(query) &&

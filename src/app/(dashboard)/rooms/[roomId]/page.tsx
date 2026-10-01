@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { useRoomMedia } from '@/hooks/use-room-media';
 import { onSnapshot, doc, collection, query, orderBy, limit as firestoreLimit } from 'firebase/firestore';
@@ -29,6 +29,7 @@ import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
 import { RoomPollsPanel } from '@/components/rooms/room-polls-panel';
 import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { RoomStage } from '@/components/rooms/room-stage';
+import { StreamStage } from '@/components/rooms/stream-stage';
 import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
 import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
@@ -268,6 +269,9 @@ export default function RoomPage() {
     const router = useRouter();
     const params = useParams();
     const roomId = params.roomId as string;
+    // Arriving from the Streaming Studio: ?golive=1&cam=0|1&mic=0|1 (the host's preview choices)
+    const searchParams = useSearchParams();
+    const goLive = searchParams.get('golive') === '1';
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -288,7 +292,7 @@ export default function RoomPage() {
 
     // Control states
     const [controls, setControls] = useState<RoomControlsState>({
-        isMuted: true,
+        isMuted: !(goLive && searchParams.get('mic') === '1'),
         isDeafened: false,
         isHandRaised: false,
         isRecording: false,
@@ -358,6 +362,8 @@ export default function RoomPage() {
         const m = new Map<string, MediaStream>();
         for (const s of room?.speakers ?? []) {
             if (!s.isCameraOn) continue;
+            // In a Live Stream the host's camera is the big picture, not a tile
+            if (room?.format === 'stream' && s.userId === room.hostId) continue;
             if (s.userId === currentUserId) {
                 if (videoMode === 'camera' && localVideoStream) m.set(s.userId, localVideoStream);
             } else {
@@ -366,7 +372,15 @@ export default function RoomPage() {
             }
         }
         return m;
-    }, [room?.speakers, remoteVideoStreams, localVideoStream, videoMode, currentUserId]);
+    }, [room, remoteVideoStreams, localVideoStream, videoMode, currentUserId]);
+
+    // Live Stream: the host's camera for the big stage (own capture for the host)
+    const hostCameraStream = useMemo(() => {
+        if (room?.format !== 'stream') return null;
+        if (room.hostId === currentUserId) return videoMode === 'camera' ? localVideoStream : null;
+        const host = room.speakers.find(s => s.userId === room.hostId);
+        return host?.isCameraOn ? (remoteVideoStreams.get(room.hostId) ?? null) : null;
+    }, [room, currentUserId, videoMode, localVideoStream, remoteVideoStreams]);
 
     // Dialog states
     const [showInviteDialog, setShowInviteDialog] = useState(false);
@@ -1003,6 +1017,17 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage]);
 
+    // Going live from the Studio: turn the host's camera on (if chosen), then tidy the URL
+    const goLiveAppliedRef = useRef(false);
+    useEffect(() => {
+        if (!goLive || goLiveAppliedRef.current || !room || !user?.uid) return;
+        goLiveAppliedRef.current = true;
+        if (room.format === 'stream' && room.hostId === user.uid && searchParams.get('cam') === '1') {
+            setTimeout(() => handleToggleCamera(), 0);
+        }
+        router.replace(`/rooms/${roomId}`);
+    }, [goLive, room, user?.uid, searchParams, handleToggleCamera, router, roomId]);
+
     // If demoted from speaker, drop any outbound video (listeners send nothing)
     useEffect(() => {
         if (!isSpeaker && videoMode !== 'off') {
@@ -1116,6 +1141,17 @@ export default function RoomPage() {
                             >
                                 <p className="text-sm text-muted-foreground">{room.description}</p>
                             </motion.div>
+                        )}
+
+                        {/* Live Stream: the host's camera is the big picture (a shared screen/file replaces it) */}
+                        {room.format === 'stream' && !roomEnded && !isStageActive && (
+                            <StreamStage
+                                stream={hostCameraStream}
+                                isSelf={isHost}
+                                hostName={room.hostName}
+                                hostPhotoURL={room.hostPhotoURL}
+                                viewerCount={room.listeners.length}
+                            />
                         )}
 
                         {/* Shared Stage — whiteboard renders its own canvas; PDF/screen use RoomStage */}

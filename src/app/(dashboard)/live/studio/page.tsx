@@ -1,132 +1,48 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { motion } from 'framer-motion';
 import {
-    StreamCategory,
-    STREAM_CATEGORIES,
-    BroadcastControls,
-} from '@/types/live';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+    AlertCircle,
+    Check,
+    ChevronLeft,
+    Loader2,
+    Mic,
+    MicOff,
+    Play,
+    Radio,
+    RefreshCw,
+    Users,
+    Video,
+    VideoOff,
+    Wand2,
+    Wifi,
+} from 'lucide-react';
+import { StreamCategory, STREAM_CATEGORIES } from '@/types/live';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
-import {
-    Radio,
-    Video,
-    VideoOff,
-    Mic,
-    MicOff,
-    Monitor,
-    Settings,
-    Eye,
-    MessageSquare,
-    Users,
-    Clock,
-    Sparkles,
-    AlertCircle,
-    Check,
-    ChevronLeft,
-    Play,
-    Square,
-    Loader2,
-    ScreenShare,
-    ScreenShareOff,
-    Disc,
-    Wand2,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { cn } from '@/lib/utils';
-import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { getIdTokenOrThrow } from '@/firebase/id-token';
+import { createRoomAction } from '@/app/actions/live-actions';
 
-// Preview component
-function StreamPreview({
-    controls,
-    onToggleMic,
-    onToggleCamera,
-    onToggleScreenShare,
-}: {
-    controls: BroadcastControls;
-    onToggleMic: () => void;
-    onToggleCamera: () => void;
-    onToggleScreenShare: () => void;
-}) {
-    return (
-        <div className="relative aspect-video bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-2xl overflow-hidden">
-            {/* Camera preview placeholder */}
-            {controls.isCameraOn ? (
-                <div className="absolute inset-0 flex items-center justify-center">
-                    <motion.div
-                        animate={{ scale: [1, 1.05, 1] }}
-                        transition={{ duration: 3, repeat: Infinity }}
-                    >
-                        <Avatar className="h-32 w-32 ring-4 ring-white/20">
-                            <AvatarFallback className="text-4xl bg-gradient-to-br from-violet-500 to-purple-600 text-white">
-                                You
-                            </AvatarFallback>
-                        </Avatar>
-                    </motion.div>
-                </div>
-            ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-white/60">
-                    <VideoOff className="h-16 w-16 mb-4" />
-                    <p>Camera is off</p>
-                </div>
-            )}
+// Streaming Studio: check the camera and mic with a real preview, then go live.
+// A Live Stream is a room in "stream" format: the host broadcasts camera/mic (and can share the
+// screen); viewers watch, chat and react. Peer-to-peer, so it suits small audiences (~20).
 
-            {/* Muted indicator */}
-            {controls.isMuted && (
-                <div className="absolute top-4 left-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/90 text-white text-sm">
-                    <MicOff className="h-4 w-4" />
-                    Muted
-                </div>
-            )}
+type DeviceState = 'checking' | 'ready' | 'blocked' | 'missing';
 
-            {/* Screen share indicator */}
-            {controls.isScreenSharing && (
-                <div className="absolute top-4 right-4 flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/90 text-white text-sm">
-                    <Monitor className="h-4 w-4" />
-                    Sharing Screen
-                </div>
-            )}
-
-            {/* Controls */}
-            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-2">
-                <Button
-                    size="icon"
-                    variant={controls.isMuted ? 'destructive' : 'secondary'}
-                    onClick={onToggleMic}
-                    className="h-12 w-12 rounded-full"
-                >
-                    {controls.isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-                </Button>
-                <Button
-                    size="icon"
-                    variant={controls.isCameraOn ? 'secondary' : 'destructive'}
-                    onClick={onToggleCamera}
-                    className="h-12 w-12 rounded-full"
-                >
-                    {controls.isCameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
-                </Button>
-                <Button
-                    size="icon"
-                    variant={controls.isScreenSharing ? 'default' : 'secondary'}
-                    onClick={onToggleScreenShare}
-                    className="h-12 w-12 rounded-full"
-                >
-                    {controls.isScreenSharing ? <ScreenShareOff className="h-5 w-5" /> : <ScreenShare className="h-5 w-5" />}
-                </Button>
-            </div>
-        </div>
-    );
+function describeMediaError(err: unknown): DeviceState {
+    const name = (err as { name?: string })?.name;
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'missing';
+    return 'blocked';
 }
 
 // Category selector
@@ -138,370 +54,399 @@ function CategorySelector({
     onSelect: (category: StreamCategory) => void;
 }) {
     return (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {STREAM_CATEGORIES.map((cat) => (
                 <motion.button
                     key={cat.id}
+                    type="button"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={() => onSelect(cat.id)}
                     className={cn(
-                        "p-4 rounded-xl border-2 text-center transition-all",
+                        'rounded-xl border-2 p-4 text-center transition-all',
                         selected === cat.id
-                            ? "border-primary bg-primary/10"
-                            : "border-muted hover:border-muted-foreground/20 hover:bg-muted/50"
+                            ? 'border-primary bg-primary/10'
+                            : 'border-muted hover:border-muted-foreground/20 hover:bg-muted/50'
                     )}
                 >
-                    <div className="text-2xl mb-2">{cat.icon}</div>
-                    <p className="font-medium text-sm">{cat.label}</p>
+                    <div className="mb-2 text-2xl">{cat.icon}</div>
+                    <p className="text-sm font-medium">{cat.label}</p>
                 </motion.button>
             ))}
         </div>
     );
 }
 
-// Device check component
-function DeviceCheck({ isReady, label }: { isReady: boolean; label: string }) {
+// One device check row with a real status
+function DeviceCheck({ state, label, detail }: { state: DeviceState; label: string; detail?: string }) {
+    const ok = state === 'ready';
     return (
-        <div className="flex items-center gap-3 p-3 rounded-lg bg-muted/50">
+        <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3" data-testid={`device-${label.toLowerCase()}`} data-state={state}>
             <div className={cn(
-                "h-8 w-8 rounded-full flex items-center justify-center",
-                isReady ? "bg-green-500/20 text-green-500" : "bg-amber-500/20 text-amber-500"
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+                ok ? 'bg-green-500/20 text-green-600' : state === 'checking' ? 'bg-muted text-muted-foreground' : 'bg-amber-500/20 text-amber-600'
             )}>
-                {isReady ? <Check className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
+                {state === 'checking' ? <Loader2 className="h-4 w-4 animate-spin" /> : ok ? <Check className="h-4 w-4" /> : <AlertCircle className="h-4 w-4" />}
             </div>
-            <span className="text-sm">{label}</span>
-            <Badge variant={isReady ? 'default' : 'secondary'} className="ml-auto text-xs">
-                {isReady ? 'Ready' : 'Check'}
+            <div className="min-w-0 flex-1">
+                <p className="text-sm">{label}</p>
+                {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
+            </div>
+            <Badge variant={ok ? 'default' : 'secondary'} className="shrink-0 text-xs">
+                {state === 'checking' ? 'Checking' : ok ? 'Ready' : state === 'missing' ? 'Not found' : 'Blocked'}
             </Badge>
         </div>
     );
 }
 
-export default function BroadcasterStudioPage() {
+function StudioPage() {
     const router = useRouter();
     const { toast } = useToast();
 
-    // Stream settings
+    // Stream details
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState<StreamCategory | null>(null);
-    const [isPublic, setIsPublic] = useState(true);
-    const [enableChat, setEnableChat] = useState(true);
-    const [enableRecording, setEnableRecording] = useState(true);
 
-    // Broadcast controls
-    const [controls, setControls] = useState<BroadcastControls>({
-        isMuted: false,
-        isCameraOn: true,
-        isScreenSharing: false,
-        isRecording: false,
-        isChatVisible: true,
-        isViewerListVisible: false,
-        quality: 'auto',
-    });
-
-    // Stream state
-    const [isLive, setIsLive] = useState(false);
+    // Real devices
+    const [stream, setStream] = useState<MediaStream | null>(null);
+    const [cameraState, setCameraState] = useState<DeviceState>('checking');
+    const [micState, setMicState] = useState<DeviceState>('checking');
+    const [cameraOn, setCameraOn] = useState(true);
+    const [micOn, setMicOn] = useState(true);
+    const [micLevel, setMicLevel] = useState(0);
+    const [online, setOnline] = useState(true);
     const [isStarting, setIsStarting] = useState(false);
-    const [streamDuration, setStreamDuration] = useState(0);
-    const [viewerCount, setViewerCount] = useState(0);
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const streamRef = useRef<MediaStream | null>(null);
+    // False after leaving the page, so devices that finish starting late are released
+    const aliveRef = useRef(true);
 
-    // Device checks
-    const [cameraReady, setCameraReady] = useState(true);
-    const [micReady, setMicReady] = useState(true);
-    const [connectionReady, setConnectionReady] = useState(true);
+    const stopStream = useCallback(() => {
+        streamRef.current?.getTracks().forEach(t => t.stop());
+        streamRef.current = null;
+    }, []);
 
-    // Duration timer
+    // Ask for the camera and mic separately so one missing device doesn't block the other
+    const startDevices = useCallback(async () => {
+        stopStream();
+        setStream(null);
+        setCameraState('checking');
+        setMicState('checking');
+        if (!navigator.mediaDevices?.getUserMedia) {
+            setCameraState('missing');
+            setMicState('missing');
+            return;
+        }
+        const tracks: MediaStreamTrack[] = [];
+        try {
+            const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+            tracks.push(...cam.getVideoTracks());
+            setCameraState('ready');
+        } catch (err) {
+            setCameraState(describeMediaError(err));
+        }
+        try {
+            const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+            tracks.push(...mic.getAudioTracks());
+            setMicState('ready');
+        } catch (err) {
+            setMicState(describeMediaError(err));
+        }
+        if (!aliveRef.current) {
+            tracks.forEach(t => t.stop());
+            return;
+        }
+        const combined = new MediaStream(tracks);
+        streamRef.current = combined;
+        setStream(combined);
+    }, [stopStream]);
+
     useEffect(() => {
-        if (!isLive) return;
-        const timer = setInterval(() => {
-            setStreamDuration(d => d + 1);
-            // Simulate viewer count changes
-            setViewerCount(v => Math.max(0, v + Math.floor(Math.random() * 5) - 2));
-        }, 1000);
-        return () => clearInterval(timer);
-    }, [isLive]);
+        aliveRef.current = true;
+        const timer = setTimeout(startDevices, 0);
+        return () => {
+            aliveRef.current = false;
+            clearTimeout(timer);
+            stopStream();
+        };
+    }, [startDevices, stopStream]);
 
-    const toggleMic = () => setControls(c => ({ ...c, isMuted: !c.isMuted }));
-    const toggleCamera = () => setControls(c => ({ ...c, isCameraOn: !c.isCameraOn }));
-    const toggleScreenShare = () => setControls(c => ({ ...c, isScreenSharing: !c.isScreenSharing }));
+    // Preview video
+    useEffect(() => {
+        if (videoRef.current && videoRef.current.srcObject !== stream) videoRef.current.srcObject = stream;
+    }, [stream]);
 
-    const canGoLive = title.trim() && category && cameraReady && micReady && connectionReady;
+    // Camera / mic on-off apply to the preview tracks
+    useEffect(() => { stream?.getVideoTracks().forEach(t => { t.enabled = cameraOn; }); }, [stream, cameraOn]);
+    useEffect(() => { stream?.getAudioTracks().forEach(t => { t.enabled = micOn; }); }, [stream, micOn]);
+
+    // Live mic level meter (so the host can see the mic hears them)
+    useEffect(() => {
+        const audioTrack = stream?.getAudioTracks()[0];
+        if (!audioTrack) return;
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const source = ctx.createMediaStreamSource(new MediaStream([audioTrack]));
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        let frame = 0;
+        const tick = () => {
+            analyser.getByteTimeDomainData(data);
+            let peak = 0;
+            for (const v of data) peak = Math.max(peak, Math.abs(v - 128));
+            setMicLevel(Math.min(1, peak / 64));
+            frame = requestAnimationFrame(tick);
+        };
+        tick();
+        return () => {
+            cancelAnimationFrame(frame);
+            source.disconnect();
+            ctx.close().catch(() => {});
+        };
+    }, [stream]);
+
+    // Connection
+    useEffect(() => {
+        const update = () => setOnline(navigator.onLine);
+        update();
+        window.addEventListener('online', update);
+        window.addEventListener('offline', update);
+        return () => {
+            window.removeEventListener('online', update);
+            window.removeEventListener('offline', update);
+        };
+    }, []);
+
+    const devicesOk = cameraState === 'ready' || micState === 'ready';
+    const canGoLive = !!title.trim() && !!category && devicesOk && online && !isStarting;
 
     const handleGoLive = async () => {
-        if (!canGoLive) return;
-
+        if (!canGoLive || !category) return;
         setIsStarting(true);
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        setIsLive(true);
-        setIsStarting(false);
-        setViewerCount(Math.floor(Math.random() * 50) + 10);
-
-        toast({
-            title: "You're LIVE! 🎬",
-            description: "Your stream has started. Share the link with your audience!",
-        });
-    };
-
-    const handleEndStream = async () => {
-        setIsLive(false);
-        setStreamDuration(0);
-        setViewerCount(0);
-
-        toast({
-            title: "Stream ended",
-            description: `You streamed for ${Math.floor(streamDuration / 60)} minutes`,
-        });
-
-        router.push('/live');
-    };
-
-    const formatDuration = (seconds: number) => {
-        const hrs = Math.floor(seconds / 3600);
-        const mins = Math.floor((seconds % 3600) / 60);
-        const secs = seconds % 60;
-        if (hrs > 0) {
-            return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        try {
+            const result = await createRoomAction(await getIdTokenOrThrow(), {
+                title: title.trim(),
+                description: description.trim() || undefined,
+                visibility: 'public',
+                tags: [],
+                allowRecording: false,
+                format: 'stream',
+                streamCategory: category,
+            });
+            if (!result.success || !result.roomId) throw new Error(result.error || 'Could not start the stream');
+            // Free the devices; the stream page turns them back on with the same choices
+            aliveRef.current = false;
+            stopStream();
+            const cam = cameraOn && cameraState === 'ready' ? 1 : 0;
+            const mic = micOn && micState === 'ready' ? 1 : 0;
+            router.push(`/rooms/${result.roomId}?golive=1&cam=${cam}&mic=${mic}`);
+        } catch (err) {
+            toast({ variant: 'destructive', title: 'Could not go live', description: err instanceof Error ? err.message : undefined });
+            setIsStarting(false);
         }
-        return `${mins}:${secs.toString().padStart(2, '0')}`;
     };
+
+    const blockedHelp = cameraState === 'blocked' || micState === 'blocked';
 
     return (
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                    <Button variant="ghost" asChild>
-                        <Link href="/live">
-                            <ChevronLeft className="h-4 w-4 mr-2" />
-                            Back
-                        </Link>
-                    </Button>
-                    <div>
-                        <h1 className="text-2xl font-bold flex items-center gap-2">
-                            <Radio className="h-6 w-6 text-red-500" />
-                            Streaming Studio
-                        </h1>
-                        <p className="text-muted-foreground">Set up and start your live stream</p>
-                    </div>
+            <div className="flex flex-wrap items-center gap-4">
+                <Button variant="ghost" asChild>
+                    <Link href="/live">
+                        <ChevronLeft className="mr-2 h-4 w-4" />
+                        Back
+                    </Link>
+                </Button>
+                <div className="min-w-0">
+                    <h1 className="flex items-center gap-2 text-2xl font-bold">
+                        <Radio className="h-6 w-6 text-red-500" />
+                        Streaming Studio
+                    </h1>
+                    <p className="text-muted-foreground">Check your camera and mic, then go live</p>
                 </div>
-
-                {isLive && (
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500 text-white">
-                            <motion.span
-                                animate={{ scale: [1, 1.2, 1] }}
-                                transition={{ duration: 1, repeat: Infinity }}
-                                className="h-2 w-2 rounded-full bg-white"
-                            />
-                            LIVE
-                        </div>
-                        <div className="flex items-center gap-2 text-sm">
-                            <Eye className="h-4 w-4" />
-                            {viewerCount} viewers
-                        </div>
-                        <div className="flex items-center gap-2 text-sm font-mono">
-                            <Clock className="h-4 w-4" />
-                            {formatDuration(streamDuration)}
-                        </div>
-                    </div>
-                )}
             </div>
 
-            <div className="grid lg:grid-cols-3 gap-6">
-                {/* Preview */}
-                <div className="lg:col-span-2 space-y-4">
+            <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+                {/* Preview + details */}
+                <div className="min-w-0 space-y-4 lg:col-span-2">
                     <Card>
                         <CardHeader className="pb-2">
                             <CardTitle className="text-lg">Preview</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <StreamPreview
-                                controls={controls}
-                                onToggleMic={toggleMic}
-                                onToggleCamera={toggleCamera}
-                                onToggleScreenShare={toggleScreenShare}
-                            />
+                            <div className="relative aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+                                <video
+                                    ref={videoRef}
+                                    autoPlay
+                                    playsInline
+                                    muted
+                                    data-testid="studio-preview"
+                                    className={cn('h-full w-full -scale-x-100 object-cover', (!cameraOn || cameraState !== 'ready') && 'invisible')}
+                                />
+                                {(!cameraOn || cameraState !== 'ready') && (
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-white/70">
+                                        {cameraState === 'checking' ? <Loader2 className="mb-3 h-10 w-10 animate-spin" /> : <VideoOff className="mb-3 h-12 w-12" />}
+                                        <p>
+                                            {cameraState === 'checking' ? 'Starting your camera…'
+                                                : cameraState === 'blocked' ? 'Camera access is blocked'
+                                                : cameraState === 'missing' ? 'No camera found'
+                                                : 'Camera is off'}
+                                        </p>
+                                    </div>
+                                )}
+
+                                {/* Mic level */}
+                                {micState === 'ready' && (
+                                    <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-black/50 px-3 py-1.5 text-xs text-white">
+                                        {micOn ? <Mic className="h-3.5 w-3.5" /> : <MicOff className="h-3.5 w-3.5 text-red-400" />}
+                                        <div className="h-1.5 w-20 overflow-hidden rounded-full bg-white/20">
+                                            <div className="h-full rounded-full bg-green-400 transition-[width] duration-75" style={{ width: `${micOn ? Math.round(micLevel * 100) : 0}%` }} />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Controls */}
+                                <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2">
+                                    <Button
+                                        size="icon"
+                                        variant={micOn ? 'secondary' : 'destructive'}
+                                        onClick={() => setMicOn(v => !v)}
+                                        disabled={micState !== 'ready'}
+                                        className="h-12 w-12 rounded-full"
+                                        aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
+                                    >
+                                        {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
+                                    </Button>
+                                    <Button
+                                        size="icon"
+                                        variant={cameraOn ? 'secondary' : 'destructive'}
+                                        onClick={() => setCameraOn(v => !v)}
+                                        disabled={cameraState !== 'ready'}
+                                        className="h-12 w-12 rounded-full"
+                                        aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+                                    >
+                                        {cameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+                                    </Button>
+                                </div>
+                            </div>
+                            <p className="mt-2 text-xs text-muted-foreground">
+                                Only you see this preview. You can share your screen once you&apos;re live.
+                            </p>
                         </CardContent>
                     </Card>
 
-                    {/* Stream details - only show when not live */}
-                    {!isLive && (
-                        <Card>
-                            <CardHeader>
-                                <CardTitle className="text-lg flex items-center gap-2">
-                                    <Wand2 className="h-5 w-5 text-violet-500" />
-                                    Stream Details
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-6">
-                                <div className="space-y-2">
-                                    <Label htmlFor="title">Stream Title *</Label>
-                                    <Input
-                                        id="title"
-                                        placeholder="What are you streaming today?"
-                                        value={title}
-                                        onChange={(e) => setTitle(e.target.value)}
-                                        className="text-lg"
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label htmlFor="description">Description</Label>
-                                    <Textarea
-                                        id="description"
-                                        placeholder="Tell viewers what to expect..."
-                                        value={description}
-                                        onChange={(e) => setDescription(e.target.value)}
-                                        rows={3}
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label>Category *</Label>
-                                    <CategorySelector selected={category} onSelect={setCategory} />
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-lg">
+                                <Wand2 className="h-5 w-5 text-violet-500" />
+                                Stream Details
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-6">
+                            <div className="space-y-2">
+                                <Label htmlFor="title">Stream Title *</Label>
+                                <Input
+                                    id="title"
+                                    placeholder="What are you streaming today?"
+                                    value={title}
+                                    maxLength={120}
+                                    onChange={(e) => setTitle(e.target.value)}
+                                    className="text-lg"
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="description">Description</Label>
+                                <Textarea
+                                    id="description"
+                                    placeholder="Tell viewers what to expect..."
+                                    value={description}
+                                    maxLength={500}
+                                    onChange={(e) => setDescription(e.target.value)}
+                                    rows={3}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Category *</Label>
+                                <CategorySelector selected={category} onSelect={setCategory} />
+                            </div>
+                        </CardContent>
+                    </Card>
                 </div>
 
                 {/* Sidebar */}
-                <div className="space-y-4">
-                    {/* Go Live button */}
-                    <Card className={cn(
-                        "overflow-hidden",
-                        isLive && "ring-2 ring-red-500"
-                    )}>
+                <div className="min-w-0 space-y-4">
+                    <Card>
                         <CardContent className="p-6">
-                            {isLive ? (
-                                <Button
-                                    onClick={handleEndStream}
-                                    variant="destructive"
-                                    className="w-full h-14 text-lg gap-2"
-                                >
-                                    <Square className="h-5 w-5" />
-                                    End Stream
-                                </Button>
-                            ) : (
-                                <Button
-                                    onClick={handleGoLive}
-                                    disabled={!canGoLive || isStarting}
-                                    className="w-full h-14 text-lg gap-2 bg-gradient-to-r from-red-500 to-rose-600 hover:from-red-600 hover:to-rose-700"
-                                >
-                                    {isStarting ? (
-                                        <>
-                                            <Loader2 className="h-5 w-5 animate-spin" />
-                                            Going Live...
-                                        </>
-                                    ) : (
-                                        <>
-                                            <Play className="h-5 w-5" />
-                                            Go Live
-                                        </>
-                                    )}
-                                </Button>
-                            )}
-
-                            {!canGoLive && !isLive && (
-                                <p className="text-sm text-muted-foreground text-center mt-3">
-                                    Add a title and category to go live
+                            <Button
+                                onClick={handleGoLive}
+                                disabled={!canGoLive}
+                                className="h-14 w-full gap-2 bg-gradient-to-r from-red-500 to-rose-600 text-lg hover:from-red-600 hover:to-rose-700"
+                            >
+                                {isStarting ? (
+                                    <><Loader2 className="h-5 w-5 animate-spin" /> Going Live...</>
+                                ) : (
+                                    <><Play className="h-5 w-5" /> Go Live</>
+                                )}
+                            </Button>
+                            {!canGoLive && !isStarting && (
+                                <p className="mt-3 text-center text-sm text-muted-foreground">
+                                    {!devicesOk ? 'Allow your camera or microphone to go live'
+                                        : !online ? "You're offline"
+                                        : 'Add a title and category to go live'}
                                 </p>
                             )}
                         </CardContent>
                     </Card>
 
-                    {/* Device checks */}
                     <Card>
                         <CardHeader className="pb-2">
                             <CardTitle className="text-sm font-medium">Device Check</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-2">
-                            <DeviceCheck isReady={cameraReady} label="Camera" />
-                            <DeviceCheck isReady={micReady} label="Microphone" />
-                            <DeviceCheck isReady={connectionReady} label="Connection" />
+                            <DeviceCheck state={cameraState} label="Camera" detail={stream?.getVideoTracks()[0]?.label} />
+                            <DeviceCheck state={micState} label="Microphone" detail={stream?.getAudioTracks()[0]?.label} />
+                            <DeviceCheck state={online ? 'ready' : 'blocked'} label="Connection" detail={online ? 'Online' : 'Offline'} />
+                            {blockedHelp && (
+                                <p className="pt-1 text-xs text-muted-foreground">
+                                    Click the camera icon in the address bar (or your phone&apos;s site settings), allow the camera and microphone, then try again.
+                                </p>
+                            )}
+                            {cameraState !== 'checking' && (cameraState !== 'ready' || micState !== 'ready') && (
+                                <Button variant="outline" size="sm" className="w-full gap-2" onClick={startDevices}>
+                                    <RefreshCw className="h-4 w-4" /> Try again
+                                </Button>
+                            )}
                         </CardContent>
                     </Card>
 
-                    {/* Stream settings */}
                     <Card>
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-sm font-medium flex items-center gap-2">
-                                <Settings className="h-4 w-4" />
-                                Settings
+                            <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                                <Users className="h-4 w-4" />
+                                How it works
                             </CardTitle>
                         </CardHeader>
-                        <CardContent className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="public" className="text-sm">Public Stream</Label>
-                                <Switch
-                                    id="public"
-                                    checked={isPublic}
-                                    onCheckedChange={setIsPublic}
-                                />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="chat" className="text-sm">Enable Chat</Label>
-                                <Switch
-                                    id="chat"
-                                    checked={enableChat}
-                                    onCheckedChange={setEnableChat}
-                                />
-                            </div>
-                            <div className="flex items-center justify-between">
-                                <Label htmlFor="recording" className="text-sm">Save Recording</Label>
-                                <Switch
-                                    id="recording"
-                                    checked={enableRecording}
-                                    onCheckedChange={setEnableRecording}
-                                />
-                            </div>
-
-                            <Separator />
-
-                            <div className="space-y-2">
-                                <Label className="text-sm">Quality</Label>
-                                <Select
-                                    value={controls.quality}
-                                    onValueChange={(v) => setControls(c => ({ ...c, quality: v as any }))}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="auto">Auto</SelectItem>
-                                        <SelectItem value="1080p">1080p HD</SelectItem>
-                                        <SelectItem value="720p">720p</SelectItem>
-                                        <SelectItem value="480p">480p</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
+                        <CardContent className="space-y-2 text-sm text-muted-foreground">
+                            <p>Your stream appears under <span className="font-medium text-foreground">Live Streams</span> for the community.</p>
+                            <p>Viewers watch, chat and react, and can raise a hand to join you on mic.</p>
+                            <p className="flex items-start gap-1.5"><Wifi className="mt-0.5 h-4 w-4 shrink-0" /> Best for up to about 20 viewers. A wired or strong Wi-Fi connection helps.</p>
                         </CardContent>
                     </Card>
-
-                    {/* Live stats - only when live */}
-                    {isLive && (
-                        <Card className="bg-gradient-to-br from-violet-500/10 to-purple-500/10 border-violet-500/20">
-                            <CardHeader className="pb-2">
-                                <CardTitle className="text-sm font-medium">Live Stats</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="text-center p-3 rounded-lg bg-background/50">
-                                        <p className="text-2xl font-bold">{viewerCount}</p>
-                                        <p className="text-xs text-muted-foreground">Viewers</p>
-                                    </div>
-                                    <div className="text-center p-3 rounded-lg bg-background/50">
-                                        <p className="text-2xl font-bold font-mono">{formatDuration(streamDuration)}</p>
-                                        <p className="text-xs text-muted-foreground">Duration</p>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
                 </div>
             </div>
         </div>
+    );
+}
+
+export default function BroadcasterStudioPage() {
+    return (
+        <RoleBasedGuard feature="LiveStreaming">
+            <StudioPage />
+        </RoleBasedGuard>
     );
 }
