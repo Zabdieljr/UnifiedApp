@@ -20,8 +20,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on the ow
 - [x] `e2e/mobile.spec.ts`: 5 pages fit 360px at 100% and 150% text; manifest/icons/sw/offline served
 - [x] typecheck · lint (no new warnings) · unit 60/60 · build
 - [x] Full E2E suite 63/63 (also fixed the Career Advisor test to accept "offline")
-- [ ] PR + CI green
+- [x] PR #167 + CI green
 
 ## Owner
-- [?] Say "merge" (live deploy)
+- [x] Merged #167 (c68b12b); live manifest, icons, sw and offline page verified
 - [ ] After deploy: delete the old home-screen shortcut, then reinstall from Chrome (⋮ → Install app)

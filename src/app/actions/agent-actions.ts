@@ -10,6 +10,8 @@ import { answerAsAgent, ensureAgentProfile, friendlyError, runAgent, setAgentPre
 export interface AgentStatus {
     id: AgentId;
     enabled: boolean;
+    /** Members can chat with it (chat agents only). Separate from `enabled`, which allows "Run now". */
+    chatEnabled: boolean;
     uid: string;
     lastRunAt: string | null;
     lastSummary: string | null;
@@ -42,6 +44,7 @@ export async function listAgentsAction(idToken: string): Promise<{ agents?: Agen
                 return {
                     id: a.id,
                     enabled: d.enabled === true,
+                    chatEnabled: d.chatEnabled === true,
                     uid: agentUid(a.id),
                     lastRunAt: iso(d.lastRunAt),
                     lastSummary: d.lastSummary ?? null,
@@ -108,20 +111,38 @@ export async function getDemoContentSummaryAction(idToken: string): Promise<{ it
     }
 }
 
-/** Turn an agent on (creates its member profile, shows it online) or off (Admin only). */
-export async function setAgentEnabledAction(idToken: string, agentId: string, enabled: boolean): Promise<{ success: boolean; error?: string }> {
+/**
+ * Turn one of an agent's switches on or off (Admin only):
+ * - `enabled`: allows "Run now"
+ * - `chatEnabled`: members can chat with it (chat agents only)
+ * Turning either on creates its member profile. It shows online while either is on.
+ */
+async function setAgentSwitch(idToken: string, agentId: string, field: 'enabled' | 'chatEnabled', value: boolean): Promise<{ success: boolean; error?: string }> {
     const caller = await requireRole(idToken, ['Admin']);
     if ('error' in caller) return { success: false, error: caller.error };
     if (!isAgentId(agentId)) return { success: false, error: 'Unknown agent' };
+    if (field === 'chatEnabled' && !CHAT_AGENTS.includes(agentId)) return { success: false, error: 'This agent does not chat' };
     try {
-        if (enabled) await ensureAgentProfile(agentId);
-        await adminDb.doc(`agents/${agentId}`).set({ enabled, updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid }, { merge: true });
-        await setAgentPresence(agentId, enabled);
+        if (value) await ensureAgentProfile(agentId);
+        const ref = adminDb.doc(`agents/${agentId}`);
+        await ref.set({ [field]: value, updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid }, { merge: true });
+        const d = (await ref.get()).data() || {};
+        await setAgentPresence(agentId, d.enabled === true || d.chatEnabled === true);
         return { success: true };
     } catch (error) {
-        console.error('[setAgentEnabledAction] Error:', error);
+        console.error(`[setAgentSwitch] ${field} Error:`, error);
         return { success: false, error: 'Failed to update the agent' };
     }
+}
+
+/** Allow or stop "Run now" for an agent (Admin only). */
+export async function setAgentEnabledAction(idToken: string, agentId: string, enabled: boolean): Promise<{ success: boolean; error?: string }> {
+    return setAgentSwitch(idToken, agentId, 'enabled', enabled);
+}
+
+/** Open or close member chat with an advisor agent (Admin only). */
+export async function setAgentChatEnabledAction(idToken: string, agentId: string, chatEnabled: boolean): Promise<{ success: boolean; error?: string }> {
+    return setAgentSwitch(idToken, agentId, 'chatEnabled', chatEnabled);
 }
 
 /** Run an enabled agent once (Admin only, max 20 runs per agent per day). */
@@ -175,14 +196,14 @@ export interface AgentChatStatus {
 }
 
 async function chatStatus(agentId: AgentId, uid: string): Promise<AgentChatStatus> {
-    const enabled = (await adminDb.doc(`agents/${agentId}`).get()).get('enabled') === true;
+    const chatOn = (await adminDb.doc(`agents/${agentId}`).get()).get('chatEnabled') === true;
     const [day, week] = await Promise.all([
         getActionLimitStatus('agentChatDay', uid),
         getActionLimitStatus('agentChatWeek', uid),
     ]);
     const blocking = [day, week].filter(l => l.remaining === 0 && l.resetAt).map(l => l.resetAt as number);
     return {
-        available: enabled,
+        available: chatOn,
         remainingToday: day.remaining,
         maxToday: day.max,
         remainingWeek: week.remaining,

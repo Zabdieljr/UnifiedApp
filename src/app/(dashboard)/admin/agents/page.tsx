@@ -18,6 +18,7 @@ import {
     listAgentsAction,
     listAgentActivityAction,
     setAgentEnabledAction,
+    setAgentChatEnabledAction,
     runAgentAction,
     getDemoContentSummaryAction,
     type AgentStatus,
@@ -56,16 +57,22 @@ function AgentsDashboard() {
 
     useEffect(() => { load(); }, [load]);
 
-    const toggle = async (id: AgentId, enabled: boolean) => {
+    // field 'enabled' = "Run now" allowed; 'chatEnabled' = members can chat with it
+    const toggle = async (id: AgentId, field: 'enabled' | 'chatEnabled', value: boolean) => {
         setBusy(b => ({ ...b, [id]: 'toggle' }));
-        const result = await setAgentEnabledAction(await getIdTokenOrThrow(), id, enabled);
+        const token = await getIdTokenOrThrow();
+        const result = field === 'chatEnabled'
+            ? await setAgentChatEnabledAction(token, id, value)
+            : await setAgentEnabledAction(token, id, value);
         setBusy(b => ({ ...b, [id]: undefined }));
         if (!result.success) {
             toast({ variant: 'destructive', title: 'Could not update the agent', description: result.error });
             return;
         }
-        setAgents(list => list?.map(a => (a.id === id ? { ...a, enabled } : a)) ?? null);
-        toast({ title: enabled ? 'Agent is on' : 'Agent is off', description: enabled ? 'It now shows as active in the community.' : 'It no longer shows as active.' });
+        setAgents(list => list?.map(a => (a.id === id ? { ...a, [field]: value } : a)) ?? null);
+        toast(field === 'chatEnabled'
+            ? { title: value ? 'Member chat is on' : 'Member chat is off', description: value ? 'Members can ask it questions now.' : 'Members see "offline" in the chat.' }
+            : { title: value ? 'Run now is on' : 'Run now is off', description: value ? 'Press "Run now" to have it act once.' : 'It will not post or act.' });
     };
 
     const run = async (id: AgentId) => {
@@ -87,7 +94,7 @@ function AgentsDashboard() {
                         <div>
                             <h1 className="text-2xl font-bold">AI Agents</h1>
                             <p className="text-white/80 text-sm">
-                                AI members that keep the community active. They act only when you press "Run now", and members always see an "AI Agent" badge.
+                                AI members that keep the community active. They post only when you press “Run now”; advisors also chat with members when “Member chat” is on. Members always see an “AI Agent” badge.
                             </p>
                         </div>
                     </div>
@@ -103,6 +110,8 @@ function AgentsDashboard() {
                     const status = agents?.find(a => a.id === def.id);
                     const state = busy[def.id];
                     const lastChecks = def.id === 'tester' ? activity.find(a => a.agentId === 'tester')?.checks : null;
+                    const canChat = CHAT_AGENTS.includes(def.id);
+                    const active = !!status && (status.enabled || (canChat && status.chatEnabled));
                     return (
                         <Card key={def.id} data-testid={`agent-card-${def.id}`} className="flex flex-col">
                             <CardHeader className="pb-3">
@@ -116,24 +125,16 @@ function AgentsDashboard() {
                                             <CardDescription>{def.role}</CardDescription>
                                         </div>
                                     </div>
-                                    {status ? (
-                                        <Switch
-                                            aria-label={`Turn ${def.name} ${status.enabled ? 'off' : 'on'}`}
-                                            checked={status.enabled}
-                                            disabled={!!state}
-                                            onCheckedChange={(checked) => toggle(def.id, checked)}
-                                        />
-                                    ) : <Skeleton className="h-6 w-11 rounded-full" />}
                                 </div>
                             </CardHeader>
                             <CardContent className="flex flex-1 flex-col gap-3 text-sm">
                                 <div className="flex items-center gap-2">
-                                    <Badge variant={status?.enabled ? 'default' : 'secondary'}>{status?.enabled ? 'Active' : 'Off'}</Badge>
+                                    <Badge variant={active ? 'default' : 'secondary'}>{active ? 'Active' : 'Off'}</Badge>
                                     <Badge variant="outline" className="gap-1"><Sparkles className="h-3 w-3" />AI Agent</Badge>
                                 </div>
                                 <p className="text-muted-foreground">{def.description}</p>
                                 <p><span className="font-medium">Run now:</span> <span className="text-muted-foreground">{def.action}</span></p>
-                                {CHAT_AGENTS.includes(def.id) && (
+                                {canChat && (
                                     <p>
                                         <span className="font-medium">Chat:</span>{' '}
                                         <span className="text-muted-foreground">
@@ -143,6 +144,39 @@ function AgentsDashboard() {
                                         </span>
                                     </p>
                                 )}
+                                {/* Independent switches: "Run now" and, for advisors, member chat */}
+                                <div className="divide-y rounded-lg border">
+                                    <label className="flex items-center justify-between gap-3 p-3">
+                                        <span>
+                                            <span className="block font-medium">Run now</span>
+                                            <span className="block text-xs text-muted-foreground">Lets you press “Run now” to have it act once.</span>
+                                        </span>
+                                        {status ? (
+                                            <Switch
+                                                aria-label={`Run now for ${def.name}`}
+                                                checked={status.enabled}
+                                                disabled={!!state}
+                                                onCheckedChange={(checked) => toggle(def.id, 'enabled', checked)}
+                                            />
+                                        ) : <Skeleton className="h-6 w-11 rounded-full" />}
+                                    </label>
+                                    {canChat && (
+                                        <label className="flex items-center justify-between gap-3 p-3">
+                                            <span>
+                                                <span className="block font-medium">Member chat</span>
+                                                <span className="block text-xs text-muted-foreground">Members can ask it questions. Works without “Run now”.</span>
+                                            </span>
+                                            {status ? (
+                                                <Switch
+                                                    aria-label={`Member chat with ${def.name}`}
+                                                    checked={status.chatEnabled}
+                                                    disabled={!!state}
+                                                    onCheckedChange={(checked) => toggle(def.id, 'chatEnabled', checked)}
+                                                />
+                                            ) : <Skeleton className="h-6 w-11 rounded-full" />}
+                                        </label>
+                                    )}
+                                </div>
                                 <div className="rounded-lg bg-muted/50 p-3 space-y-1">
                                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                                         <span>Last run {ago(status?.lastRunAt ?? null)}</span>
@@ -190,7 +224,7 @@ function AgentsDashboard() {
                     </CardHeader>
                     <CardContent>
                         {activity.length === 0 ? (
-                            <p className="text-sm text-muted-foreground">No activity yet. Turn an agent on and press "Run now".</p>
+                            <p className="text-sm text-muted-foreground">No activity yet. Switch on “Run now” for an agent and press the button.</p>
                         ) : (
                             <ul className="divide-y">
                                 {activity.map(item => {
