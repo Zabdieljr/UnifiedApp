@@ -8,6 +8,9 @@ import {
     AlertCircle,
     Check,
     ChevronLeft,
+    Monitor,
+    Smartphone,
+    Sparkles,
     Loader2,
     Mic,
     MicOff,
@@ -32,6 +35,13 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { createRoomAction } from '@/app/actions/live-actions';
+import { layoutRatio, type StreamLayout } from '@/components/rooms/stream-stage';
+
+const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Monitor }[] = [
+    { id: 'auto', label: 'Auto', hint: 'Matches how you hold your device', icon: Sparkles },
+    { id: 'vertical', label: 'Vertical', hint: 'Phone style (9:16)', icon: Smartphone },
+    { id: 'horizontal', label: 'Horizontal', hint: 'Widescreen (16:9)', icon: Monitor },
+];
 
 // Streaming Studio: check the camera and mic with a real preview, then go live.
 // A Live Stream is a room in "stream" format: the host broadcasts camera/mic (and can share the
@@ -107,6 +117,8 @@ function StudioPage() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState<StreamCategory | null>(null);
+    const [layout, setLayout] = useState<StreamLayout>('auto');
+    const [cameraRatio, setCameraRatio] = useState<number | null>(null);
 
     // Real devices
     const [stream, setStream] = useState<MediaStream | null>(null);
@@ -140,7 +152,10 @@ function StudioPage() {
         }
         const tracks: MediaStreamTrack[] = [];
         try {
-            const cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } });
+            const upright = window.innerHeight > window.innerWidth;
+            const cam = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'user', width: { ideal: upright ? 720 : 1280 }, height: { ideal: upright ? 1280 : 720 } },
+            });
             tracks.push(...cam.getVideoTracks());
             setCameraState('ready');
         } catch (err) {
@@ -176,6 +191,20 @@ function StudioPage() {
     useEffect(() => {
         if (videoRef.current && videoRef.current.srcObject !== stream) videoRef.current.srcObject = stream;
     }, [stream]);
+
+    // The camera's real shape (for the Auto layout)
+    useEffect(() => {
+        const el = videoRef.current;
+        if (!el) return;
+        const update = () => { if (el.videoWidth && el.videoHeight) setCameraRatio(el.videoWidth / el.videoHeight); };
+        el.addEventListener('loadedmetadata', update);
+        el.addEventListener('resize', update);
+        return () => {
+            el.removeEventListener('loadedmetadata', update);
+            el.removeEventListener('resize', update);
+        };
+    }, []);
+    const previewRatio = layoutRatio(layout, cameraRatio);
 
     // Camera / mic on-off apply to the preview tracks
     useEffect(() => { stream?.getVideoTracks().forEach(t => { t.enabled = cameraOn; }); }, [stream, cameraOn]);
@@ -236,6 +265,7 @@ function StudioPage() {
                 allowRecording: false,
                 format: 'stream',
                 streamCategory: category,
+                streamLayout: layout,
             });
             if (!result.success || !result.roomId) throw new Error(result.error || 'Could not start the stream');
             // Free the devices; the stream page turns them back on with the same choices
@@ -279,7 +309,11 @@ function StudioPage() {
                             <CardTitle className="text-lg">Preview</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="relative aspect-video overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
+                            <div
+                                data-testid="studio-frame"
+                                className="relative mx-auto max-w-full overflow-hidden rounded-2xl bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900"
+                                style={{ aspectRatio: String(previewRatio), width: `min(100%, calc(60dvh * ${previewRatio}))` }}
+                            >
                                 <video
                                     ref={videoRef}
                                     autoPlay
@@ -335,7 +369,7 @@ function StudioPage() {
                                 </div>
                             </div>
                             <p className="mt-2 text-xs text-muted-foreground">
-                                Only you see this preview. You can share your screen once you&apos;re live.
+                                Viewers see exactly this frame. You can share your screen once you&apos;re live.
                             </p>
                         </CardContent>
                     </Card>
@@ -373,6 +407,31 @@ function StudioPage() {
                             <div className="space-y-2">
                                 <Label>Category *</Label>
                                 <CategorySelector selected={category} onSelect={setCategory} />
+                            </div>
+                            <div className="space-y-2">
+                                <Label>Screen shape</Label>
+                                <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Screen shape">
+                                    {LAYOUTS.map(l => (
+                                        <button
+                                            key={l.id}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={layout === l.id}
+                                            onClick={() => setLayout(l.id)}
+                                            className={cn(
+                                                'rounded-xl border-2 p-3 text-center transition-all',
+                                                layout === l.id ? 'border-primary bg-primary/10' : 'border-muted hover:bg-muted/50'
+                                            )}
+                                        >
+                                            <l.icon className="mx-auto mb-1.5 h-5 w-5" />
+                                            <p className="text-sm font-medium">{l.label}</p>
+                                            <p className="text-[11px] leading-tight text-muted-foreground">{l.hint}</p>
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Every viewer&apos;s phone, tablet or computer fits the stream to their screen.
+                                </p>
                             </div>
                         </CardContent>
                     </Card>

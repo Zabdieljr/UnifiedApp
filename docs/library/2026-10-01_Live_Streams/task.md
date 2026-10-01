@@ -9,5 +9,7 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on the ow
 - [x] **Engine bug fixed:** the answering side's mic/camera never sent (see plan)
 - [x] E2E `e2e/live-stream.spec.ts`: fake camera goes live, viewer finds it and receives video, host sees "1 watching"
 - [x] lint · unit 60/60 · build · E2E 66/66
-- [ ] PR + CI
-- [?] Owner: "merge"
+- [x] PR + CI (round 1)
+- [x] Round 1 merged (#171)
+- [x] Round 2: End stream, auto-end, phone controls, recap, hearts, screen shape
+- [?] Round 2 merge (owner pre-approved)

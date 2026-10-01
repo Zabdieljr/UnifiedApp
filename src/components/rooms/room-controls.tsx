@@ -34,6 +34,8 @@ interface RoomControlsProps {
     onToggleDeafen: () => void;
     onRaiseHand: () => void;
     onLeaveRoom: () => void;
+    /** Overrides the leave button text (e.g. "End stream") */
+    leaveLabel?: string;
     onReaction: (emoji: string) => void;
     onToggleParticipants: () => void;
     onToggleChat: () => void;
@@ -126,6 +128,7 @@ export function RoomControls({
     onToggleDeafen,
     onRaiseHand,
     onLeaveRoom,
+    leaveLabel,
     onReaction,
     onToggleParticipants,
     onToggleChat,
@@ -159,10 +162,12 @@ export function RoomControls({
             initial={{ y: 100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
+            // Centered with flex (framer-motion's transform would override a translate-x), and the
+            // buttons wrap onto two rows on small phones instead of running off the screen
+            className="pointer-events-none fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-2 md:bottom-6"
         >
-            <div className="bg-background/95 backdrop-blur-xl border rounded-2xl shadow-2xl px-3 py-2">
-                <div className="flex items-center gap-2">
+            <div className="pointer-events-auto max-w-full bg-background/95 backdrop-blur-xl border rounded-2xl shadow-2xl px-3 py-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                     {/* Mic control (speakers only) */}
                     {isSpeaker && (
                         <TooltipProvider>
@@ -453,16 +458,17 @@ export function RoomControls({
                                 <Button
                                     variant="destructive"
                                     onClick={onLeaveRoom}
+                                    aria-label={leaveLabel ?? (isHost ? 'End Room' : 'Leave')}
                                     className="h-10 rounded-xl gap-2 px-4"
                                 >
                                     <LogOut className="h-4 w-4" />
-                                    <span className="hidden sm:inline">
-                                        {isHost ? 'End Room' : 'Leave'}
+                                    <span className={isHost ? '' : 'hidden sm:inline'}>
+                                        {leaveLabel ?? (isHost ? 'End Room' : 'Leave')}
                                     </span>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                {isHost ? 'End Room' : 'Leave Quietly'}
+                                {leaveLabel ?? (isHost ? 'End Room' : 'Leave Quietly')}
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>

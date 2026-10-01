@@ -20,6 +20,50 @@ async function isRoomManagerOrAdmin(roomId: string, uid: string, role: string): 
     return !!data && (data.hostId === uid || (data.coHosts ?? []).includes(uid));
 }
 
+/** A stream's host counts as gone after this long without a heartbeat (page closed, app left). */
+const STREAM_HOST_TIMEOUT_MS = 90_000;
+
+function hostGone(lastSeen: Date | undefined, now: number): boolean {
+    return !!lastSeen && now - new Date(lastSeen).getTime() > STREAM_HOST_TIMEOUT_MS;
+}
+
+/** The stream host's page calls this every ~20 s while streaming. */
+export async function streamHeartbeatAction(roomId: string, idToken: string): Promise<{ success: boolean }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller || !roomId) return { success: false };
+    try {
+        const ref = adminDb.collection('rooms').doc(roomId);
+        const d = (await ref.get()).data();
+        if (!d || d.format !== 'stream' || d.status !== 'live' || d.hostId !== caller.uid) return { success: false };
+        await ref.update({ hostLastSeenAt: new Date() });
+        return { success: true };
+    } catch (error) {
+        console.error('[streamHeartbeatAction] Error:', error);
+        return { success: false };
+    }
+}
+
+/**
+ * Viewers call this every ~30 s: if the host has been gone longer than the timeout, the
+ * stream ends for everyone (the server checks the time, so a viewer can't end a live stream).
+ */
+export async function endStreamIfHostGoneAction(roomId: string, idToken: string): Promise<{ ended: boolean }> {
+    const caller = await requireUser(idToken);
+    if ('error' in caller || !roomId) return { ended: false };
+    try {
+        const ref = adminDb.collection('rooms').doc(roomId);
+        const d = (await ref.get()).data();
+        if (!d || d.format !== 'stream' || d.status !== 'live') return { ended: false };
+        if (!hostGone(toDateSafe(d.hostLastSeenAt) ?? toDateSafe(d.startedAt), Date.now())) return { ended: false };
+        await ref.update({ status: 'ended', endedAt: new Date(), endedReason: 'host_left' });
+        revalidatePath('/rooms');
+        return { ended: true };
+    } catch (error) {
+        console.error('[endStreamIfHostGoneAction] Error:', error);
+        return { ended: false };
+    }
+}
+
 /** Live Streams are rooms with format 'stream' (the host broadcasts; viewers watch and chat). */
 export async function getLiveStreamsAction(): Promise<LiveStream[]> {
     try {
@@ -31,6 +75,8 @@ export async function getLiveStreamsAction(): Promise<LiveStream[]> {
             .filter(room => room.format === 'stream' && (room.status === 'live' || room.status === 'scheduled'))
             // A live stream older than 4 hours was abandoned (same rule as rooms)
             .filter(room => room.status !== 'live' || now - new Date(room.startedAt || room.createdAt || 0).getTime() < 4 * 60 * 60 * 1000)
+            // Host disconnected without ending it: hide it (the next viewer check ends it)
+            .filter(room => room.status !== 'live' || !hostGone(room.hostLastSeenAt ?? room.startedAt, now))
             .map(room => {
                 const viewers = (room.listeners || []).length;
                 return {
@@ -93,6 +139,7 @@ function convertRoomData(doc: FirebaseFirestore.DocumentSnapshot): LiveRoom {
         endedAt: toDateSafe(data.endedAt),
         scheduledFor: toDateSafe(data.scheduledFor),
         createdAt: toDateSafe(data.createdAt),
+        hostLastSeenAt: toDateSafe(data.hostLastSeenAt),
         speakers: (data.speakers || []).map((s: any) => ({
             ...s,
             joinedAt: toDateSafe(s.joinedAt) || new Date(),
@@ -185,6 +232,7 @@ export async function createRoomAction(idToken: string, data: CreateRoomData): P
     if (!title) return { success: false, error: 'Add a title first' };
     const isStream = data.format === 'stream';
     const streamCategory = isStream && /^[a-z]{2,20}$/.test(String(data.streamCategory ?? '')) ? data.streamCategory : undefined;
+    const streamLayout = data.streamLayout === 'vertical' || data.streamLayout === 'horizontal' ? data.streamLayout : 'auto';
 
     try {
         const roomRef = adminDb.collection('rooms').doc();
@@ -254,6 +302,7 @@ export async function createRoomAction(idToken: string, data: CreateRoomData): P
         if (branding) newRoom.branding = branding;
         if (isStream) {
             newRoom.format = 'stream';
+            newRoom.streamLayout = streamLayout;
             if (streamCategory) newRoom.streamCategory = streamCategory;
         }
         // Firestore rejects undefined values (e.g. a room created without a category)
@@ -363,11 +412,17 @@ export async function joinRoomAction(roomId: string, idToken: string): Promise<{
 
         const newTotal = currentTotal + 1;
 
-        await roomRef.update({
+        const joinUpdate: Record<string, unknown> = {
             listeners: FieldValue.arrayUnion(newListener),
             totalParticipants: newTotal,
             peakParticipants: Math.max(roomData.peakParticipants || 0, newTotal),
-        });
+            // For the recap: everyone who came, and the most watching at once
+            viewerIds: FieldValue.arrayUnion(userId),
+        };
+        if (roomData.format === 'stream') {
+            joinUpdate.peakViewers = Math.max(roomData.peakViewers || 0, (roomData.listeners?.length || 0) + 1);
+        }
+        await roomRef.update(joinUpdate);
 
         revalidatePath(`/rooms/${roomId}`);
         return { success: true };
@@ -726,7 +781,9 @@ export async function endRoomAction(
 export async function sendReactionAction(
     idToken: string,
     roomId: string,
-    emoji: string
+    emoji: string,
+    /** Several taps sent at once (stream hearts are batched), 1-50 */
+    count: number = 1,
 ): Promise<{ success: boolean; error?: string }> {
     const caller = await requireUser(idToken);
     if ('error' in caller) return { success: false, error: caller.error };
@@ -737,8 +794,9 @@ export async function sendReactionAction(
     try {
         const roomRef = adminDb.collection('rooms').doc(roomId);
 
+        const taps = Math.min(Math.max(Math.floor(Number(count) || 1), 1), 50);
         await roomRef.update({
-            reactionsCount: FieldValue.increment(1),
+            reactionsCount: FieldValue.increment(taps),
         });
 
         return { success: true };

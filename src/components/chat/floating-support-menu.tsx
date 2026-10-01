@@ -25,7 +25,8 @@ import { useTotalUnreadCount } from '@/hooks/use-total-unread-count';
 import { usePermissions } from '@/hooks/use-permissions';
 import { ChatWidget } from './chat-widget';
 import { ContactDialog } from './contact-dialog';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { isImmersiveRoute } from '@/lib/immersive-route';
 import { useToast } from '@/hooks/use-toast';
 import { useGuidedTour } from '@/hooks/use-guided-tour';
 import { cn } from '@/lib/utils';
@@ -49,6 +50,7 @@ export function FloatingSupportMenu() {
     const { isChatOpen, openChat, closeChat } = useChatStore();
     const totalUnreadCount = useTotalUnreadCount(user?.uid);
     const { hasPermission, isLoading } = usePermissions();
+    const pathname = usePathname();
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isContactOpen, setIsContactOpen] = useState(false);
@@ -238,7 +240,8 @@ export function FloatingSupportMenu() {
         return colors[color] || colors.emerald;
     };
 
-    if (isLoading) return null;
+    // Hidden inside rooms/streams so it never covers the room controls (Leave / End)
+    if (isLoading || isImmersiveRoute(pathname)) return null;
 
     return (
         <TooltipProvider delayDuration={300}>

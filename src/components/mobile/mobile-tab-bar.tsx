@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { isImmersiveRoute } from '@/lib/immersive-route';
 import { Users2, Radio, GraduationCap, Bot, Menu, type LucideIcon } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -34,6 +35,9 @@ export function MobileTabBar() {
 
     const isActive = (tab: Tab) =>
         !!tab.match?.some(p => pathname === p || pathname.startsWith(p + '/'));
+
+    // Inside a room/stream the room's own controls take the bottom of the screen
+    if (isImmersiveRoute(pathname)) return null;
 
     return (
         <nav

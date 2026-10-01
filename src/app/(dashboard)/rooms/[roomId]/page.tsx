@@ -81,8 +81,21 @@ import {
     sendReactionAction,
     assignModeratorAction,
     removeModeratorAction,
+    endRoomAction,
+    streamHeartbeatAction,
+    endStreamIfHostGoneAction,
     RoomChatMessage,
 } from '@/app/actions/live-actions';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
     createPollAction,
     voteInPollAction,
@@ -263,6 +276,23 @@ function ChatPanel({
             </div>
         </div>
     );
+}
+
+/**
+ * Camera request for a Live Stream, shaped like the stream: vertical (phones held upright, or
+ * chosen in the Studio) or horizontal. Regular rooms keep the browser default.
+ */
+function streamCameraConstraints(layout: string | undefined): MediaTrackConstraints | boolean {
+    if (!layout) return true;
+    const vertical = layout === 'vertical' || (layout === 'auto' && window.innerHeight > window.innerWidth);
+    return {
+        facingMode: 'user',
+        width: { ideal: vertical ? 720 : 1280 },
+        height: { ideal: vertical ? 1280 : 720 },
+        aspectRatio: { ideal: vertical ? 9 / 16 : 16 / 9 },
+        // Chrome crops a landscape webcam to the chosen shape instead of stretching it
+        resizeMode: 'crop-and-scale',
+    } as MediaTrackConstraints;
 }
 
 export default function RoomPage() {
@@ -982,6 +1012,9 @@ export default function RoomPage() {
         }
     }, [roomId, user?.uid, toast, releaseScreenIfActive]);
 
+    // Live Stream picture shape (undefined for regular rooms)
+    const streamLayout = room?.format === 'stream' ? (room.streamLayout ?? 'auto') : undefined;
+
     // Toggle the local camera (podcast video tile). Mutually exclusive with screen share.
     const handleToggleCamera = useCallback(async () => {
         if (!user?.uid) return;
@@ -1000,7 +1033,7 @@ export default function RoomPage() {
 
         let media: MediaStream;
         try {
-            media = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            media = await navigator.mediaDevices.getUserMedia({ video: streamCameraConstraints(streamLayout), audio: false });
         } catch {
             toast({ title: 'Camera unavailable', description: 'Allow camera access to turn on video.', variant: 'destructive' });
             return;
@@ -1015,7 +1048,7 @@ export default function RoomPage() {
             setVideoMode('off');
             toast({ title: 'Could not turn on camera', description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage]);
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage, streamLayout]);
 
     // Going live from the Studio: turn the host's camera on (if chosen), then tidy the URL
     const goLiveAppliedRef = useRef(false);
@@ -1027,6 +1060,56 @@ export default function RoomPage() {
         }
         router.replace(`/rooms/${roomId}`);
     }, [goLive, room, user?.uid, searchParams, handleToggleCamera, router, roomId]);
+
+    // ── Live Stream: end, host heartbeat, auto-end when the host is gone ──
+    const isStreamLive = room?.format === 'stream' && room.status === 'live';
+    const [showEndStream, setShowEndStream] = useState(false);
+    const [endingStream, setEndingStream] = useState(false);
+
+    const handleEndStream = useCallback(async () => {
+        setEndingStream(true);
+        const result = await endRoomAction(roomId, await getIdTokenOrThrow()).catch(() => ({ success: false, error: undefined }));
+        setEndingStream(false);
+        setShowEndStream(false);
+        if (!result.success) {
+            toast({ title: 'Could not end the stream', description: result.error, variant: 'destructive' });
+            return;
+        }
+        stopLocalVideo();
+        setVideoMode('off');
+        toast({ title: 'Stream ended', description: "Here's how it went." });
+    }, [roomId, toast, stopLocalVideo]);
+
+    // Heart taps: batched into one reaction call per second, however fast people tap
+    const pendingLikesRef = useRef(0);
+    const likeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const handleLike = useCallback(() => {
+        pendingLikesRef.current += 1;
+        if (likeTimerRef.current) return;
+        likeTimerRef.current = setTimeout(async () => {
+            const taps = pendingLikesRef.current;
+            pendingLikesRef.current = 0;
+            likeTimerRef.current = null;
+            if (taps > 0) sendReactionAction(await getIdTokenOrThrow(), roomId, '❤️', taps).catch(() => {});
+        }, 1000);
+    }, [roomId]);
+
+    // Host: tell the server we're still here, so a closed page ends the stream on its own
+    useEffect(() => {
+        if (!isStreamLive || !isHost) return;
+        const beat = () => { getIdTokenOrThrow().then(t => streamHeartbeatAction(roomId, t)).catch(() => {}); };
+        beat();
+        const timer = setInterval(beat, 20_000);
+        return () => clearInterval(timer);
+    }, [isStreamLive, isHost, roomId]);
+
+    // Viewers: if the host has been gone ~90 s, the server ends the stream (everyone sees the recap)
+    useEffect(() => {
+        if (!isStreamLive || isHost || !user?.uid) return;
+        const check = () => { getIdTokenOrThrow().then(t => endStreamIfHostGoneAction(roomId, t)).catch(() => {}); };
+        const timer = setInterval(check, 30_000);
+        return () => clearInterval(timer);
+    }, [isStreamLive, isHost, roomId, user?.uid]);
 
     // If demoted from speaker, drop any outbound video (listeners send nothing)
     useEffect(() => {
@@ -1151,6 +1234,10 @@ export default function RoomPage() {
                                 hostName={room.hostName}
                                 hostPhotoURL={room.hostPhotoURL}
                                 viewerCount={room.listeners.length}
+                                onEnd={isHost ? () => setShowEndStream(true) : undefined}
+                                layout={room.streamLayout ?? 'auto'}
+                                reactionsCount={room.reactionsCount ?? 0}
+                                onLike={handleLike}
                             />
                         )}
 
@@ -1206,7 +1293,8 @@ export default function RoomPage() {
                     onToggleMute={handleToggleMute}
                     onToggleDeafen={handleToggleDeafen}
                     onRaiseHand={handleRaiseHand}
-                    onLeaveRoom={handleLeaveRoom}
+                    onLeaveRoom={room.format === 'stream' && isHost ? () => setShowEndStream(true) : handleLeaveRoom}
+                    leaveLabel={room.format === 'stream' && isHost ? 'End stream' : undefined}
                     onReaction={handleReaction}
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
@@ -1423,6 +1511,28 @@ export default function RoomPage() {
                     onOpenChange={setShowModerationLog}
                     roomId={roomId}
                 />
+
+                {/* End stream (host) */}
+                <AlertDialog open={showEndStream} onOpenChange={setShowEndStream}>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>End the stream for everyone?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Viewers will see that the stream has ended. You&apos;ll get a short recap.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel disabled={endingStream}>Keep streaming</AlertDialogCancel>
+                            <AlertDialogAction
+                                onClick={(e) => { e.preventDefault(); handleEndStream(); }}
+                                disabled={endingStream}
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            >
+                                {endingStream ? 'Ending…' : 'End stream'}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </RoleBasedGuard>
     );
