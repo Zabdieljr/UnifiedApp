@@ -53,3 +53,18 @@ test('new version notice appears when the app is updated', async ({ page, reques
   await expect(banner).toBeVisible({ timeout: 15_000 })
   await expect(banner.getByRole('button', { name: 'Update' })).toBeVisible()
 })
+
+// An old page calling a server action the new deploy no longer has: offer the update right away
+test('update notice appears when the page is older than the server', async ({ page }) => {
+  test.setTimeout(180_000)
+  await openAndSettle(page, '/community')
+  await page.getByRole('button', { name: 'I Agree' }).waitFor({ timeout: 8_000 }).catch(() => {})
+  await acceptConsents(page)
+  await expect(page.getByTestId('app-update-banner')).toHaveCount(0)
+  await page.evaluate(() => {
+    const err = new Error('Server Action "40359d39" was not found on the server.')
+    err.name = 'UnrecognizedActionError'
+    window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection', { promise: Promise.resolve(), reason: err }))
+  })
+  await expect(page.getByTestId('app-update-banner')).toBeVisible({ timeout: 15_000 })
+})

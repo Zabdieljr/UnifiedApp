@@ -65,3 +65,8 @@ loaded. So:
 What does **not** update by itself: on **iPhone/iPad**, the home-screen icon and name are fixed
 when the app is added; changing them needs a re-add. **Android** Chrome refreshes the icon and
 name from the manifest by itself (it can take a day). Desktop Chrome/Edge also update on their own.
+- **Old tab after a deploy** (2026-10-01): the owner's open admin tab failed with "Server Action …
+  was not found on the server" (each build renames server actions). The notice now also appears
+  right away when that error happens. The build stamp is set once per build (the config is loaded
+  by several build processes). Next's `deploymentId` was tried and rejected: `next start` re-reads
+  the config, so the runtime ID differed from the build's and every navigation would hard-reload.

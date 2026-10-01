@@ -8,10 +8,12 @@ import { useBrand } from '@/context/brand-context';
 // "New version ready" notice for open tabs and installed apps (Android, iOS, desktop).
 // Every build has a unique stamp (next.config.mjs). When the server's stamp differs from the one
 // this page loaded with, offer a one-tap update (a reload). Checks when the app comes back to the
-// screen, when the connection returns, and every 15 minutes.
+// screen, when the connection returns, and every 15 minutes. If the page calls a server action
+// that the newer deploy no longer has ("Server Action ... was not found"), show it right away.
 
 const LOADED_VERSION = process.env.NEXT_PUBLIC_APP_VERSION;
 const CHECK_EVERY_MS = 15 * 60 * 1000;
+const OUTDATED_ERROR = /UnrecognizedActionError|Server Action .* was not found on the server|failed-to-find-server-action/;
 
 export function UpdateNotice() {
     const { brand } = useBrand();
@@ -34,11 +36,22 @@ export function UpdateNotice() {
                 if (version && version !== LOADED_VERSION) setNewVersion(version);
             } catch { /* offline or deploying: try again later */ }
         };
+        // This page is older than the server: offer the update now
+        const onOutdated = (reason: unknown) => {
+            const text = reason instanceof Error ? `${reason.name} ${reason.message}` : String(reason ?? '');
+            if (OUTDATED_ERROR.test(text)) setNewVersion(v => v ?? 'newer');
+        };
+        const onRejection = (e: PromiseRejectionEvent) => onOutdated(e.reason);
+        const onError = (e: ErrorEvent) => onOutdated(e.error ?? e.message);
         const timer = setInterval(check, CHECK_EVERY_MS);
         document.addEventListener('visibilitychange', check);
         window.addEventListener('focus', check);
         window.addEventListener('online', check);
+        window.addEventListener('unhandledrejection', onRejection);
+        window.addEventListener('error', onError);
         return () => {
+            window.removeEventListener('unhandledrejection', onRejection);
+            window.removeEventListener('error', onError);
             clearInterval(timer);
             document.removeEventListener('visibilitychange', check);
             window.removeEventListener('focus', check);

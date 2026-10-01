@@ -1,5 +1,9 @@
 // Unique stamp per build. Installed apps compare it with /api/version to offer "Update".
-const APP_VERSION = new Date().toISOString();
+// (Not used as `deploymentId`: `next start` re-reads this file and would get a different value.)
+// The build loads this file in several processes; the first one sets the stamp and the
+// others (started later) inherit it, so every part of the build uses the same value.
+process.env.APP_BUILD_STAMP ||= new Date().toISOString().replace(/[^0-9]/g, '');
+const APP_VERSION = process.env.APP_BUILD_STAMP;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
