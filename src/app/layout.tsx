@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { BrandProvider } from '@/context/brand-context';
 import { FontLoader } from '@/components/branding/font-loader';
 import { PwaProvider } from '@/components/pwa/pwa-provider';
+import { UpdateNotice } from '@/components/pwa/update-notice';
 import { getBrandBasics } from '@/lib/brand/server-brand';
 
 // Title and description follow the brand (Branding settings), so every white-label brand shows
@@ -58,6 +59,7 @@ export default function RootLayout({
             <BrandProvider>
               <FontLoader />
               <PwaProvider />
+              <UpdateNotice />
               {children}
             </BrandProvider>
           </FirebaseClientProvider>

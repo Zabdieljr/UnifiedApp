@@ -48,3 +48,20 @@ worker and offline page are served.
   `share_target`
 - Push notifications (new message, live room starting): needs Firebase Cloud Messaging
 - Pull-to-refresh on the feed; swipe between tabs
+
+## Updates without reinstalling (2026-10-01)
+The installed app is the website in its own window, so **every deploy reaches installed apps
+automatically**; nobody reinstalls. The service worker never caches the app's code (JS/CSS).
+The catch: a phone often keeps the app open in the background, still running the version it
+loaded. So:
+- Each build gets a unique stamp (`NEXT_PUBLIC_APP_VERSION` in `next.config.mjs`).
+- `GET /api/version` returns the live stamp (`src/app/api/version/route.ts`, `no-store`).
+- `src/components/pwa/update-notice.tsx` (root layout) checks when the app comes back on screen,
+  when the connection returns, and every 15 minutes. If the live stamp differs, it shows
+  "A new version of {brand} is ready" with **Update** (refreshes the service worker, then
+  reloads). "Later" hides it until the next new version.
+- Test: `e2e/mobile.spec.ts` "new version notice appears when the app is updated".
+
+What does **not** update by itself: on **iPhone/iPad**, the home-screen icon and name are fixed
+when the app is added; changing them needs a re-add. **Android** Chrome refreshes the icon and
+name from the manifest by itself (it can take a day). Desktop Chrome/Edge also update on their own.

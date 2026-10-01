@@ -36,3 +36,20 @@ test('installable app: manifest and icons', async ({ request }) => {
   expect((await request.get('/sw.js')).ok()).toBeTruthy()
   expect((await request.get('/offline.html')).ok()).toBeTruthy()
 })
+
+// After a deploy, open or installed apps offer a one-tap update (no reinstall needed)
+test('new version notice appears when the app is updated', async ({ page, request }) => {
+  test.setTimeout(180_000)
+  const current = await (await request.get('/api/version')).json()
+  expect(current.version, 'build version stamp').toBeTruthy()
+  await openAndSettle(page, '/community')
+  await page.getByRole('button', { name: 'I Agree' }).waitFor({ timeout: 8_000 }).catch(() => {})
+  await acceptConsents(page)
+  await expect(page.getByTestId('app-update-banner')).toHaveCount(0)
+  // Pretend a new deploy went live, then bring the app back to the screen
+  await page.route('**/api/version', route => route.fulfill({ json: { version: 'e2e-newer-build' } }))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const banner = page.getByTestId('app-update-banner')
+  await expect(banner).toBeVisible({ timeout: 15_000 })
+  await expect(banner.getByRole('button', { name: 'Update' })).toBeVisible()
+})
