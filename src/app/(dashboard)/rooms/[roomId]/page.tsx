@@ -29,7 +29,7 @@ import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
 import { RoomPollsPanel } from '@/components/rooms/room-polls-panel';
 import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { RoomStage } from '@/components/rooms/room-stage';
-import { StreamStage } from '@/components/rooms/stream-stage';
+import { StreamStage, streamCameraConstraints } from '@/components/rooms/stream-stage';
 import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
 import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
@@ -276,23 +276,6 @@ function ChatPanel({
             </div>
         </div>
     );
-}
-
-/**
- * Camera request for a Live Stream, shaped like the stream: vertical (phones held upright, or
- * chosen in the Studio) or horizontal. Regular rooms keep the browser default.
- */
-function streamCameraConstraints(layout: string | undefined): MediaTrackConstraints | boolean {
-    if (!layout) return true;
-    const vertical = layout === 'vertical' || (layout === 'auto' && window.innerHeight > window.innerWidth);
-    return {
-        facingMode: 'user',
-        width: { ideal: vertical ? 720 : 1280 },
-        height: { ideal: vertical ? 1280 : 720 },
-        aspectRatio: { ideal: vertical ? 9 / 16 : 16 / 9 },
-        // Chrome crops a landscape webcam to the chosen shape instead of stretching it
-        resizeMode: 'crop-and-scale',
-    } as MediaTrackConstraints;
 }
 
 export default function RoomPage() {
@@ -1033,7 +1016,8 @@ export default function RoomPage() {
 
         let media: MediaStream;
         try {
-            media = await navigator.mediaDevices.getUserMedia({ video: streamCameraConstraints(streamLayout), audio: false });
+            // Streams ask for the chosen shape; regular rooms keep the browser default
+            media = await navigator.mediaDevices.getUserMedia({ video: streamLayout ? streamCameraConstraints(streamLayout) : true, audio: false });
         } catch {
             toast({ title: 'Camera unavailable', description: 'Allow camera access to turn on video.', variant: 'destructive' });
             return;
@@ -1322,7 +1306,7 @@ export default function RoomPage() {
 
                 {/* Join Requests Popover - visible to host and moderators */}
                 {(isHost || isModerator) && (
-                    <div className="fixed bottom-24 right-8 z-50">
+                    <div className="fixed right-3 top-[calc(4.5rem+env(safe-area-inset-top))] z-50 md:bottom-24 md:right-8 md:top-auto">
                         <JoinRequestsPopover
                             roomId={roomId}
                             hostId={room.hostId}

@@ -9,11 +9,27 @@ import { cn } from '@/lib/utils';
 
 export type StreamLayout = 'auto' | 'vertical' | 'horizontal';
 
-/** Width / height of the picture for a layout ('auto' follows the camera's real shape). */
+/**
+ * Width / height of the picture frame. The frame always takes the camera's real shape, so the
+ * picture is never cropped or zoomed (phone cameras often send a wide picture even when held
+ * upright; cropping that to 9:16 kept only a third of it). The layout only decides the shape
+ * shown before the video arrives, and which shape the camera is asked for.
+ */
 export function layoutRatio(layout: StreamLayout | undefined, videoRatio: number | null): number {
-    if (layout === 'vertical') return 9 / 16;
-    if (layout === 'horizontal') return 16 / 9;
-    return videoRatio ?? 16 / 9;
+    if (videoRatio) return videoRatio;
+    if (layout === 'vertical') return 3 / 4;
+    return 16 / 9;
+}
+
+/**
+ * Camera request for a stream layout: upright or wide, in the camera's native shapes (no
+ * cropping, so the full field of view). 'auto' follows how the device is held.
+ */
+export function streamCameraConstraints(layout: StreamLayout): MediaTrackConstraints {
+    const upright = layout === 'vertical' || (layout === 'auto' && window.innerHeight > window.innerWidth);
+    return upright
+        ? { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }
+        : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
 }
 
 interface FloatingHeart {

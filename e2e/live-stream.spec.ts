@@ -12,6 +12,15 @@ const MEDIA = {
 }
 test.use({ storageState: 'e2e/.auth/admin.json', ...MEDIA })
 
+// The frame has the same shape as the camera picture, so nothing is cropped (no zoom)
+async function expectNoCrop(page: Page) {
+  await expect.poll(() => page.getByTestId('stream-stage').evaluate(el => {
+    const v = el.querySelector('video')!
+    const r = el.getBoundingClientRect()
+    return v.videoWidth > 0 ? Math.abs(r.width / r.height - v.videoWidth / v.videoHeight) / (v.videoWidth / v.videoHeight) : 1
+  }), { timeout: 30_000, message: 'stage shape matches the camera picture' }).toBeLessThan(0.03)
+}
+
 async function videoIsPlaying(page: Page, selector: string) {
   await expect.poll(
     () => page.locator(selector).evaluate((v: HTMLVideoElement) => v.videoWidth > 0 && v.readyState >= 2).catch(() => false),
@@ -32,9 +41,10 @@ test('host goes live (vertical), a phone viewer watches and sends hearts, host e
   await videoIsPlaying(page, '[data-testid="studio-preview"]')
 
   // Vertical (phone style): the preview frame becomes tall
+  await acceptConsents(page) // terms dialogs can appear late
   await page.getByRole('radio', { name: /Vertical/ }).click()
-  const frame = await page.getByTestId('studio-frame').boundingBox()
-  expect(frame!.height).toBeGreaterThan(frame!.width)
+  // (the camera restarts in the upright shape; the frame follows the real picture)
+  await expect.poll(async () => { const f = await page.getByTestId('studio-frame').boundingBox(); return f!.height > f!.width }, { timeout: 30_000 }).toBe(true)
 
   // Go live
   await page.getByLabel('Stream Title *').fill(title)
@@ -45,6 +55,7 @@ test('host goes live (vertical), a phone viewer watches and sends hearts, host e
   await expect(page.getByTestId('stream-stage')).toHaveAttribute('data-has-video', 'true', { timeout: 60_000 })
   await expect(page.getByTestId('stream-stage')).toHaveAttribute('data-orientation', 'vertical')
   await videoIsPlaying(page, '[data-testid="stream-stage"] video')
+  await expectNoCrop(page)
 
   // Viewer on a phone-size screen
   const viewerContext = await browser.newContext({
@@ -70,6 +81,7 @@ test('host goes live (vertical), a phone viewer watches and sends hearts, host e
     await expect(stage).toHaveAttribute('data-has-video', 'true', { timeout: 90_000 })
     await expect(stage).toHaveAttribute('data-orientation', 'vertical')
     await videoIsPlaying(viewer, '[data-testid="stream-stage"] video')
+    await expectNoCrop(viewer)
     const box = await stage.boundingBox()
     expect(box!.width).toBeLessThanOrEqual(390)
     expect(box!.height).toBeGreaterThan(box!.width)

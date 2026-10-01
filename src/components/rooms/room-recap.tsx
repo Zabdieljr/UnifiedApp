@@ -116,9 +116,11 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                         <span className="flex items-center gap-1">
                             <Clock className="h-4 w-4" /> {endedDuration(room.startedAt, room.endedAt)}
                         </span>
-                        <span className="flex items-center gap-1">
-                            <Users className="h-4 w-4" /> {room.peakParticipants || 0} peak
-                        </span>
+                        {room.format !== 'stream' && (
+                            <span className="flex items-center gap-1">
+                                <Users className="h-4 w-4" /> {room.peakParticipants || 0} peak
+                            </span>
+                        )}
                     </div>
                 </div>
             </div>

@@ -35,12 +35,12 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { createRoomAction } from '@/app/actions/live-actions';
-import { layoutRatio, type StreamLayout } from '@/components/rooms/stream-stage';
+import { layoutRatio, streamCameraConstraints, type StreamLayout } from '@/components/rooms/stream-stage';
 
 const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Monitor }[] = [
     { id: 'auto', label: 'Auto', hint: 'Matches how you hold your device', icon: Sparkles },
-    { id: 'vertical', label: 'Vertical', hint: 'Phone style (9:16)', icon: Smartphone },
-    { id: 'horizontal', label: 'Horizontal', hint: 'Widescreen (16:9)', icon: Monitor },
+    { id: 'vertical', label: 'Vertical', hint: 'Upright, phone style', icon: Smartphone },
+    { id: 'horizontal', label: 'Horizontal', hint: 'Widescreen', icon: Monitor },
 ];
 
 // Streaming Studio: check the camera and mic with a real preview, then go live.
@@ -133,6 +133,8 @@ function StudioPage() {
     const streamRef = useRef<MediaStream | null>(null);
     // False after leaving the page, so devices that finish starting late are released
     const aliveRef = useRef(true);
+    // Each camera request gets a number; a newer one (shape change, Try again) supersedes it
+    const requestRef = useRef(0);
 
     const stopStream = useCallback(() => {
         streamRef.current?.getTracks().forEach(t => t.stop());
@@ -141,6 +143,7 @@ function StudioPage() {
 
     // Ask for the camera and mic separately so one missing device doesn't block the other
     const startDevices = useCallback(async () => {
+        const request = ++requestRef.current;
         stopStream();
         setStream(null);
         setCameraState('checking');
@@ -152,10 +155,7 @@ function StudioPage() {
         }
         const tracks: MediaStreamTrack[] = [];
         try {
-            const upright = window.innerHeight > window.innerWidth;
-            const cam = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'user', width: { ideal: upright ? 720 : 1280 }, height: { ideal: upright ? 1280 : 720 } },
-            });
+            const cam = await navigator.mediaDevices.getUserMedia({ video: streamCameraConstraints(layout) });
             tracks.push(...cam.getVideoTracks());
             setCameraState('ready');
         } catch (err) {
@@ -168,14 +168,14 @@ function StudioPage() {
         } catch (err) {
             setMicState(describeMediaError(err));
         }
-        if (!aliveRef.current) {
+        if (!aliveRef.current || request !== requestRef.current) {
             tracks.forEach(t => t.stop());
             return;
         }
         const combined = new MediaStream(tracks);
         streamRef.current = combined;
         setStream(combined);
-    }, [stopStream]);
+    }, [stopStream, layout]);
 
     useEffect(() => {
         aliveRef.current = true;
@@ -430,7 +430,7 @@ function StudioPage() {
                                     ))}
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    Every viewer&apos;s phone, tablet or computer fits the stream to their screen.
+                                    Your full camera picture is always shown, never cropped or zoomed. Some cameras only send a wide picture; then the stream is wide. Every viewer&apos;s screen fits it.
                                 </p>
                             </div>
                         </CardContent>
