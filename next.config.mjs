@@ -1,6 +1,12 @@
+// Unique stamp per build. Installed apps compare it with /api/version to offer "Update".
+const APP_VERSION = new Date().toISOString();
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   /* config options here */
+  env: {
+    NEXT_PUBLIC_APP_VERSION: APP_VERSION,
+  },
   images: {
     remotePatterns: [
       {
