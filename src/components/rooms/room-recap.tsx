@@ -95,14 +95,14 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
         <div className="max-w-3xl mx-auto py-8 px-4">
             {/* Header */}
             <div className="flex items-start gap-3 mb-6">
-                <Link href="/rooms">
+                <Link href={room.format === 'stream' ? '/live' : '/rooms'}>
                     <Button variant="ghost" size="icon" className="shrink-0">
                         <ChevronLeft className="h-5 w-5" />
                     </Button>
                 </Link>
                 <div className="min-w-0">
                     <Badge variant="secondary" className="mb-1 gap-1">
-                        <Radio className="h-3 w-3" /> Ended
+                        <Radio className="h-3 w-3" /> {room.format === 'stream' ? 'Stream ended' : 'Ended'}
                     </Badge>
                     <h1 className="text-2xl font-bold truncate">{room.title}</h1>
                     <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-2">
@@ -122,6 +122,29 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                     </div>
                 </div>
             </div>
+
+            {/* Live Stream: how it went */}
+            {room.format === 'stream' && (
+                <section className="mb-8" data-testid="stream-recap">
+                    {room.endedReason === 'host_left' && (
+                        <p className="mb-3 text-sm text-muted-foreground">Ended automatically after the host disconnected.</p>
+                    )}
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[
+                            { label: 'Watched', value: (room.viewerIds ?? []).filter(id => id !== room.hostId).length, hint: 'people in total' },
+                            { label: 'Peak', value: room.peakViewers ?? 0, hint: 'watching at once' },
+                            { label: 'Reactions', value: room.reactionsCount ?? 0, hint: 'sent' },
+                            { label: 'Chat', value: messages.length, hint: messages.length === 1 ? 'message' : 'messages' },
+                        ].map(stat => (
+                            <div key={stat.label} className="rounded-xl border bg-card p-4 text-center">
+                                <p className="text-2xl font-bold">{stat.value}</p>
+                                <p className="text-sm font-medium">{stat.label}</p>
+                                <p className="text-xs text-muted-foreground">{stat.hint}</p>
+                            </div>
+                        ))}
+                    </div>
+                </section>
+            )}
 
             {/* Recommendations */}
             <section className="mb-8">

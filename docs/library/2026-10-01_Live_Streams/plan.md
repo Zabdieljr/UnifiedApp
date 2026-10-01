@@ -41,3 +41,21 @@ Verified both orders (host offers / host answers) with a debug run, then the per
 Two more bugs fixed on the way: Go Live failed because `createRoomAction` sent `undefined`
 (empty description, no room category) to Firestore. Description is now stored as text and
 undefined fields are dropped.
+
+## Round 2 (owner feedback after first live test, 2026-10-01)
+Owner: no End button for the host; leaving didn't end the stream; on the phone the red Leave
+button was hidden under the chat button; wants a simple recap, TikTok-style tap hearts, and a
+vertical picture that fits phones/tablets. Owner pre-approved the merge.
+
+| Fix | Where |
+|---|---|
+| **End stream** button on the stage + the controls bar ("End stream"), with a confirm dialog → `endRoomAction` → recap | `stream-stage.tsx`, room page |
+| **Auto-end:** host page heartbeat every 20 s (`streamHeartbeatAction`); viewers check every 30 s (`endStreamIfHostGoneAction`), and the server ends it after 90 s without a heartbeat (`endedReason: 'host_left'`). The Live Streams list hides such streams | `live-actions.ts`, room page |
+| **Controls bar off-screen:** it was centered with `-translate-x-1/2`, which framer-motion's inline transform overrides, so it started at mid-screen and ran off the right edge on phones. Now centered with flex and wraps to two rows | `room-controls.tsx` |
+| Tab bar and support button hidden inside rooms (`isImmersiveRoute`) | `lib/immersive-route.ts`, `mobile-tab-bar.tsx`, `floating-support-menu.tsx` |
+| **Recap** for streams: watched (unique `viewerIds`), peak (`peakViewers`), reactions, chat | `room-recap.tsx`, `joinRoomAction` |
+| **Tap hearts:** taps batched into one `sendReactionAction(…, count)` per second; every screen floats hearts when the shared `reactionsCount` rises | `stream-stage.tsx` |
+| **Screen shape:** Studio picker Auto / Vertical / Horizontal (`streamLayout`). The camera is requested in that shape (Chrome crops a webcam); the stage takes the shape and fits any screen (tall streams fill a phone's height) | studio, `stream-stage.tsx`, room page |
+
+Not covered by E2E: the 90-second auto-end (would need a 2-minute wait); the logic is a
+server-side time comparison.

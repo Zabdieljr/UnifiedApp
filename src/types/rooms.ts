@@ -89,6 +89,16 @@ export interface LiveRoom {
     format?: 'room' | 'stream';
     /** Live Stream category id (see STREAM_CATEGORIES in types/live) */
     streamCategory?: string;
+    /** Live Stream picture shape: 'auto' follows the host's camera, or vertical / horizontal */
+    streamLayout?: 'auto' | 'vertical' | 'horizontal';
+    /** Everyone who joined (unique), for the stream recap */
+    viewerIds?: string[];
+    /** Most viewers watching at the same time */
+    peakViewers?: number;
+    /** Why it ended, e.g. 'host_left' when the host disconnected */
+    endedReason?: string;
+    /** Last heartbeat from the stream host's page */
+    hostLastSeenAt?: Date;
 }
 
 // ============================================
@@ -230,6 +240,7 @@ export interface CreateRoomData {
     /** 'stream' creates a Live Stream (see LiveRoom.format) */
     format?: 'room' | 'stream';
     streamCategory?: string;
+    streamLayout?: 'auto' | 'vertical' | 'horizontal';
 }
 
 // ============================================
