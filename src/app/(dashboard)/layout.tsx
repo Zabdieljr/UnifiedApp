@@ -44,6 +44,9 @@ import { CartProvider } from '@/lib/shop/cart-context';
 import { FavoritesProvider } from '@/lib/shop/favorites-context';
 import { ConsentGate } from '@/components/legal/consent-gate';
 import { PermissionGate } from '@/components/auth/permission-gate';
+import { MobileTabBar } from '@/components/mobile/mobile-tab-bar';
+import { AppBadgeSync } from '@/components/pwa/app-badge-sync';
+import { BrandLogo } from '@/components/icons';
 
 
 function DashboardMain({ children }: { children: React.ReactNode }) {
@@ -167,10 +170,20 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                     </SidebarContent>
                 </Sidebar>
             )}
-            <SidebarInset>
-                <header className="flex h-14 items-center gap-4 border-b bg-card px-4 lg:h-[60px] lg:px-6">
-                    {!isPending && <SidebarTrigger className="md:hidden" />}
-                    <div className="w-full flex-1">
+            {/* min-w-0: let the content column shrink to the screen (large system fonts on phones
+                otherwise push the whole page sideways) */}
+            <SidebarInset className="min-w-0">
+                {/* Phones: sticky app header with the brand (navigation lives in the bottom tab bar).
+                    Safe-area padding keeps it clear of the notch when installed full-screen. */}
+                <header
+                    className="sticky top-0 z-30 flex items-center gap-4 border-b bg-card/90 px-4 backdrop-blur-xl md:static md:bg-card md:backdrop-blur-none lg:px-6"
+                    style={{ paddingTop: 'env(safe-area-inset-top)', minHeight: 'calc(3.5rem + env(safe-area-inset-top))' }}
+                >
+                    {isPending && <SidebarTrigger className="md:hidden" />}
+                    <div className="min-w-0 flex-1 md:hidden">
+                        <BrandLogo />
+                    </div>
+                    <div className="hidden w-full min-w-0 flex-1 md:block">
                         {!isPending && (
                             <form>
                                 <div className="relative" data-tour="search">
@@ -178,7 +191,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                                     <Input
                                         type="search"
                                         placeholder="Search..."
-                                        className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
+                                        className="w-full min-w-0 appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
                                     />
                                 </div>
                             </form>
@@ -247,7 +260,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </header>
-                <main className="flex-1 p-4 sm:p-6 bg-background">
+                <main className="min-w-0 flex-1 p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6 bg-background">
                     {isPending ? (
                         <PendingApprovalPage userName={user?.displayName} />
                     ) : (
@@ -259,6 +272,8 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                     )}
                 </main>
                 {!isPending && user && <FloatingChat />}
+                {!isPending && <MobileTabBar />}
+                {!isPending && <AppBadgeSync userId={user?.uid} />}
             </SidebarInset>
         </SidebarProvider>
     );

@@ -190,6 +190,7 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
             animate={{ opacity: 1, y: 0 }}
             whileHover={{ y: -4 }}
             transition={{ duration: 0.3 }}
+            className="min-w-0"
         >
             <Card className={cn(
                 "overflow-hidden transition-all duration-300",
@@ -202,7 +203,7 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                     <div className="flex items-start justify-between mb-4">
                         <div className="flex-1 min-w-0">
                             {/* Category & Status */}
-                            <div className="flex items-center gap-2 mb-2">
+                            <div className="flex flex-wrap items-center gap-2 mb-2">
                                 {category && (
                                     <Badge
                                         variant="secondary"
@@ -227,19 +228,19 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                             </div>
 
                             {/* Title */}
-                            <h3 className="font-semibold text-lg leading-tight line-clamp-2 mb-1">
+                            <h3 className="font-semibold text-lg leading-tight line-clamp-2 mb-1 break-words">
                                 {room.title}
                             </h3>
 
                             {/* Host info */}
-                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
                                 <Avatar className="h-5 w-5">
                                     <AvatarImage src={room.hostPhotoURL} />
                                     <AvatarFallback className="text-xs bg-primary/20">
                                         {room.hostName.charAt(0)}
                                     </AvatarFallback>
                                 </Avatar>
-                                <span>{room.hostName}</span>
+                                <span className="truncate">{room.hostName}</span>
                                 {isLive && room.startedAt && (
                                     <>
                                         <span>•</span>
@@ -294,7 +295,7 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                     )}
 
                     {/* Footer */}
-                    <div className="flex items-center justify-between pt-3 border-t border-border/50">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-border/50">
                         <div className="flex items-center gap-4 text-sm text-muted-foreground">
                             <div className="flex items-center gap-1">
                                 <Users className="h-4 w-4" />

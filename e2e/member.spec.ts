@@ -84,5 +84,5 @@ test('member can open the Career Advisor chat', async ({ page }) => {
   await acceptConsents(page)
   await expect(page.getByRole('heading', { name: 'Career Advisor' })).toBeVisible({ timeout: 60_000 })
   // Either the question counter (advisor on) or the offline notice (advisor off)
-  await expect(page.getByTestId('agent-chat-remaining').or(page.getByText('The advisor is offline right now'))).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByTestId('agent-chat-remaining').or(page.getByText('The advisor is offline right now')).first()).toBeVisible({ timeout: 60_000 })
 })

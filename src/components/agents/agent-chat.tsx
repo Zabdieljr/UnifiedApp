@@ -74,8 +74,8 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
 
     return (
         <div className="flex h-full min-h-[480px] flex-col">
-            <div className="flex items-center justify-between gap-3 border-b pb-3">
-                <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b pb-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                     <div className="flex h-11 w-11 items-center justify-center rounded-full text-xl" style={{ backgroundColor: `${agent.color}22` }}>
                         {agent.emoji}
                     </div>
@@ -86,7 +86,7 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
                     <Badge variant="outline" className="gap-1"><Sparkles className="h-3 w-3" />AI Agent</Badge>
                 </div>
                 {status && (
-                    <div className="text-right text-xs text-muted-foreground" data-testid="agent-chat-remaining">
+                    <div className="text-left text-xs text-muted-foreground sm:text-right" data-testid="agent-chat-remaining">
                         <p><span className="font-medium text-foreground">{status.remainingToday}</span> of {status.maxToday} questions left today</p>
                         <p>{status.remainingWeek} of {status.maxWeek} this week</p>
                     </div>
