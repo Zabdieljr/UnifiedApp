@@ -10,8 +10,11 @@
  *  - Speakers connect to ALL other participants (send media to everyone).
  *  - Listeners connect to SPEAKERS only (receive, no mic/cam).
  *  - Each connection PRE-NEGOTIATES an audio AND a video transceiver
- *    (sendrecv) at creation, so a mic/camera/screen track can be attached or
- *    removed later with `sender.replaceTrack()` WITHOUT a renegotiation cycle.
+ *    (sendrecv), so a mic/camera/screen track can be attached or removed later
+ *    with `sender.replaceTrack()` WITHOUT a renegotiation cycle. The offerer
+ *    creates them; the answerer uses the ones the offer creates (transceivers
+ *    added before applying a remote offer are never matched to its m-lines, so
+ *    the answerer's media would silently go nowhere).
  *  - For each pair (A, B), the smaller UID offers; the other answers.
  *  - Signaling: Firestore `rooms/{roomId}/webrtc_signals/{sortedPairKey}`.
  *  - ICE candidates are buffered until setRemoteDescription completes.
@@ -69,6 +72,23 @@ function buildIceConfig(): RTCConfiguration {
 }
 
 const ICE_CONFIG: RTCConfiguration = buildIceConfig();
+
+/** Max outgoing video bitrate per peer (bits/s) */
+const VIDEO_MAX_BITRATE = 600_000;
+
+/**
+ * Cap outgoing video: in a mesh the sender uploads one copy per peer, so ~600 kbps lets a
+ * host reach ~15-20 viewers on a home connection. Best effort (older browsers ignore it).
+ */
+function capVideoBitrate(sender: RTCRtpSender | undefined) {
+    if (!sender) return;
+    try {
+        const params = sender.getParameters();
+        if (!params.encodings?.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = VIDEO_MAX_BITRATE;
+        sender.setParameters(params).catch(() => {});
+    } catch { /* not supported */ }
+}
 
 export interface UseRoomMediaOptions {
     roomId: string;
@@ -296,24 +316,29 @@ export function useRoomMedia({
 
         const pc = new RTCPeerConnection(ICE_CONFIG);
         pcsRef.current.set(peerId, pc);
+        const amOfferer = userId < peerId;
 
-        // Pre-negotiate BOTH media lines so tracks can be added/removed later
-        // via replaceTrack without a renegotiation cycle.
-        const audioTransceiver = pc.addTransceiver('audio', { direction: 'sendrecv' });
-        const videoTransceiver = pc.addTransceiver('video', { direction: 'sendrecv' });
-        audioSendersRef.current.set(peerId, audioTransceiver.sender);
-        videoSendersRef.current.set(peerId, videoTransceiver.sender);
-
-        // Attach local mic if we're a speaker
-        if (isSpeakerRef.current) {
-            const stream = await acquireMic();
-            if (stream && stream.getAudioTracks().length > 0) {
-                audioTransceiver.sender.replaceTrack(stream.getAudioTracks()[0]).catch(() => {});
+        // Register this peer's audio/video senders and attach whatever we're sending now
+        // (mic if we're a speaker, camera/screen if on). Later changes use replaceTrack.
+        const attachLocalMedia = async (audioT: RTCRtpTransceiver, videoT: RTCRtpTransceiver) => {
+            audioSendersRef.current.set(peerId, audioT.sender);
+            videoSendersRef.current.set(peerId, videoT.sender);
+            if (isSpeakerRef.current) {
+                const stream = await acquireMic();
+                if (stream && stream.getAudioTracks().length > 0) {
+                    audioT.sender.replaceTrack(stream.getAudioTracks()[0]).catch(() => {});
+                }
             }
-        }
-        // Attach local video if we're currently sending one (camera/screen)
-        if (localVideoTrackRef.current) {
-            videoTransceiver.sender.replaceTrack(localVideoTrackRef.current).catch(() => {});
+            if (localVideoTrackRef.current) {
+                videoT.sender.replaceTrack(localVideoTrackRef.current).catch(() => {});
+            }
+        };
+
+        // Offerer: pre-negotiate BOTH media lines. (The answerer attaches in the offer handler.)
+        if (amOfferer) {
+            const audioT = pc.addTransceiver('audio', { direction: 'sendrecv' });
+            const videoT = pc.addTransceiver('video', { direction: 'sendrecv' });
+            await attachLocalMedia(audioT, videoT);
         }
 
         // Receive remote media
@@ -342,7 +367,6 @@ export function useRoomMedia({
 
         const key = pairKey(userId, peerId);
         const signalRef = doc(firestore, 'rooms', roomId, 'webrtc_signals', key);
-        const amOfferer = userId < peerId;
 
         if (amOfferer) {
             pc.onicecandidate = async (e) => {
@@ -354,6 +378,7 @@ export function useRoomMedia({
             try {
                 const offer = await pc.createOffer();
                 await pc.setLocalDescription(offer);
+                capVideoBitrate(videoSendersRef.current.get(peerId));
                 await setDoc(signalRef, { offer: { type: offer.type, sdp: offer.sdp } }, { merge: true });
             } catch (e) {
                 console.error('[RoomMedia] createOffer failed:', e);
@@ -396,8 +421,18 @@ export function useRoomMedia({
                     try {
                         await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
                         await flushPendingCandidates(pc, peerId);
+                        // Send on the transceivers the offer created
+                        const transceivers = pc.getTransceivers();
+                        const audioT = transceivers.find(t => t.receiver.track.kind === 'audio');
+                        const videoT = transceivers.find(t => t.receiver.track.kind === 'video');
+                        if (audioT && videoT) {
+                            audioT.direction = 'sendrecv';
+                            videoT.direction = 'sendrecv';
+                            await attachLocalMedia(audioT, videoT);
+                        }
                         const answer = await pc.createAnswer();
                         await pc.setLocalDescription(answer);
+                        if (videoT) capVideoBitrate(videoT.sender);
                         await setDoc(signalRef, { answer: { type: answer.type, sdp: answer.sdp } }, { merge: true });
                     } catch (e) {
                         console.error('[RoomMedia] createAnswer failed:', e);

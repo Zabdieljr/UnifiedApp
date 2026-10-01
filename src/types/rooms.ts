@@ -85,6 +85,10 @@ export interface LiveRoom {
     stage?: RoomStage;
     // Studio branding (accent color, logo) set by the host/moderators
     branding?: RoomBranding;
+    /** 'stream' = a Live Stream: the host broadcasts camera/screen to viewers. Absent = a regular room. */
+    format?: 'room' | 'stream';
+    /** Live Stream category id (see STREAM_CATEGORIES in types/live) */
+    streamCategory?: string;
 }
 
 // ============================================
@@ -223,6 +227,9 @@ export interface CreateRoomData {
     maxParticipants?: number; // Default: 20, max: 20
     tags: string[];
     allowRecording: boolean;
+    /** 'stream' creates a Live Stream (see LiveRoom.format) */
+    format?: 'room' | 'stream';
+    streamCategory?: string;
 }
 
 // ============================================
