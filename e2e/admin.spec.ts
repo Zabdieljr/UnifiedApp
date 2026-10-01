@@ -47,7 +47,7 @@ test('admin sees the user list including the test member', async ({ page }) => {
   await expect(page.getByText('e2e-member@beza-e2e.test')).toBeVisible({ timeout: 60_000 })
 })
 
-// AI Agents dashboard: every agent has a card with an on/off switch and "Run now".
+// AI Agents dashboard: every agent has a card with a "Run now" switch and button; the advisor also has a member-chat switch.
 // (Agents are not run here: runs use the paid AI model and post to the live community.)
 test('admin sees the AI agents dashboard', async ({ page }) => {
   test.setTimeout(180_000)
@@ -57,7 +57,8 @@ test('admin sees the AI agents dashboard', async ({ page }) => {
   for (const id of ['community', 'liveroom', 'recruiting', 'academy', 'tester']) {
     const card = page.getByTestId(`agent-card-${id}`)
     await expect(card).toBeVisible({ timeout: 60_000 })
-    await expect(card.getByRole('switch')).toBeVisible()
+    await expect(card.getByRole('switch', { name: /Run now for/ })).toBeVisible()
     await expect(card.getByRole('button', { name: /Run now/ })).toBeVisible()
   }
+  await expect(page.getByTestId('agent-card-recruiting').getByRole('switch', { name: /Member chat with/ })).toBeVisible()
 })

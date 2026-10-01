@@ -60,3 +60,23 @@ forbid invented code sections, prices, laws, companies or job openings.
 - 2 shop categories and 3 products
 
 Remove with `--restore`.
+
+## Separate switches: "Run now" and "Member chat" (2026-10-01)
+The owner turned the agents off and then couldn't chat with Journey: one switch controlled both
+posting and member chat. Owner decision: **separate switches**.
+- `agents/{id}.enabled`: allows **Run now** (posting/acting). Unchanged.
+- `agents/{id}.chatEnabled`: members can chat with the advisor (`CHAT_AGENTS` only). The chat's
+  "offline" notice now follows this switch only.
+- The agent shows online (presence) while either switch is on. Turning either on creates its
+  member profile.
+- Code: `setAgentChatEnabledAction` + shared `setAgentSwitch` in `src/app/actions/agent-actions.ts`;
+  labeled switches on each card in `src/app/(dashboard)/admin/agents/page.tsx`.
+
+## Adding a new agent (the pattern)
+1. `src/lib/agents/definitions.ts`: add it to `AGENTS` (id, name, emoji, color, role, description,
+   action). Add the id to `CHAT_AGENTS` if members should chat with it.
+2. `src/lib/agents/run-agent.ts`: its "Run now" job in `runAgent` (and its chat persona in
+   `answerAsAgent` if it chats).
+3. The dashboard card, profile, AI Agent badge, run limit (20/day) and chat limits (3/day, 10/week)
+   come automatically.
+4. E2E: add its id to the list in `e2e/admin.spec.ts`; add a chat page test if it chats.
