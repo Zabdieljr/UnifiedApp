@@ -452,8 +452,9 @@ export default function RoomsLobbyPage() {
                         />
                     </div>
 
-                    <Tabs value={activeTab} onValueChange={setActiveTab}>
-                        <TabsList className="h-11">
+                    {/* On phones the filter row scrolls on its own instead of widening the page */}
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                        <TabsList className="h-11 w-max">
                             <TabsTrigger value="all" className="gap-2">
                                 <Sparkles className="h-4 w-4" />
                                 All
@@ -503,7 +504,7 @@ export default function RoomsLobbyPage() {
                             );
                         }
                         return (
-                            <div className="grid gap-4 md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 {past.map(room => (
                                     <button
                                         key={room.id}
@@ -532,7 +533,7 @@ export default function RoomsLobbyPage() {
                         })()}
                     </div>
                 ) : isLoading ? (
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                         {Array.from({ length: 4 }).map((_, i) => (
                             <Skeleton key={i} className="h-[280px] rounded-xl" />
                         ))}
@@ -562,7 +563,7 @@ export default function RoomsLobbyPage() {
                         </CardContent>
                     </Card>
                 ) : (
-                    <div className="grid gap-6 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                         <AnimatePresence mode="popLayout">
                             {filteredRooms.map((room) => (
                                 <RoomCard

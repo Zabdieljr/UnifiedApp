@@ -250,7 +250,7 @@ export function FloatingSupportMenu() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 50, scale: 0.9 }}
                         transition={{ duration: 0.2 }}
-                        className="fixed bottom-24 right-4 z-50 w-[calc(100vw-2rem)] h-[calc(100vh-8rem)] sm:w-[700px] sm:h-[600px] bg-card/95 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+                        className="fixed bottom-[calc(10rem+env(safe-area-inset-bottom))] md:bottom-24 right-4 z-50 w-[calc(100vw-2rem)] h-[calc(100dvh-14rem)] md:h-[calc(100vh-8rem)] sm:w-[700px] sm:h-[600px] bg-card/95 backdrop-blur-xl border border-white/20 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
                     >
                         <ChatWidget onClose={closeChat} />
                     </motion.div>
@@ -262,7 +262,7 @@ export function FloatingSupportMenu() {
 
             {/* Floating Support Menu */}
             <div
-                className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3"
+                className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4 right-4 z-50 flex flex-col items-end gap-3"
                 data-tour="support-menu"
             >
                 {/* Menu Items */}

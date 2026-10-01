@@ -158,6 +158,21 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Safety net: nothing may scroll the page sideways on phones */
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Installed app (home-screen PWA): feel native */
+  @media (display-mode: standalone) {
+    body {
+      overscroll-behavior-x: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    input, textarea, [contenteditable="true"], p, h1, h2, h3, li {
+      -webkit-user-select: text;
+      user-select: text;
+    }
   }
 }
 

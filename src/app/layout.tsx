@@ -1,31 +1,38 @@
 
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase';
 import { ThemeProvider } from '@/components/theme-provider';
 import { BrandProvider } from '@/context/brand-context';
 import { FontLoader } from '@/components/branding/font-loader';
+import { PwaProvider } from '@/components/pwa/pwa-provider';
+import { getBrandBasics } from '@/lib/brand/server-brand';
 
 // Title and description follow the brand (Branding settings), so every white-label brand shows
 // its own name in the browser tab and in link previews.
 export async function generateMetadata(): Promise<Metadata> {
-  const fallback: Metadata = {
-    title: 'Community',
-    description: 'Community, live events, learning and more in one app',
+  const brand = await getBrandBasics();
+  return {
+    title: brand.name,
+    description: brand.tagline,
+    applicationName: brand.name,
+    // Installed app on iPhone/iPad (Add to Home Screen): full screen, brand icon and title
+    appleWebApp: { capable: true, title: brand.name, statusBarStyle: 'default' },
+    icons: { apple: '/app-icon/180' },
+    formatDetection: { telephone: false },
   };
-  try {
-    const { adminDb } = await import('@/firebase/admin');
-    const identity = (await adminDb.doc('settings/brand').get()).data()?.identity;
-    if (!identity?.name) return fallback;
-    return {
-      title: identity.name,
-      description: identity.tagline || fallback.description,
-      ...(identity.faviconUrl ? { icons: { icon: identity.faviconUrl } } : {}),
-    };
-  } catch {
-    return fallback;
-  }
+}
+
+// Phones: fit the screen edge to edge (notch-aware) and color the status bar with the brand
+export async function generateViewport(): Promise<Viewport> {
+  const brand = await getBrandBasics();
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    viewportFit: 'cover',
+    themeColor: brand.primary,
+  };
 }
 
 export default function RootLayout({
@@ -50,6 +57,7 @@ export default function RootLayout({
           <FirebaseClientProvider>
             <BrandProvider>
               <FontLoader />
+              <PwaProvider />
               {children}
             </BrandProvider>
           </FirebaseClientProvider>
