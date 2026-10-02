@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { isImmersiveRoute } from '@/lib/immersive-route';
+import { useTranslations } from 'next-intl';
 import { Users2, Radio, GraduationCap, Bot, Menu, type LucideIcon } from 'lucide-react';
 import { useSidebar } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -32,6 +33,7 @@ function haptic() {
 export function MobileTabBar() {
     const pathname = usePathname();
     const { setOpenMobile, openMobile } = useSidebar();
+    const t = useTranslations('tabs');
 
     const isActive = (tab: Tab) =>
         !!tab.match?.some(p => pathname === p || pathname.startsWith(p + '/'));
@@ -41,7 +43,7 @@ export function MobileTabBar() {
 
     return (
         <nav
-            aria-label="Main"
+            aria-label={t('main')}
             data-testid="mobile-tab-bar"
             className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/85 backdrop-blur-xl supports-[backdrop-filter]:bg-card/70 md:hidden"
             style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
@@ -58,7 +60,7 @@ export function MobileTabBar() {
                                 <tab.icon className="h-5 w-5" strokeWidth={active ? 2.4 : 2} />
                             </span>
                             <span className={cn('max-w-full truncate text-[11px] leading-tight', active ? 'font-semibold text-primary' : 'text-muted-foreground')}>
-                                {tab.label}
+                                {t(tab.label.toLowerCase() as 'community' | 'live' | 'academy' | 'advisor' | 'menu')}
                             </span>
                         </span>
                     );

@@ -279,8 +279,13 @@ export async function answerAsAgent(
     id: AgentId,
     question: string,
     history: { role: 'user' | 'agent'; text: string }[],
+    /** The member's app language (they may still write in the other one) */
+    language: 'en' | 'es' = 'en',
 ): Promise<string> {
     const agent = definition(id);
+    const languageRule = language === 'es'
+        ? `Reply in the same language as the member's latest message; if unclear, use neutral Latin American Spanish (use "tú").`
+        : `Reply in the same language as the member's latest message (English if unclear).`;
     const { brand, audience } = await context();
     const transcript = history
         .map(h => `${h.role === 'user' ? 'Member' : agent.name}: ${h.text}`)
@@ -289,7 +294,8 @@ export async function answerAsAgent(
         system: `You are ${agent.name}, the ${agent.role} of ${brand}, an online community for ${audience}. You are an AI career advisor, not a human; say so if asked.
 Help with careers in the trade: apprenticeships, licensing steps, certifications, resumes, interviews, pay negotiation, finding work and growing a contracting business.
 Answer in at most ${CHAT_LIMITS.answerMaxWords} words, friendly and practical. Never invent job openings, companies, laws, code sections or exact pay figures; for state-specific licensing rules, tell them to confirm with their state licensing board.
-If the question is not about careers or the community, politely say you can only help with career questions.`,
+If the question is not about careers or the community, politely say you can only help with career questions.
+${languageRule}`,
         prompt: `${transcript ? `Conversation so far:\n${transcript}\n\n` : ''}Member: ${question}\n${agent.name}:`,
         config: { maxOutputTokens: 400 },
     });

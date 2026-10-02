@@ -46,6 +46,8 @@ import { ConsentGate } from '@/components/legal/consent-gate';
 import { PermissionGate } from '@/components/auth/permission-gate';
 import { MobileTabBar } from '@/components/mobile/mobile-tab-bar';
 import { AppBadgeSync } from '@/components/pwa/app-badge-sync';
+import { LocaleSync } from '@/components/i18n/locale-sync';
+import { useTranslations } from 'next-intl';
 import { BrandLogo } from '@/components/icons';
 
 
@@ -56,6 +58,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
     const { auth } = useFirebase();
     const rtdb = useRTDB();
     const { user, isUserLoading } = useUser();
+    const tHeader = useTranslations('header');
     const { userRole, isRoleLoading } = useRole();
     const { cartItems } = useCart();
     const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -190,7 +193,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                                     <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         type="search"
-                                        placeholder="Search..."
+                                        placeholder={tHeader('search')}
                                         className="w-full min-w-0 appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
                                     />
                                 </div>
@@ -274,6 +277,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                 {!isPending && user && <FloatingChat />}
                 {!isPending && <MobileTabBar />}
                 {!isPending && <AppBadgeSync userId={user?.uid} />}
+                {!isPending && <LocaleSync userId={user?.uid} />}
             </SidebarInset>
         </SidebarProvider>
     );

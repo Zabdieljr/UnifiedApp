@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { RefreshCw, Sparkles, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBrand } from '@/context/brand-context';
+import { useTranslations } from 'next-intl';
 
 // "New version ready" notice for open tabs and installed apps (Android, iOS, desktop).
 // Every build has a unique stamp (next.config.mjs). When the server's stamp differs from the one
@@ -17,7 +18,8 @@ const OUTDATED_ERROR = /UnrecognizedActionError|Server Action .* was not found o
 
 export function UpdateNotice() {
     const { brand } = useBrand();
-    const appName = brand?.identity?.name || 'the app';
+    const t = useTranslations('pwa');
+    const appName = brand?.identity?.name || t('theApp');
     const [newVersion, setNewVersion] = useState<string | null>(null);
     const [dismissed, setDismissed] = useState<string | null>(null);
     const [updating, setUpdating] = useState(false);
@@ -81,13 +83,13 @@ export function UpdateNotice() {
                     <Sparkles className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1 text-sm">
-                    <p className="font-semibold">A new version of {appName} is ready</p>
-                    <p className="text-muted-foreground">Update to get the latest improvements.</p>
+                    <p className="font-semibold">{t('updateTitle', { app: appName })}</p>
+                    <p className="text-muted-foreground">{t('updateBody')}</p>
                 </div>
                 <Button size="sm" className="gap-1.5" onClick={update} disabled={updating}>
-                    <RefreshCw className={updating ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> Update
+                    <RefreshCw className={updating ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('updateButton')}
                 </Button>
-                <button type="button" onClick={() => setDismissed(newVersion)} aria-label="Later" className="rounded-full p-1 text-muted-foreground hover:bg-muted">
+                <button type="button" onClick={() => setDismissed(newVersion)} aria-label={t('later')} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
                     <X className="h-4 w-4" />
                 </button>
             </div>
