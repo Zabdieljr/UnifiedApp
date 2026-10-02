@@ -29,7 +29,8 @@ import { JoinRequestsPopover } from '@/components/rooms/join-requests-popover';
 import { RoomPollsPanel } from '@/components/rooms/room-polls-panel';
 import { CreatePollDialog } from '@/components/rooms/create-poll-dialog';
 import { RoomStage } from '@/components/rooms/room-stage';
-import { StreamStage, streamCameraConstraints } from '@/components/rooms/stream-stage';
+import { StreamStage } from '@/components/rooms/stream-stage';
+import { openStreamCamera } from '@/lib/media/stream-camera';
 import { RoomWhiteboard } from '@/components/rooms/room-whiteboard';
 import { PresentControl } from '@/components/rooms/present-control';
 import { RoomRecommendationsPanel } from '@/components/rooms/room-recommendations-panel';
@@ -1017,7 +1018,9 @@ export default function RoomPage() {
         let media: MediaStream;
         try {
             // Streams ask for the chosen shape; regular rooms keep the browser default
-            media = await navigator.mediaDevices.getUserMedia({ video: streamLayout ? streamCameraConstraints(streamLayout) : true, audio: false });
+            media = streamLayout
+                ? await openStreamCamera(streamLayout)
+                : await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         } catch {
             toast({ title: 'Camera unavailable', description: 'Allow camera access to turn on video.', variant: 'destructive' });
             return;

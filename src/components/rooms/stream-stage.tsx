@@ -7,7 +7,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-export type StreamLayout = 'auto' | 'vertical' | 'horizontal';
+import type { StreamLayout } from '@/lib/media/stream-camera';
+
+export type { StreamLayout };
 
 /**
  * Width / height of the picture frame. The frame always takes the camera's real shape, so the
@@ -19,17 +21,6 @@ export function layoutRatio(layout: StreamLayout | undefined, videoRatio: number
     if (videoRatio) return videoRatio;
     if (layout === 'vertical') return 3 / 4;
     return 16 / 9;
-}
-
-/**
- * Camera request for a stream layout: upright or wide, in the camera's native shapes (no
- * cropping, so the full field of view). 'auto' follows how the device is held.
- */
-export function streamCameraConstraints(layout: StreamLayout): MediaTrackConstraints {
-    const upright = layout === 'vertical' || (layout === 'auto' && window.innerHeight > window.innerWidth);
-    return upright
-        ? { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 960 } }
-        : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
 }
 
 interface FloatingHeart {
