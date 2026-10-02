@@ -1,6 +1,7 @@
 'use client';
 
 import { RoomPoll } from '@/types/rooms';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -37,6 +38,7 @@ function PollCard({
     onClosePoll: (pollId: string) => void;
     onDeletePoll: (pollId: string) => void;
 }) {
+    const t = useTranslations('room.polls');
     const myChoice = poll.voters?.[currentUserId];
     const isClosed = poll.status === 'closed';
     const total = poll.totalVotes || 0;
@@ -57,11 +59,11 @@ function PollCard({
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                     <p className="font-medium text-sm leading-snug">{poll.question}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">by {poll.createdByName}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{t('by', { name: poll.createdByName })}</p>
                 </div>
                 {isClosed ? (
                     <Badge variant="secondary" className="gap-1 shrink-0">
-                        <Lock className="h-3 w-3" /> Closed
+                        <Lock className="h-3 w-3" /> {t('closed')}
                     </Badge>
                 ) : (
                     <Badge variant="secondary" className="bg-green-500/15 text-green-600 gap-1 shrink-0">
@@ -69,7 +71,7 @@ function PollCard({
                             <span className="animate-ping absolute h-full w-full rounded-full bg-green-400" />
                             <span className="relative rounded-full h-1.5 w-1.5 bg-green-500" />
                         </span>
-                        Live
+                        {t('live')}
                     </Badge>
                 )}
             </div>
@@ -120,8 +122,8 @@ function PollCard({
             <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
                     <Users className="h-3.5 w-3.5" />
-                    {total} {total === 1 ? 'vote' : 'votes'}
-                    {!isClosed && !myChoice && <span className="ml-1">· tap an option to vote</span>}
+                    {t('votes', { count: total })}
+                    {!isClosed && !myChoice && <span className="ml-1">{t('tapToVote')}</span>}
                 </span>
                 {canManage && (
                     <div className="flex items-center gap-1">
@@ -132,7 +134,7 @@ function PollCard({
                                 className="h-7 text-xs"
                                 onClick={() => onClosePoll(poll.id)}
                             >
-                                <Lock className="h-3 w-3 mr-1" /> Close
+                                <Lock className="h-3 w-3 mr-1" /> {t('close')}
                             </Button>
                         )}
                         <Button
@@ -159,6 +161,7 @@ export function RoomPollsPanel({
     onDeletePoll,
     onCreateClick,
 }: RoomPollsPanelProps) {
+    const t = useTranslations('room.polls');
     // Open polls first, newest within each group first
     const sorted = [...polls].sort((a, b) => {
         if (a.status !== b.status) return a.status === 'open' ? -1 : 1;
@@ -171,7 +174,7 @@ export function RoomPollsPanel({
                 <div className="p-4 border-b shrink-0">
                     <Button className="w-full gap-2" onClick={onCreateClick}>
                         <Plus className="h-4 w-4" />
-                        Create poll
+                        {t('create')}
                     </Button>
                 </div>
             )}
@@ -180,9 +183,9 @@ export function RoomPollsPanel({
                 {sorted.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground">
                         <BarChart3 className="h-12 w-12 mx-auto mb-3 opacity-40" />
-                        <p className="text-sm font-medium">No polls yet</p>
+                        <p className="text-sm font-medium">{t('none')}</p>
                         <p className="text-xs mt-1">
-                            {canManage ? 'Create one to gather the room’s opinion.' : 'The host hasn’t started a poll.'}
+                            {canManage ? t('createHint') : t('hostHasnt')}
                         </p>
                     </div>
                 ) : (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
@@ -64,6 +65,7 @@ function CategorySelector({
     selected: StreamCategory | null;
     onSelect: (category: StreamCategory) => void;
 }) {
+    const tcat = useTranslations('live.categories');
     return (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {STREAM_CATEGORIES.map((cat) => (
@@ -81,7 +83,7 @@ function CategorySelector({
                     )}
                 >
                     <div className="mb-2 text-2xl">{cat.icon}</div>
-                    <p className="text-sm font-medium">{cat.label}</p>
+                    <p className="text-sm font-medium">{tcat.has(cat.id) ? tcat(cat.id) : cat.label}</p>
                 </motion.button>
             ))}
         </div>
@@ -89,10 +91,11 @@ function CategorySelector({
 }
 
 // One device check row with a real status
-function DeviceCheck({ state, label, detail }: { state: DeviceState; label: string; detail?: string }) {
+function DeviceCheck({ id, state, label, detail }: { id: string; state: DeviceState; label: string; detail?: string }) {
+    const t = useTranslations('studio');
     const ok = state === 'ready';
     return (
-        <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3" data-testid={`device-${label.toLowerCase()}`} data-state={state}>
+        <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3" data-testid={`device-${id}`} data-state={state}>
             <div className={cn(
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
                 ok ? 'bg-green-500/20 text-green-600' : state === 'checking' ? 'bg-muted text-muted-foreground' : 'bg-amber-500/20 text-amber-600'
@@ -104,13 +107,16 @@ function DeviceCheck({ state, label, detail }: { state: DeviceState; label: stri
                 {detail && <p className="truncate text-xs text-muted-foreground">{detail}</p>}
             </div>
             <Badge variant={ok ? 'default' : 'secondary'} className="shrink-0 text-xs">
-                {state === 'checking' ? 'Checking' : ok ? 'Ready' : state === 'missing' ? 'Not found' : 'Blocked'}
+                {state === 'checking' ? t('checking') : ok ? t('ready') : state === 'missing' ? t('notFound') : t('blockedBadge')}
             </Badge>
         </div>
     );
 }
 
 function StudioPage() {
+    const t = useTranslations('studio');
+    const tl = useTranslations('studio.layouts');
+    const th = useTranslations('studio.layoutHints');
     const router = useRouter();
     const { toast } = useToast();
 
@@ -268,7 +274,7 @@ function StudioPage() {
                 streamCategory: category,
                 streamLayout: layout,
             });
-            if (!result.success || !result.roomId) throw new Error(result.error || 'Could not start the stream');
+            if (!result.success || !result.roomId) throw new Error(result.error || t('couldNotStart'));
             // Free the devices; the stream page turns them back on with the same choices
             aliveRef.current = false;
             stopStream();
@@ -276,7 +282,7 @@ function StudioPage() {
             const mic = micOn && micState === 'ready' ? 1 : 0;
             router.push(`/rooms/${result.roomId}?golive=1&cam=${cam}&mic=${mic}`);
         } catch (err) {
-            toast({ variant: 'destructive', title: 'Could not go live', description: err instanceof Error ? err.message : undefined });
+            toast({ variant: 'destructive', title: t('couldNotGoLive'), description: err instanceof Error ? err.message : undefined });
             setIsStarting(false);
         }
     };
@@ -290,15 +296,15 @@ function StudioPage() {
                 <Button variant="ghost" asChild>
                     <Link href="/live">
                         <ChevronLeft className="mr-2 h-4 w-4" />
-                        Back
+                        {t('back')}
                     </Link>
                 </Button>
                 <div className="min-w-0">
                     <h1 className="flex items-center gap-2 text-2xl font-bold">
                         <Radio className="h-6 w-6 text-red-500" />
-                        Streaming Studio
+                        {t('title')}
                     </h1>
-                    <p className="text-muted-foreground">Check your camera and mic, then go live</p>
+                    <p className="text-muted-foreground">{t('subtitle')}</p>
                 </div>
             </div>
 
@@ -307,7 +313,7 @@ function StudioPage() {
                 <div className="min-w-0 space-y-4 lg:col-span-2">
                     <Card>
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-lg">Preview</CardTitle>
+                            <CardTitle className="text-lg">{t('preview')}</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div
@@ -327,10 +333,10 @@ function StudioPage() {
                                     <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center text-white/70">
                                         {cameraState === 'checking' ? <Loader2 className="mb-3 h-10 w-10 animate-spin" /> : <VideoOff className="mb-3 h-12 w-12" />}
                                         <p>
-                                            {cameraState === 'checking' ? 'Starting your camera…'
-                                                : cameraState === 'blocked' ? 'Camera access is blocked'
-                                                : cameraState === 'missing' ? 'No camera found'
-                                                : 'Camera is off'}
+                                            {cameraState === 'checking' ? t('starting')
+                                                : cameraState === 'blocked' ? t('blocked')
+                                                : cameraState === 'missing' ? t('missing')
+                                                : t('cameraOff')}
                                         </p>
                                     </div>
                                 )}
@@ -353,7 +359,7 @@ function StudioPage() {
                                         onClick={() => setMicOn(v => !v)}
                                         disabled={micState !== 'ready'}
                                         className="h-12 w-12 rounded-full"
-                                        aria-label={micOn ? 'Mute microphone' : 'Unmute microphone'}
+                                        aria-label={micOn ? t('mute') : t('unmute')}
                                     >
                                         {micOn ? <Mic className="h-5 w-5" /> : <MicOff className="h-5 w-5" />}
                                     </Button>
@@ -363,14 +369,14 @@ function StudioPage() {
                                         onClick={() => setCameraOn(v => !v)}
                                         disabled={cameraState !== 'ready'}
                                         className="h-12 w-12 rounded-full"
-                                        aria-label={cameraOn ? 'Turn camera off' : 'Turn camera on'}
+                                        aria-label={cameraOn ? t('cameraOffBtn') : t('cameraOnBtn')}
                                     >
                                         {cameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
                                     </Button>
                                 </div>
                             </div>
                             <p className="mt-2 text-xs text-muted-foreground">
-                                Viewers see exactly this frame. You can share your screen once you&apos;re live.
+                                {t('frameNote')}
                             </p>
                         </CardContent>
                     </Card>
@@ -379,15 +385,15 @@ function StudioPage() {
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-lg">
                                 <Wand2 className="h-5 w-5 text-violet-500" />
-                                Stream Details
+                                {t('details')}
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-6">
                             <div className="space-y-2">
-                                <Label htmlFor="title">Stream Title *</Label>
+                                <Label htmlFor="title">{t('streamTitle')}</Label>
                                 <Input
                                     id="title"
-                                    placeholder="What are you streaming today?"
+                                    placeholder={t('titlePlaceholder')}
                                     value={title}
                                     maxLength={120}
                                     onChange={(e) => setTitle(e.target.value)}
@@ -395,10 +401,10 @@ function StudioPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label htmlFor="description">Description</Label>
+                                <Label htmlFor="description">{t('description')}</Label>
                                 <Textarea
                                     id="description"
-                                    placeholder="Tell viewers what to expect..."
+                                    placeholder={t('descriptionPlaceholder')}
                                     value={description}
                                     maxLength={500}
                                     onChange={(e) => setDescription(e.target.value)}
@@ -406,12 +412,12 @@ function StudioPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <Label>Category *</Label>
+                                <Label>{t('category')}</Label>
                                 <CategorySelector selected={category} onSelect={setCategory} />
                             </div>
                             <div className="space-y-2">
-                                <Label>Screen shape</Label>
-                                <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Screen shape">
+                                <Label>{t('shape')}</Label>
+                                <div className="grid grid-cols-3 gap-3" role="radiogroup" aria-label={t('shape')}>
                                     {LAYOUTS.map(l => (
                                         <button
                                             key={l.id}
@@ -425,13 +431,13 @@ function StudioPage() {
                                             )}
                                         >
                                             <l.icon className="mx-auto mb-1.5 h-5 w-5" />
-                                            <p className="text-sm font-medium">{l.label}</p>
-                                            <p className="text-[11px] leading-tight text-muted-foreground">{l.hint}</p>
+                                            <p className="text-sm font-medium">{tl(l.id)}</p>
+                                            <p className="text-[11px] leading-tight text-muted-foreground">{th(l.id)}</p>
                                         </button>
                                     ))}
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    Your full camera picture is always shown, never cropped or zoomed. Some cameras only send a wide picture; then the stream is wide. Every viewer&apos;s screen fits it.
+                                    {t('shapeNote')}
                                 </p>
                             </div>
                         </CardContent>
@@ -448,16 +454,16 @@ function StudioPage() {
                                 className="h-14 w-full gap-2 bg-gradient-to-r from-red-500 to-rose-600 text-lg hover:from-red-600 hover:to-rose-700"
                             >
                                 {isStarting ? (
-                                    <><Loader2 className="h-5 w-5 animate-spin" /> Going Live...</>
+                                    <><Loader2 className="h-5 w-5 animate-spin" /> {t('goingLive')}</>
                                 ) : (
-                                    <><Play className="h-5 w-5" /> Go Live</>
+                                    <><Play className="h-5 w-5" /> {t('goLive')}</>
                                 )}
                             </Button>
                             {!canGoLive && !isStarting && (
                                 <p className="mt-3 text-center text-sm text-muted-foreground">
-                                    {!devicesOk ? 'Allow your camera or microphone to go live'
-                                        : !online ? "You're offline"
-                                        : 'Add a title and category to go live'}
+                                    {!devicesOk ? t('allowDevices')
+                                        : !online ? t('offline')
+                                        : t('addTitle')}
                                 </p>
                             )}
                         </CardContent>
@@ -465,20 +471,20 @@ function StudioPage() {
 
                     <Card>
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-sm font-medium">Device Check</CardTitle>
+                            <CardTitle className="text-sm font-medium">{t('deviceCheck')}</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-2">
-                            <DeviceCheck state={cameraState} label="Camera" detail={stream?.getVideoTracks()[0]?.label} />
-                            <DeviceCheck state={micState} label="Microphone" detail={stream?.getAudioTracks()[0]?.label} />
-                            <DeviceCheck state={online ? 'ready' : 'blocked'} label="Connection" detail={online ? 'Online' : 'Offline'} />
+                            <DeviceCheck id="camera" state={cameraState} label={t('camera')} detail={stream?.getVideoTracks()[0]?.label} />
+                            <DeviceCheck id="microphone" state={micState} label={t('microphone')} detail={stream?.getAudioTracks()[0]?.label} />
+                            <DeviceCheck id="connection" state={online ? 'ready' : 'blocked'} label={t('connection')} detail={online ? t('online') : t('offlineShort')} />
                             {blockedHelp && (
                                 <p className="pt-1 text-xs text-muted-foreground">
-                                    Click the camera icon in the address bar (or your phone&apos;s site settings), allow the camera and microphone, then try again.
+                                    {t('blockedHelp')}
                                 </p>
                             )}
                             {cameraState !== 'checking' && (cameraState !== 'ready' || micState !== 'ready') && (
                                 <Button variant="outline" size="sm" className="w-full gap-2" onClick={startDevices}>
-                                    <RefreshCw className="h-4 w-4" /> Try again
+                                    <RefreshCw className="h-4 w-4" /> {t('tryAgain')}
                                 </Button>
                             )}
                         </CardContent>
@@ -488,13 +494,13 @@ function StudioPage() {
                         <CardHeader className="pb-2">
                             <CardTitle className="flex items-center gap-2 text-sm font-medium">
                                 <Users className="h-4 w-4" />
-                                How it works
+                                {t('howItWorks')}
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-2 text-sm text-muted-foreground">
-                            <p>Your stream appears under <span className="font-medium text-foreground">Live Streams</span> for the community.</p>
-                            <p>Viewers watch, chat and react, and can raise a hand to join you on mic.</p>
-                            <p className="flex items-start gap-1.5"><Wifi className="mt-0.5 h-4 w-4 shrink-0" /> Best for up to about 20 viewers. A wired or strong Wi-Fi connection helps.</p>
+                            <p>{t.rich('how1', { b: chunks => <span className="font-medium text-foreground">{chunks}</span> })}</p>
+                            <p>{t('how2')}</p>
+                            <p className="flex items-start gap-1.5"><Wifi className="mt-0.5 h-4 w-4 shrink-0" /> {t('how3')}</p>
                         </CardContent>
                     </Card>
                 </div>

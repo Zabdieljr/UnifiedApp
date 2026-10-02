@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ export function PresentControl({
     onStopSharing,
     onBeforeStart,
 }: PresentControlProps) {
+    const t = useTranslations('room.tools');
     const { toast } = useToast();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [uploading, setUploading] = useState(false);
@@ -52,14 +54,14 @@ export function PresentControl({
         if (!file) return;
 
         if (file.type !== 'application/pdf') {
-            toast({ title: 'PDF only', description: 'Please choose a PDF file.', variant: 'destructive' });
+            toast({ title: t('pdfOnly'), description: t('choosePdf'), variant: 'destructive' });
             return;
         }
         const sizeMB = file.size / (1024 * 1024);
         if (sizeMB > STAGE_PDF_MAX_SIZE_MB) {
             toast({
-                title: 'File too large',
-                description: `Maximum ${STAGE_PDF_MAX_SIZE_MB}MB.`,
+                title: t('tooLarge'),
+                description: t('maxSize', { mb: STAGE_PDF_MAX_SIZE_MB }),
                 variant: 'destructive',
             });
             return;
@@ -79,17 +81,17 @@ export function PresentControl({
 
             const result = await startPdfShareAction(roomId, await getIdTokenOrThrow(), url, file.name);
             if (!result.success) {
-                toast({ title: 'Could not present', description: result.error, variant: 'destructive' });
+                toast({ title: t('couldNotPresent'), description: result.error, variant: 'destructive' });
             } else {
-                toast({ title: 'Now presenting', description: file.name, duration: 2000 });
+                toast({ title: t('nowPresenting'), description: file.name, duration: 2000 });
             }
         } catch (err: any) {
             console.error('[PresentControl] Upload error:', err);
             toast({
-                title: 'Upload failed',
+                title: t('uploadFailed'),
                 description: err?.code === 'storage/unauthorized'
-                    ? 'Storage permission denied — deploy the updated storage.rules.'
-                    : `Could not upload the PDF${err?.code ? ` (${err.code})` : ''}.`,
+                    ? t('storageDenied')
+                    : t('couldNotUpload', { code: err?.code ? ` (${err.code})` : '' }),
                 variant: 'destructive',
             });
         } finally {
@@ -126,29 +128,29 @@ export function PresentControl({
                                 </Button>
                             </DropdownMenuTrigger>
                         </TooltipTrigger>
-                        <TooltipContent>Present</TooltipContent>
+                        <TooltipContent>{t('present')}</TooltipContent>
                     </Tooltip>
                 </TooltipProvider>
 
                 <DropdownMenuContent align="center" className="w-52">
                     <DropdownMenuLabel className="text-xs text-muted-foreground">
-                        Share with the room
+                        {t('shareWithRoom')}
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={onShareScreen}>
                         <ScreenShare className="h-4 w-4 mr-2" />
-                        Share screen
+                        {t('shareScreen')}
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={handlePickPdf}>
                         <FileText className="h-4 w-4 mr-2" />
-                        Share a PDF
+                        {t('sharePdf')}
                     </DropdownMenuItem>
                     {isPresenting && (
                         <>
                             <DropdownMenuSeparator />
                             <DropdownMenuItem onClick={onStopSharing} className="text-destructive focus:text-destructive">
                                 <X className="h-4 w-4 mr-2" />
-                                Stop sharing
+                                {t('stopSharing')}
                             </DropdownMenuItem>
                         </>
                     )}

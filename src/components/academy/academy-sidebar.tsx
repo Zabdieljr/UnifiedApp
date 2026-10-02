@@ -1,6 +1,7 @@
 'use client';
 
 import { Course, Module, Lesson } from '@/types/academy';
+import { useTranslations } from 'next-intl';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,7 @@ interface AcademySidebarProps {
 }
 
 export function AcademySidebar({ course, currentLessonId, completedLessonIds, onSelectLesson }: AcademySidebarProps) {
+    const t = useTranslations('academy');
     const getLessonIcon = (type: string) => {
         switch (type) {
             case 'video': return PlayCircle;
@@ -54,7 +56,7 @@ export function AcademySidebar({ course, currentLessonId, completedLessonIds, on
                         <AccordionItem key={module.id} value={module.id} className="border-b-border/30">
                             <AccordionTrigger className="px-4 py-3 hover:no-underline hover:bg-muted/30 transition-colors">
                                 <div className="flex flex-col items-start text-left">
-                                    <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Module {index + 1}</span>
+                                    <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">{t('module', { n: index + 1 })}</span>
                                     <span className="text-sm font-medium mt-0.5 line-clamp-1">{module.title}</span>
                                 </div>
                             </AccordionTrigger>

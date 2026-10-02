@@ -1,7 +1,8 @@
 
 'use client';
 
-import { useState, useEffect, ReactNode } from 'react';
+import { useState, useEffect, useMemo, ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,9 +32,15 @@ export function EditPostDialog({ post, children }: EditPostDialogProps) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const t = useTranslations('community.dialogs');
+  const tc = useTranslations('common');
+  // Same rules as formSchema, with messages in the member's language
+  const localizedSchema = useMemo(() => z.object({
+    content: z.string().min(1, t('emptyPost')).max(1000, t('tooLong')),
+  }), [t]);
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(localizedSchema),
     defaultValues: {
       content: post.content,
     },
@@ -48,7 +55,7 @@ export function EditPostDialog({ post, children }: EditPostDialogProps) {
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user) {
-      setError('You must be logged in to edit posts.');
+      setError(t('loginEdit'));
       return;
     }
     setIsSubmitting(true);
@@ -66,13 +73,13 @@ export function EditPostDialog({ post, children }: EditPostDialogProps) {
         setError(result.error);
       } else {
         toast({
-          title: 'Post Updated',
-          description: 'Your post has been successfully updated.',
+          title: t('updated'),
+          description: t('updatedBody'),
         });
         setIsOpen(false);
       }
     } catch (e: any) {
-      setError(e.message || 'An unexpected error occurred.');
+      setError(e.message || tc('unexpectedError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -83,14 +90,14 @@ export function EditPostDialog({ post, children }: EditPostDialogProps) {
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit Post</DialogTitle>
+          <DialogTitle>{t('editTitle')}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {error && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Error</AlertTitle>
+                <AlertTitle>{tc('error')}</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
@@ -99,7 +106,7 @@ export function EditPostDialog({ post, children }: EditPostDialogProps) {
               name="content"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Content</FormLabel>
+                  <FormLabel>{t('content')}</FormLabel>
                   <FormControl>
                     <Textarea {...field} rows={6} />
                   </FormControl>
@@ -109,11 +116,11 @@ export function EditPostDialog({ post, children }: EditPostDialogProps) {
             />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isSubmitting}>
-                Cancel
+                {tc('cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Changes
+                {tc('saveChanges')}
               </Button>
             </DialogFooter>
           </form>

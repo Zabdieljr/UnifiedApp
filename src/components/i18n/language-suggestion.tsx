@@ -41,10 +41,13 @@ export function LanguageSuggestion() {
     }, [locale]);
 
     const choose = async (target: 'es' | 'en') => {
+        // Close right away and remember the choice on this device; the server (profile, and the
+        // switch to Spanish) catches up in the background
+        setShow(false);
         setBusy(true);
+        document.cookie = `${LOCALE_COOKIE}=${target}; path=/; max-age=31536000; samesite=lax`;
         const token = user ? await getIdTokenOrThrow().catch(() => undefined) : undefined;
         await chooseLanguageAction(target, token).catch(() => {});
-        setShow(false);
         setBusy(false);
         if (target === 'es') router.refresh();
     };

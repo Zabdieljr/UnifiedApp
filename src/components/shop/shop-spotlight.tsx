@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -26,6 +27,8 @@ interface ShopSpotlightProps {
 }
 
 export function ShopSpotlight({ maxProducts = 5 }: ShopSpotlightProps) {
+    const t = useTranslations('spotlight');
+    const tc = useTranslations('common');
     const [activeIndex, setActiveIndex] = useState(0);
     const [isHovered, setIsHovered] = useState(false);
     const autoPlayRef = useRef<NodeJS.Timeout | null>(null);
@@ -94,15 +97,15 @@ export function ShopSpotlight({ maxProducts = 5 }: ShopSpotlightProps) {
                     </div>
                     <div>
                         <h2 className="font-bold text-lg flex items-center gap-2">
-                            Shop Spotlight
+                            {t('shop')}
                             <Sparkles className="w-4 h-4 text-yellow-500" />
                         </h2>
-                        <p className="text-xs text-muted-foreground">Featured products</p>
+                        <p className="text-xs text-muted-foreground">{t('shopTag')}</p>
                     </div>
                 </div>
                 <Link href="/shop">
                     <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground hover:text-emerald-600">
-                        View All
+                        {tc('viewAll')}
                         <ArrowRight className="w-4 h-4" />
                     </Button>
                 </Link>
@@ -139,12 +142,12 @@ export function ShopSpotlight({ maxProducts = 5 }: ShopSpotlightProps) {
                             <div className="absolute top-3 left-3 flex gap-2">
                                 {activeProduct.discountPrice && (
                                     <Badge className="bg-red-500 text-white border-0">
-                                        Sale
+                                        {t('sale')}
                                     </Badge>
                                 )}
                                 {activeProduct.featured && (
                                     <Badge variant="secondary" className="bg-black/50 backdrop-blur-sm text-white border-0">
-                                        Featured
+                                        {t('featured')}
                                     </Badge>
                                 )}
                             </div>
@@ -153,7 +156,7 @@ export function ShopSpotlight({ maxProducts = 5 }: ShopSpotlightProps) {
                             <div className="absolute bottom-3 left-3">
                                 <Badge className="bg-gradient-to-r from-emerald-500 to-teal-500 text-white border-0 gap-1">
                                     <Flame className="w-3 h-3" />
-                                    Hot
+                                    {t('hot')}
                                 </Badge>
                             </div>
                         </Link>
@@ -197,7 +200,7 @@ export function ShopSpotlight({ maxProducts = 5 }: ShopSpotlightProps) {
                                 {activeProduct.stockQuantity !== undefined && (
                                     <div className="flex items-center gap-1">
                                         <Tag className="w-4 h-4" />
-                                        <span>{activeProduct.stockQuantity > 10 ? 'In Stock' : `Only ${activeProduct.stockQuantity} left`}</span>
+                                        <span>{activeProduct.stockQuantity > 10 ? t('inStock') : t('onlyLeft', { count: activeProduct.stockQuantity })}</span>
                                     </div>
                                 )}
                             </div>
@@ -207,7 +210,7 @@ export function ShopSpotlight({ maxProducts = 5 }: ShopSpotlightProps) {
                                 <Link href={`/shop/products/${activeProduct.id}`}>
                                     <Button className="w-full md:w-auto gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700">
                                         <ShoppingCart className="w-4 h-4" />
-                                        View Product
+                                        {t('viewProduct')}
                                     </Button>
                                 </Link>
                             </div>

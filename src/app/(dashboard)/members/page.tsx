@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { useMemberSearch } from '@/hooks/use-member-search';
 import { MemberSearch } from '@/components/members/member-search';
 import { MemberGrid } from '@/components/members/member-grid';
@@ -30,6 +31,8 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
 
 export default function MembersDirectoryPage() {
+    const t = useTranslations('members');
+    const tc = useTranslations('common');
     const { user } = useUser();
     const rtdb = useRTDB();
     const router = useRouter();
@@ -70,8 +73,8 @@ export default function MembersDirectoryPage() {
         if (!user) {
             toast({
                 variant: 'destructive',
-                title: 'Sign in required',
-                description: 'Please sign in to follow members.',
+                title: t('signIn'),
+                description: t('signInFollow'),
             });
             return;
         }
@@ -93,7 +96,7 @@ export default function MembersDirectoryPage() {
             if (isFollowing) {
                 const result = await unfollowUserAction(await getIdTokenOrThrow(), memberId);
                 if (result?.error) throw new Error(result.error);
-                toast({ title: 'Unfollowed', duration: 2000 });
+                toast({ title: t('unfollowed'), duration: 2000 });
             } else {
                 const result = await followUserAction(await getIdTokenOrThrow(), memberId);
                 if (result?.error) throw new Error(result.error);
@@ -101,8 +104,8 @@ export default function MembersDirectoryPage() {
                 // The follow notification is sent server-side by followUserAction.
 
                 toast({
-                    title: '🎉 Following!',
-                    description: 'You will see their updates in your feed.',
+                    title: t('following'),
+                    description: t('followingBody'),
                     duration: 2000
                 });
             }
@@ -119,27 +122,27 @@ export default function MembersDirectoryPage() {
             });
             toast({
                 variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to update follow status.',
+                title: tc('error'),
+                description: t('followFailed'),
             });
         }
-    }, [user, followingIds, toast]);
+    }, [user, followingIds, toast, t, tc]);
 
     // Handle message - opens Quick Intro dialog
     const handleMessage = useCallback(async (memberId: string) => {
         if (!user) {
             toast({
                 variant: 'destructive',
-                title: 'Sign in required',
-                description: 'Please sign in to message members.',
+                title: t('signIn'),
+                description: t('signInMessage'),
             });
             return;
         }
 
         if (memberId === user.uid) {
             toast({
-                title: 'Oops!',
-                description: "You can't message yourself 😄",
+                title: t('oops'),
+                description: t('selfMessage'),
             });
             return;
         }
@@ -155,10 +158,10 @@ export default function MembersDirectoryPage() {
                 setActiveChatId(result.chatId);
                 openChat();
             } else if (result.error) {
-                toast({ variant: 'destructive', title: 'Error', description: result.error });
+                toast({ variant: 'destructive', title: tc('error'), description: result.error });
             }
         }
-    }, [user, allMembers, toast, setActiveChatId, openChat]);
+    }, [user, allMembers, toast, setActiveChatId, openChat, t, tc]);
 
     // Handle sending quick intro message
     const handleSendQuickIntro = useCallback(async (message: string) => {
@@ -168,7 +171,7 @@ export default function MembersDirectoryPage() {
             // Get or create the chat room
             const result = await getOrCreateChat(await getIdTokenOrThrow(), { targetUserId: quickIntroTarget.uid });
             if (result.error || !result.chatId) {
-                toast({ variant: 'destructive', title: 'Error', description: result.error || 'Failed to create chat.' });
+                toast({ variant: 'destructive', title: tc('error'), description: result.error || t('chatFailed') });
                 return;
             }
 
@@ -203,8 +206,8 @@ export default function MembersDirectoryPage() {
             getIdTokenOrThrow().then(t => notifyChatMessageAction(t, chatId, message)).catch(console.error);
 
             toast({
-                title: '✨ Message sent!',
-                description: `Your intro to ${quickIntroTarget.displayName} is on its way.`,
+                title: t('sent'),
+                description: t('sentBody', { name: quickIntroTarget.displayName }),
             });
 
             // Open the chat after sending
@@ -213,9 +216,9 @@ export default function MembersDirectoryPage() {
 
         } catch (err: any) {
             console.error('Error sending quick intro:', err);
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to send message.' });
+            toast({ variant: 'destructive', title: tc('error'), description: t('sendFailed') });
         }
-    }, [user, rtdb, quickIntroTarget, toast, setActiveChatId, openChat]);
+    }, [user, rtdb, quickIntroTarget, toast, setActiveChatId, openChat, t, tc]);
 
     return (
         <RoleBasedGuard feature="Members">
@@ -233,9 +236,9 @@ export default function MembersDirectoryPage() {
                                 <Users className="h-6 w-6" />
                             </div>
                             <div>
-                                <h1 className="text-3xl font-bold">Member Directory</h1>
+                                <h1 className="text-3xl font-bold">{t('title')}</h1>
                                 <p className="text-white/80">
-                                    Discover and connect with your community
+                                    {t('subtitle')}
                                 </p>
                             </div>
                         </div>
@@ -245,17 +248,17 @@ export default function MembersDirectoryPage() {
                             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
                                 <Users className="h-4 w-4" />
                                 <span className="font-medium">{totalCount}</span>
-                                <span className="text-white/70 text-sm">Members</span>
+                                <span className="text-white/70 text-sm">{t('members')}</span>
                             </div>
                             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
                                 <span className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
                                 <span className="font-medium">{onlineCount}</span>
-                                <span className="text-white/70 text-sm">Online Now</span>
+                                <span className="text-white/70 text-sm">{t('onlineNow')}</span>
                             </div>
                             <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm rounded-lg px-4 py-2">
                                 <Globe className="h-4 w-4" />
                                 <span className="font-medium">{filterOptions.availableLocations.length}</span>
-                                <span className="text-white/70 text-sm">Locations</span>
+                                <span className="text-white/70 text-sm">{t('locations')}</span>
                             </div>
                         </div>
                     </div>

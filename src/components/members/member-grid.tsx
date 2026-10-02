@@ -1,6 +1,7 @@
 'use client';
 
 import { MemberProfile, DirectoryViewMode } from '@/types/member-directory';
+import { useTranslations } from 'next-intl';
 import { MemberCard } from './member-card';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -77,12 +78,13 @@ function LoadingSkeleton({ viewMode }: { viewMode: DirectoryViewMode }) {
 }
 
 function EmptyState({ message }: { message: string }) {
+    const t = useTranslations('members');
     return (
         <div className="flex flex-col items-center justify-center py-16 text-center">
             <div className="h-16 w-16 rounded-full bg-muted flex items-center justify-center mb-4">
                 <Users className="h-8 w-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-medium mb-2">No members found</h3>
+            <h3 className="text-lg font-medium mb-2">{t('noneFound')}</h3>
             <p className="text-muted-foreground max-w-sm">{message}</p>
         </div>
     );
@@ -96,8 +98,10 @@ export function MemberGrid({
     onFollow,
     onMessage,
     followingIds = new Set(),
-    emptyMessage = "Try adjusting your filters or search query to find members.",
+    emptyMessage,
 }: MemberGridProps) {
+    const t = useTranslations('members');
+    emptyMessage = emptyMessage ?? t('emptyHint');
     if (isLoading) {
         return <LoadingSkeleton viewMode={viewMode} />;
     }

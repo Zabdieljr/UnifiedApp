@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { MemberProfile } from '@/types/member-directory';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -34,27 +35,21 @@ interface QuickIntroProps {
 }
 
 // AI-generated conversation starters based on shared interests
-const generateConversationStarters = (member: MemberProfile, currentUserName?: string): string[] => {
-    const name = member.displayName?.split(' ')[0] || 'there';
-    const starters = [
-        `Hey ${name}! 👋 I noticed you're part of the community and wanted to say hi!`,
-        `Hi ${name}! Your profile caught my eye – would love to connect and learn more about your journey!`,
-        `Hello ${name}! Always great to meet fellow community members. Looking forward to connecting! ✨`,
-    ];
+type Translate = (key: string, values?: Record<string, string>) => string;
+
+const generateConversationStarters = (member: MemberProfile, t: Translate, currentUserName?: string): string[] => {
+    const name = member.displayName?.split(' ')[0] || t('there');
+    const starters = [t('starter1', { name }), t('starter2', { name }), t('starter3', { name })];
 
     // Add expertise-specific starters
     if (member.expertise && member.expertise.length > 0) {
         const expertise = member.expertise[0];
-        starters.push(
-            `Hey ${name}! I see you're into ${expertise} – that's awesome! Would love to chat about it sometime. 🙌`
-        );
+        starters.push(t('starterExpertise', { name, expertise }));
     }
 
     // Add location-specific starter
     if (member.location) {
-        starters.push(
-            `Hi ${name}! Noticed you're from ${member.location} – great to connect with someone from there! 🌍`
-        );
+        starters.push(t('starterLocation', { name, location: member.location }));
     }
 
     return starters;
@@ -81,12 +76,14 @@ export function QuickIntro({
     onSend,
     currentUserName,
 }: QuickIntroProps) {
+    const t = useTranslations('members.card');
+    const tc = useTranslations('common');
     const [selectedStarter, setSelectedStarter] = useState<number | null>(null);
     const [customMessage, setCustomMessage] = useState('');
     const [isSending, setIsSending] = useState(false);
     const [showSuccess, setShowSuccess] = useState(false);
 
-    const starters = generateConversationStarters(member, currentUserName);
+    const starters = generateConversationStarters(member, t as Translate, currentUserName);
 
     const handleSend = async () => {
         const message = selectedStarter !== null
@@ -123,10 +120,10 @@ export function QuickIntro({
                         <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
                             <Zap className="h-4 w-4 text-white" />
                         </div>
-                        Quick Intro
+                        {t('introTitle')}
                     </DialogTitle>
                     <DialogDescription>
-                        Send a friendly hello to start the conversation
+                        {t('introBody')}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -147,9 +144,9 @@ export function QuickIntro({
                             >
                                 <Send className="h-8 w-8 text-white" />
                             </motion.div>
-                            <p className="text-lg font-semibold">Message Sent! 🎉</p>
+                            <p className="text-lg font-semibold">{t('sentTitle')}</p>
                             <p className="text-sm text-muted-foreground">
-                                {member.displayName} will see your message soon
+                                {t('sentBody', { name: member.displayName })}
                             </p>
                         </motion.div>
                     ) : (
@@ -174,7 +171,7 @@ export function QuickIntro({
                                 </div>
                                 {member.isOnline && (
                                     <Badge variant="secondary" className="ml-auto bg-green-500/20 text-green-600 border-green-500/30">
-                                        Online
+                                        {t('online')}
                                     </Badge>
                                 )}
                             </div>
@@ -183,7 +180,7 @@ export function QuickIntro({
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <Wand2 className="h-4 w-4" />
-                                    <span>Pick a conversation starter</span>
+                                    <span>{t('pickStarter')}</span>
                                 </div>
                                 <div className="space-y-2">
                                     {starters.slice(0, 3).map((starter, index) => (
@@ -212,10 +209,10 @@ export function QuickIntro({
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                                     <MessageCircle className="h-4 w-4" />
-                                    <span>Or write your own</span>
+                                    <span>{t('writeOwn')}</span>
                                 </div>
                                 <Textarea
-                                    placeholder="Type a custom message..."
+                                    placeholder={t('customPlaceholder')}
                                     value={customMessage}
                                     onChange={(e) => {
                                         setCustomMessage(e.target.value);
@@ -232,7 +229,7 @@ export function QuickIntro({
                 {!showSuccess && (
                     <DialogFooter>
                         <Button variant="outline" onClick={onClose}>
-                            Cancel
+                            {tc('cancel')}
                         </Button>
                         <Button
                             onClick={handleSend}
@@ -244,7 +241,7 @@ export function QuickIntro({
                             ) : (
                                 <Send className="h-4 w-4 mr-2" />
                             )}
-                            Send Intro
+                            {t('sendIntro')}
                         </Button>
                     </DialogFooter>
                 )}

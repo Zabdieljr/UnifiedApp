@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useTranslations } from 'next-intl';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, Heart, Square, VideoOff } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -64,6 +65,7 @@ export function StreamStage({
     /** Host only: end the stream */
     onEnd?: () => void;
 }) {
+    const t = useTranslations('room.stream');
     const videoRef = useRef<HTMLVideoElement>(null);
     const [videoRatio, setVideoRatio] = useState<number | null>(null);
     const [hearts, setHearts] = useState<FloatingHeart[]>([]);
@@ -152,7 +154,7 @@ export function StreamStage({
                     </Avatar>
                     <p className="flex items-center gap-2 text-sm">
                         <VideoOff className="h-4 w-4 shrink-0" />
-                        {isSelf ? 'Your camera is off. Turn it on with the camera button below.' : `${hostName}'s camera is off. You can still listen.`}
+                        {isSelf ? t('selfCameraOff') : t('hostCameraOff', { name: hostName })}
                     </p>
                 </div>
             )}
@@ -179,11 +181,11 @@ export function StreamStage({
             <div className={cn('pointer-events-none absolute left-3 top-3 flex flex-wrap items-center gap-2', onEnd && 'max-w-[calc(100%-9rem)]')}>
                 <span className="flex items-center gap-1.5 rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                    LIVE
+                    {t('live')}
                 </span>
                 <span className="flex items-center gap-1 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white" data-testid="stream-viewers">
                     <Eye className="h-3.5 w-3.5" />
-                    {viewerCount} watching
+                    {t('watching', { count: viewerCount })}
                 </span>
                 <span className="flex items-center gap-1 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white" data-testid="stream-likes">
                     <Heart className="h-3.5 w-3.5 fill-rose-500 text-rose-500" />
@@ -192,7 +194,7 @@ export function StreamStage({
             </div>
             {onLike && (
                 <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/40 px-3 py-1 text-[11px] text-white/80">
-                    Tap to send hearts
+                    {t('tapHearts')}
                 </p>
             )}
             {onEnd && (
@@ -204,7 +206,7 @@ export function StreamStage({
                     className="absolute right-3 top-3 gap-1.5 rounded-full shadow-lg"
                     data-testid="end-stream"
                 >
-                    <Square className="h-3.5 w-3.5 fill-current" /> End stream
+                    <Square className="h-3.5 w-3.5 fill-current" /> {t('endStream')}
                 </Button>
             )}
         </div>

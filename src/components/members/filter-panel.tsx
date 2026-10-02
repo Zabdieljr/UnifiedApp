@@ -1,6 +1,7 @@
 'use client';
 
 import { DirectoryFilters, FilterOptions, EXPERTISE_OPTIONS, INTEREST_OPTIONS } from '@/types/member-directory';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
@@ -82,6 +83,7 @@ export function FilterPanel({
     onReset,
     activeFilterCount,
 }: FilterPanelProps) {
+    const t = useTranslations('members');
     const toggleRole = (role: string) => {
         const newRoles = filters.roles.includes(role)
             ? filters.roles.filter((r) => r !== role)
@@ -106,7 +108,7 @@ export function FilterPanel({
     const FilterContent = () => (
         <div className="space-y-6">
             {/* Sort options */}
-            <FilterSection title="Sort By">
+            <FilterSection title={t('sortBy')}>
                 <div className="flex gap-2">
                     <Select
                         value={filters.sortBy}
@@ -116,10 +118,10 @@ export function FilterPanel({
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="name">Name</SelectItem>
-                            <SelectItem value="recent">Recently Joined</SelectItem>
-                            <SelectItem value="active">Most Active</SelectItem>
-                            <SelectItem value="followers">Most Followers</SelectItem>
+                            <SelectItem value="name">{t('name')}</SelectItem>
+                            <SelectItem value="recent">{t('recent')}</SelectItem>
+                            <SelectItem value="active">{t('active')}</SelectItem>
+                            <SelectItem value="followers">{t('mostFollowers')}</SelectItem>
                         </SelectContent>
                     </Select>
                     <Button
@@ -143,7 +145,7 @@ export function FilterPanel({
 
             {/* Role filter */}
             {filterOptions.availableRoles.length > 0 && (
-                <FilterSection title="Role">
+                <FilterSection title={t('role')}>
                     <FilterBadges
                         options={filterOptions.availableRoles}
                         selected={filters.roles}
@@ -153,7 +155,7 @@ export function FilterPanel({
             )}
 
             {/* Expertise filter */}
-            <FilterSection title="Expertise">
+            <FilterSection title={t('expertise')}>
                 <FilterBadges
                     options={[...new Set([...filterOptions.availableExpertise, ...EXPERTISE_OPTIONS])].slice(0, 12)}
                     selected={filters.expertise}
@@ -162,7 +164,7 @@ export function FilterPanel({
             </FilterSection>
 
             {/* Interests filter */}
-            <FilterSection title="Interests">
+            <FilterSection title={t('interests')}>
                 <FilterBadges
                     options={[...new Set([...filterOptions.availableInterests, ...INTEREST_OPTIONS])].slice(0, 9)}
                     selected={filters.interests}
@@ -176,7 +178,7 @@ export function FilterPanel({
             <div className="space-y-4">
                 <div className="flex items-center justify-between">
                     <Label htmlFor="online-filter" className="text-sm">
-                        Online Now
+                        {t('onlineNow')}
                     </Label>
                     <Switch
                         id="online-filter"
@@ -186,7 +188,7 @@ export function FilterPanel({
                 </div>
                 <div className="flex items-center justify-between">
                     <Label htmlFor="verified-filter" className="text-sm">
-                        Verified Only
+                        {t('verifiedOnly')}
                     </Label>
                     <Switch
                         id="verified-filter"
@@ -216,9 +218,9 @@ export function FilterPanel({
                     </SheetTrigger>
                     <SheetContent side="right" className="w-full sm:max-w-md">
                         <SheetHeader>
-                            <SheetTitle>Filter Members</SheetTitle>
+                            <SheetTitle>{t('filterTitle')}</SheetTitle>
                             <SheetDescription>
-                                Narrow down the member directory
+                                {t('filterBody')}
                             </SheetDescription>
                         </SheetHeader>
                         <ScrollArea className="h-[calc(100vh-200px)] mt-6 pr-4">
@@ -227,7 +229,7 @@ export function FilterPanel({
                         <SheetFooter className="mt-6">
                             <Button variant="outline" onClick={onReset} className="w-full">
                                 <X className="h-4 w-4 mr-2" />
-                                Reset All Filters
+                                {t('resetAll')}
                             </Button>
                         </SheetFooter>
                     </SheetContent>
@@ -238,11 +240,11 @@ export function FilterPanel({
             <div className="hidden lg:block w-72 shrink-0">
                 <div className="sticky top-4 space-y-4">
                     <div className="flex items-center justify-between">
-                        <h3 className="font-semibold">Filters</h3>
+                        <h3 className="font-semibold">{t('filters')}</h3>
                         {activeFilterCount > 0 && (
                             <Button variant="ghost" size="sm" onClick={onReset}>
                                 <X className="h-4 w-4 mr-1" />
-                                Reset
+                                {t('reset')}
                             </Button>
                         )}
                     </div>

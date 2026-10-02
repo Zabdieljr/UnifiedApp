@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { CourseCard } from '@/components/academy/course-card';
@@ -25,6 +26,9 @@ import { Badge } from '@/components/ui/badge';
 import { usePermissions } from '@/hooks/use-permissions';
 
 export default function AcademyPage() {
+    const t = useTranslations('academy');
+    const tc = useTranslations('common');
+    const tl = useTranslations('academy.levels');
     const [courses, setCourses] = useState<Course[]>([]);
     const [enrollments, setEnrollments] = useState<Enrollment[]>([]);
     const [loading, setLoading] = useState(true);
@@ -58,8 +62,8 @@ export default function AcademyPage() {
         } catch (error) {
             console.error('[AcademyPage] Error fetching courses:', error);
             toast({
-                title: "Error",
-                description: "Failed to load courses. Please try again.",
+                title: tc('error'),
+                description: t('loadFailed'),
                 variant: "destructive"
             });
         } finally {
@@ -76,13 +80,13 @@ export default function AcademyPage() {
         setSeeding(true);
         try {
             await seedAcademyData();
-            toast({ title: "Success", description: "Demo content initialized!" });
+            toast({ title: tc('success'), description: t('seeded') });
             await fetchCourses();
         } catch (e: any) {
             console.error(e);
             toast({
-                title: "Error",
-                description: e.message || "Failed to seed data",
+                title: tc('error'),
+                description: e.message || t('seedFailed'),
                 variant: "destructive"
             });
         } finally {
@@ -116,21 +120,21 @@ export default function AcademyPage() {
                 <div className="relative z-10 max-w-2xl space-y-4">
                     <div className="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-sm font-medium text-primary">
                         <Sparkles className="mr-2 h-3.5 w-3.5" />
-                        New Academy Launched
+                        {t('badge')}
                     </div>
                     <h1 className="text-4xl md:text-5xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-b from-foreground to-foreground/70">
-                        Master Your Craft.
+                        {t('heroTitle')}
                     </h1>
                     <p className="text-lg text-muted-foreground leading-relaxed">
-                        Unlock potential with our curated courses. From beginner basics to expert mastery, earn certificates and grow your skills.
+                        {t('heroBody')}
                     </p>
                     <div className="flex flex-wrap gap-4 pt-4">
                         <Button size="lg" className="rounded-full px-8 shadow-lg shadow-primary/20">
-                            Get Started
+                            {t('getStarted')}
                         </Button>
                         <Link href="/academy/my-learning">
                             <Button variant="outline" size="lg" className="rounded-full px-8">
-                                View My Learning
+                                {t('myLearning')}
                             </Button>
                         </Link>
 
@@ -139,7 +143,7 @@ export default function AcademyPage() {
                             <Link href="/academy/studio">
                                 <Button variant="outline" size="lg" className="rounded-full px-8 gap-2 border-primary/50 text-primary hover:bg-primary/10">
                                     <Clapperboard className="w-4 h-4" />
-                                    Course Studio
+                                    {t('studio')}
                                 </Button>
                             </Link>
                         )}
@@ -148,7 +152,7 @@ export default function AcademyPage() {
                         <Link href="/academy/library">
                             <Button variant="outline" size="lg" className="rounded-full px-8 gap-2 border-indigo-500/50 text-indigo-500 hover:bg-indigo-500/10 hover:border-indigo-400">
                                 <BookOpen className="w-4 h-4" />
-                                Document Library
+                                {t('library')}
                             </Button>
                         </Link>
                     </div>
@@ -161,16 +165,16 @@ export default function AcademyPage() {
             <div className="flex flex-col md:flex-row gap-4 items-center justify-between sticky top-0 py-4 bg-background/80 backdrop-blur-lg z-20 -mx-6 px-6 border-b border-border/40" data-tour="course-catalog">
                 <Tabs defaultValue="all" className="w-full md:w-auto" onValueChange={setActiveTab}>
                     <TabsList className="grid w-full grid-cols-3 md:w-[400px]">
-                        <TabsTrigger value="all">All Courses</TabsTrigger>
-                        <TabsTrigger value="free">Free</TabsTrigger>
-                        <TabsTrigger value="paid">Premium</TabsTrigger>
+                        <TabsTrigger value="all">{t('allCourses')}</TabsTrigger>
+                        <TabsTrigger value="free">{t('free')}</TabsTrigger>
+                        <TabsTrigger value="paid">{t('premium')}</TabsTrigger>
                     </TabsList>
                 </Tabs>
 
                 <div className="relative w-full md:w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                        placeholder="Search courses..."
+                        placeholder={t('search')}
                         className="pl-9 bg-secondary/50 border-transparent focus:border-primary/50 transition-all rounded-full"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
@@ -180,12 +184,12 @@ export default function AcademyPage() {
                 {/* Category Filter */}
                 <Select value={categoryFilter} onValueChange={setCategoryFilter}>
                     <SelectTrigger className="w-full md:w-[160px] rounded-full bg-secondary/50 border-transparent">
-                        <SelectValue placeholder="Category" />
+                        <SelectValue placeholder={t('category')} />
                     </SelectTrigger>
                     <SelectContent>
                         {categories.map(cat => (
                             <SelectItem key={cat} value={cat}>
-                                {cat === 'all' ? 'All Categories' : cat}
+                                {cat === 'all' ? t('allCategories') : cat}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -194,12 +198,12 @@ export default function AcademyPage() {
                 {/* Level Filter */}
                 <Select value={levelFilter} onValueChange={setLevelFilter}>
                     <SelectTrigger className="w-full md:w-[140px] rounded-full bg-secondary/50 border-transparent">
-                        <SelectValue placeholder="Level" />
+                        <SelectValue placeholder={t('level')} />
                     </SelectTrigger>
                     <SelectContent>
                         {levels.map(lvl => (
                             <SelectItem key={lvl} value={lvl}>
-                                {lvl === 'all' ? 'All Levels' : lvl}
+                                {lvl === 'all' ? t('allLevels') : (tl.has(lvl) ? tl(lvl) : lvl)}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -214,11 +218,11 @@ export default function AcademyPage() {
             ) : courses.length === 0 ? (
                 <div className="text-center py-20 border rounded-xl border-dashed">
                     <Database className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                    <h3 className="text-lg font-semibold">No Courses Found</h3>
-                    <p className="text-muted-foreground mb-6">The academy is currently empty.</p>
+                    <h3 className="text-lg font-semibold">{t('noCourses')}</h3>
+                    <p className="text-muted-foreground mb-6">{t('empty')}</p>
                     <Button onClick={handleSeed} disabled={seeding}>
                         {seeding && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                        Initialize Demo Data
+                        {t('initDemo')}
                     </Button>
                 </div>
             ) : (

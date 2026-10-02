@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence, useMotionValue, useTransform } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -37,6 +38,9 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
     const autoPlayRef = useRef<NodeJS.Timeout | null>(null);
     const { canUseFeature } = useSubscription();
     const { toast } = useToast();
+    const t = useTranslations('spotlight');
+    const tc = useTranslations('common');
+    const tl = useTranslations('academy.levels');
 
     // Check if user can access premium courses
     const canAccessPremiumCourses = canUseFeature('premium_courses');
@@ -98,15 +102,15 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                     </div>
                     <div>
                         <h2 className="font-bold text-lg flex items-center gap-2">
-                            Academy Spotlight
+                            {t('academy')}
                             <Sparkles className="w-4 h-4 text-yellow-500" />
                         </h2>
-                        <p className="text-xs text-muted-foreground">Level up your skills</p>
+                        <p className="text-xs text-muted-foreground">{t('academyTag')}</p>
                     </div>
                 </div>
                 <Link href="/academy">
                     <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground hover:text-primary">
-                        View All
+                        {tc('viewAll')}
                         <ArrowRight className="w-4 h-4" />
                     </Button>
                 </Link>
@@ -154,11 +158,11 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                             <div className="absolute top-3 left-3 flex gap-2">
                                 {activeCourse.price === 0 && (
                                     <Badge className="bg-green-500 text-white border-0">
-                                        Free
+                                        {t('free')}
                                     </Badge>
                                 )}
                                 <Badge variant="secondary" className="bg-black/50 backdrop-blur-sm text-white border-0">
-                                    {activeCourse.level}
+                                    {activeCourse.level && tl.has(activeCourse.level) ? tl(activeCourse.level) : activeCourse.level}
                                 </Badge>
                             </div>
 
@@ -166,7 +170,7 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                             <div className="absolute bottom-3 left-3">
                                 <Badge className="bg-gradient-to-r from-orange-500 to-red-500 text-white border-0 gap-1">
                                     <Flame className="w-3 h-3" />
-                                    Trending
+                                    {t('trending')}
                                 </Badge>
                             </div>
                         </Link>
@@ -191,7 +195,7 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <Users className="w-4 h-4" />
-                                    <span>1.2k enrolled</span>
+                                    <span>{t('enrolled')}</span>
                                 </div>
                                 <div className="flex items-center gap-1">
                                     <Clock className="w-4 h-4" />
@@ -212,7 +216,7 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                                 </div>
                                 <div>
                                     <p className="text-sm font-medium">{activeCourse.instructor.name}</p>
-                                    <p className="text-xs text-muted-foreground">Instructor</p>
+                                    <p className="text-xs text-muted-foreground">{t('instructor')}</p>
                                 </div>
                             </div>
 
@@ -221,7 +225,7 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                                 {activeCourse.price === 0 || canAccessPremiumCourses ? (
                                     <Link href={`/academy/${activeCourse.id}/details`}>
                                         <Button className="w-full md:w-auto gap-2 bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90">
-                                            Start Learning
+                                            {t('startLearning')}
                                             <ArrowRight className="w-4 h-4" />
                                         </Button>
                                     </Link>
@@ -229,7 +233,7 @@ export function FeaturedAcademySpotlight({ maxCourses = 5 }: FeaturedAcademySpot
                                     <Link href="/pricing">
                                         <Button className="w-full md:w-auto gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600">
                                             <Crown className="w-4 h-4" />
-                                            Upgrade to Access
+                                            {t('upgradeAccess')}
                                         </Button>
                                     </Link>
                                 )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { toPng } from 'html-to-image';
 import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ export function CertificateGenerator({
     completedDate,
     certificateId
 }: CertificateGeneratorProps) {
+    const t = useTranslations('academy.certificate');
     const certificateRef = useRef<HTMLDivElement>(null);
 
     const downloadCertificate = async () => {
@@ -45,7 +47,7 @@ export function CertificateGenerator({
 
         if (navigator.share) {
             await navigator.share({
-                title: 'Course Completion Certificate',
+                title: t('shareTitle'),
                 text: shareText,
             });
         } else {
@@ -77,7 +79,7 @@ export function CertificateGenerator({
                     <div className="flex items-center gap-2 mb-4">
                         <Award className="w-8 h-8 text-yellow-500" />
                         <span className="text-sm font-medium text-yellow-500 tracking-widest uppercase">
-                            Certificate of Completion
+                            {t('title')}
                         </span>
                     </div>
 
@@ -90,7 +92,7 @@ export function CertificateGenerator({
                     <div className="w-32 h-1 bg-gradient-to-r from-transparent via-primary to-transparent my-6" />
 
                     {/* User Name */}
-                    <p className="text-muted-foreground mb-1">This certifies that</p>
+                    <p className="text-muted-foreground mb-1">{t('certifies')}</p>
                     <h3 className="text-2xl font-bold text-white mb-6">
                         {userName}
                     </h3>
@@ -110,14 +112,14 @@ export function CertificateGenerator({
                     {/* Certificate ID */}
                     <div className="absolute bottom-4 left-0 right-0 text-center">
                         <p className="text-xs text-muted-foreground/50">
-                            Certificate ID: {certificateId}
+                            {t('id', { id: certificateId })}
                         </p>
                     </div>
 
                     {/* Instructor Signature */}
                     <div className="absolute bottom-8 right-8 text-right">
                         <p className="text-sm text-white font-medium">{course.instructor.name}</p>
-                        <p className="text-xs text-muted-foreground">Instructor</p>
+                        <p className="text-xs text-muted-foreground">{t('instructor')}</p>
                     </div>
                 </div>
             </div>
@@ -126,11 +128,11 @@ export function CertificateGenerator({
             <div className="flex justify-center gap-4">
                 <Button onClick={downloadCertificate} className="gap-2">
                     <Download className="w-4 h-4" />
-                    Download Certificate
+                    {t('download')}
                 </Button>
                 <Button variant="outline" onClick={shareCertificate} className="gap-2">
                     <Share2 className="w-4 h-4" />
-                    Share Achievement
+                    {t('share')}
                 </Button>
             </div>
         </motion.div>

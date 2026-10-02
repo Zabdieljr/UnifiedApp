@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
@@ -55,6 +56,7 @@ function ItemChip({ rec, onOpen }: { rec: RoomRecommendation; onOpen: (r: RoomRe
 }
 
 export function PresenterRecommendations({ userId, title, hideWhenEmpty }: PresenterRecommendationsProps) {
+    const t = useTranslations('room.recs');
     const router = useRouter();
     const [groups, setGroups] = useState<PresenterPodcastRecommendations[]>([]);
     const [loading, setLoading] = useState(true);
@@ -92,7 +94,7 @@ export function PresenterRecommendations({ userId, title, hideWhenEmpty }: Prese
         return (
             <div className="text-center py-8 text-muted-foreground rounded-xl border border-dashed">
                 <ClipboardList className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p className="text-sm">No recommendations shared in podcasts yet.</p>
+                <p className="text-sm">{t('noneShared')}</p>
             </div>
         );
     }

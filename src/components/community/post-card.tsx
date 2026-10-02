@@ -2,6 +2,8 @@
 'use client';
 
 import Image from 'next/image';
+import { dateLocale } from '@/i18n/dates';
+import { useLocale, useTranslations } from 'next-intl';
 import { formatDistanceToNow } from 'date-fns';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -97,6 +99,8 @@ function getYouTubeEmbedUrl(url: string): string | null {
 
 
 export function PostCard({ post, priority = false }: PostCardProps) {
+  const t = useTranslations('community.post');
+  const locale = useLocale();
   const { user } = useUser();
   const { toast } = useToast();
   const [isLiking, setIsLiking] = useState(false);
@@ -129,8 +133,8 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   };
 
   const formattedDate = post.createdAt
-    ? formatDistanceToNow(new Date(post.createdAt.seconds * 1000), { addSuffix: true })
-    : 'just now';
+    ? formatDistanceToNow(new Date(post.createdAt.seconds * 1000), { addSuffix: true, locale: dateLocale(locale) })
+    : t('justNow');
 
   // Optimistic UI for likes
   const [optimisticLikes, toggleOptimisticLikes] = useOptimistic(
@@ -178,8 +182,8 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     if (!user) {
       toast({
         variant: 'destructive',
-        title: 'Authentication Required',
-        description: 'You must be logged in to like a post.',
+        title: t('authTitle'),
+        description: t('authLike'),
       });
       return;
     }
@@ -193,7 +197,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     // Warn if taking too long (>3s)
     const timeoutId = setTimeout(() => {
       console.warn('[PostCard] Like action is taking longer than 3s...');
-      toast({ title: 'Slow Network', description: 'Saving your like is taking longer than usual...', variant: 'default' });
+      toast({ title: t('slow'), description: t('slowLike'), variant: 'default' });
     }, 3000);
 
     try {
@@ -212,14 +216,14 @@ export function PostCard({ post, priority = false }: PostCardProps) {
           description: result.error,
         });
       } else {
-        toast({ title: 'Success', description: 'Like saved.', duration: 2000 });
+        toast({ title: t('success'), description: t('likeSaved'), duration: 2000 });
       }
     } catch (error) {
       clearTimeout(timeoutId);
       startTransition(() => {
         toggleOptimisticLikes(user.uid);
       });
-      toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not save like.' });
+      toast({ variant: 'destructive', title: t('connectionFailed'), description: t('likeFailed') });
     }
     setIsLiking(false);
   }
@@ -228,8 +232,8 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     if (!user) {
       toast({
         variant: 'destructive',
-        title: 'Authentication Required',
-        description: 'You must be logged in to react to a post.',
+        title: t('authTitle'),
+        description: t('authReact'),
       });
       return;
     }
@@ -244,7 +248,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
     // Warn if taking too long (>3s)
     const timeoutId = setTimeout(() => {
       console.warn('[PostCard] Reaction action is taking longer than 3s...');
-      toast({ title: 'Slow Network', description: 'Saving your reaction is taking longer than usual...', variant: 'default' });
+      toast({ title: t('slow'), description: t('slowReact'), variant: 'default' });
     }, 3000);
 
     try {
@@ -260,11 +264,11 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         });
         // Note: We don't easily revert reactions here as complex state, relying on revalidation or next reload if failed.
       } else {
-        toast({ title: 'Success', description: 'Reaction saved.', duration: 2000 });
+        toast({ title: t('success'), description: t('reactionSaved'), duration: 2000 });
       }
     } catch (error) {
       clearTimeout(timeoutId);
-      toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not save reaction.' });
+      toast({ variant: 'destructive', title: t('connectionFailed'), description: t('reactionFailed') });
     }
     setIsReacting(false);
   };
@@ -272,9 +276,9 @@ export function PostCard({ post, priority = false }: PostCardProps) {
   const handleCopyLink = () => {
     const postUrl = `${window.location.origin}/community?post=${post.id}`;
     navigator.clipboard.writeText(postUrl).then(() => {
-      toast({ title: 'Link Copied', description: 'Post URL has been copied to your clipboard.' });
+      toast({ title: t('linkCopied'), description: t('linkCopiedBody') });
     }, () => {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to copy link.' });
+      toast({ variant: 'destructive', title: t('error'), description: t('copyFailed') });
     });
   };
 
@@ -291,7 +295,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         return (
           <button
             type="button"
-            aria-label="View image full size"
+            aria-label={t('viewFull')}
             onClick={() => openLightbox(mediaItem.url)}
             className="relative h-48 w-full max-w-sm overflow-hidden rounded-lg border bg-muted/20 block cursor-zoom-in"
           >
@@ -322,7 +326,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
               <iframe
                 src={embedUrl}
                 className="w-full h-full"
-                title="Embedded Content"
+                title={t('embedded')}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
               ></iframe>
@@ -344,7 +348,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
             <Card className="hover:bg-muted h-full">
               <CardContent className="p-4 flex flex-col items-center justify-center h-full text-center">
                 <FileText className="h-12 w-12 text-destructive" />
-                <p className="font-medium mt-4">View PDF Document</p>
+                <p className="font-medium mt-4">{t('viewPdf')}</p>
                 <p className="text-xs text-muted-foreground truncate max-w-xs">{mediaItem.url.split('/').pop()}</p>
               </CardContent>
             </Card>
@@ -398,7 +402,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
             {post.authorIsAgent && (
               <span className="inline-flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-0.5 text-[10px] font-semibold text-violet-600 dark:text-violet-300">
                 <Sparkles className="h-3 w-3" />
-                AI Agent
+                {t('aiAgent')}
               </span>
             )}
           </div>
@@ -412,25 +416,25 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('actions')}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <EditPostDialog post={post}>
                   <DropdownMenuItem onSelect={e => e.preventDefault()}>
                     <Edit className="mr-2 h-4 w-4" />
-                    <span>Edit Post</span>
+                    <span>{t('edit')}</span>
                   </DropdownMenuItem>
                 </EditPostDialog>
                 <DeletePostDialog post={post}>
                   <DropdownMenuItem onSelect={e => e.preventDefault()} className="text-destructive focus:text-destructive">
                     <Trash2 className="mr-2 h-4 w-4" />
-                    <span>Delete Post</span>
+                    <span>{t('delete')}</span>
                   </DropdownMenuItem>
                 </DeletePostDialog>
                 <DropdownMenuSeparator />
                 <ReportDialog type="post" contentId={post.id} postId={post.id} reportedUserId={post.authorId}>
                   <DropdownMenuItem onSelect={e => e.preventDefault()}>
                     <ShieldAlert className="mr-2 h-4 w-4" />
-                    <span>Report Post</span>
+                    <span>{t('report')}</span>
                   </DropdownMenuItem>
                 </ReportDialog>
               </DropdownMenuContent>
@@ -441,7 +445,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
       <CardContent className="px-4 pb-0 space-y-4">
         {/* Top media indicator */}
         {post.media && post.media.length > 0 && (
-          <div className="flex items-center gap-2 flex-wrap" aria-label="Attached media">
+          <div className="flex items-center gap-2 flex-wrap" aria-label={t('attached')}>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Paperclip className="h-3 w-3" />
               Media:
@@ -452,7 +456,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                   <HoverCardTrigger asChild>
                     <button
                       type="button"
-                      aria-label={`Preview image ${idx + 1}`}
+                      aria-label={t('previewImage', { n: idx + 1 })}
                       onClick={() => openLightbox(item.url)}
                       className="relative h-8 w-8 rounded overflow-hidden border border-muted-foreground/20 flex-shrink-0 cursor-zoom-in"
                     >
@@ -471,7 +475,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Open PDF"
+                  aria-label={t('openPdf')}
                   className="h-8 w-8 rounded border border-muted-foreground/20 flex items-center justify-center flex-shrink-0 hover:bg-muted"
                 >
                   <FileText className="h-4 w-4 text-destructive" />
@@ -565,7 +569,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                 className="hover:underline flex items-center gap-1"
               >
                 <MessageCircle className="h-4 w-4" />
-                <span>{post.commentsCount} {post.commentsCount === 1 ? 'Comment' : 'Comments'}</span>
+                <span>{t('comments', { count: post.commentsCount })}</span>
               </button>
             )}
           </div>
@@ -576,18 +580,18 @@ export function PostCard({ post, priority = false }: PostCardProps) {
         <div className="flex items-center justify-around">
           <Button variant="ghost" className="flex-1" onClick={handleLike} disabled={isLiking || !user}>
             <Heart className={cn("mr-2 h-4 w-4", hasLiked && 'fill-red-500 text-red-500')} />
-            Like
+            {t('like')}
           </Button>
           <Button variant="ghost" className="flex-1" onClick={() => setShowComments(!showComments)}>
             <MessageCircle className="mr-2 h-4 w-4" />
-            Comment
+            {t('comment')}
           </Button>
           {canReact && (
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="ghost" className="flex-1" disabled={isReacting || !user}>
                   <Smile className="mr-2 h-4 w-4" />
-                  React
+                  {t('react')}
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-1">
@@ -611,34 +615,34 @@ export function PostCard({ post, priority = false }: PostCardProps) {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="flex-1">
                 <Share2 className="mr-2 h-4 w-4" />
-                Share
+                {t('share')}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
               <ResharePostDialog post={post}>
                 <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
                   <Repeat className="mr-2 h-4 w-4" />
-                  Reshare on Feed
+                  {t('reshare')}
                 </DropdownMenuItem>
               </ResharePostDialog>
               <DropdownMenuItem onClick={handleCopyLink}>
                 <LinkIcon className="mr-2 h-4 w-4" />
-                Copy Link
+                {t('copyLink')}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Check out this post: ${post.content}`)}&url=${encodeURIComponent(`${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
-                  Share on X
+                <a href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(t('checkOut', { text: post.content }))}&url=${encodeURIComponent(`${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
+                  {t('shareX')}
                 </a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
-                  Share on Facebook
+                  {t('shareFacebook')}
                 </a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out this post: ${window.location.origin}/community?post=${post.id}`)}`} target="_blank" rel="noopener noreferrer">
-                  Share on WhatsApp
+                <a href={`https://api.whatsapp.com/send?text=${encodeURIComponent(t('checkOut', { text: `${window.location.origin}/community?post=${post.id}` }))}`} target="_blank" rel="noopener noreferrer">
+                  {t('shareWhatsApp')}
                 </a>
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -662,7 +666,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                 <div className="relative w-full max-h-[70vh] aspect-video">
                   <Image
                     src={imageItems[lightboxIndex].url}
-                    alt={`Image ${lightboxIndex + 1} of ${imageItems.length}`}
+                    alt={t('imageOf', { n: lightboxIndex + 1, total: imageItems.length })}
                     fill
                     className="object-contain rounded-lg"
                     sizes="(max-width: 768px) 100vw, 768px"
@@ -675,7 +679,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
             <DialogClose asChild>
               <button
                 type="button"
-                aria-label="Close image viewer"
+                aria-label={t('closeViewer')}
                 className="absolute top-3 right-3 z-10 h-8 w-8 rounded-full bg-background/80 border border-border/50 flex items-center justify-center hover:bg-background transition-colors"
               >
                 <XIcon className="h-4 w-4" />
@@ -687,7 +691,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
               <>
                 <button
                   type="button"
-                  aria-label="Previous image"
+                  aria-label={t('prevImage')}
                   onClick={lightboxPrev}
                   disabled={lightboxIndex === 0}
                   className="absolute left-3 z-10 h-9 w-9 rounded-full bg-background/80 border border-border/50 flex items-center justify-center hover:bg-background transition-colors disabled:opacity-30"
@@ -696,7 +700,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                 </button>
                 <button
                   type="button"
-                  aria-label="Next image"
+                  aria-label={t('nextImage')}
                   onClick={lightboxNext}
                   disabled={lightboxIndex === imageItems.length - 1}
                   className="absolute right-12 z-10 h-9 w-9 rounded-full bg-background/80 border border-border/50 flex items-center justify-center hover:bg-background transition-colors disabled:opacity-30"
@@ -708,7 +712,7 @@ export function PostCard({ post, priority = false }: PostCardProps) {
                     <button
                       key={i}
                       type="button"
-                      aria-label={`Go to image ${i + 1}`}
+                      aria-label={t('goToImage', { n: i + 1 })}
                       onClick={() => setLightboxIndex(i)}
                       className={cn(
                         "h-1.5 rounded-full transition-all duration-200",

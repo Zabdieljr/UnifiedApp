@@ -1,7 +1,8 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -74,10 +75,21 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
+  const t = useTranslations('community.report');
+  const tr = useTranslations('community.report.reasons');
+  const tc = useTranslations('common');
+  // Same rules as formSchema, with messages in the member's language (stored reasons stay English)
+  const localizedSchema = useMemo(() => z.object({
+    reason: z.string({ required_error: t('selectReason') }),
+    customReason: z.string().optional(),
+  }).refine(data => data.reason !== 'Other' || !!data.customReason?.trim(), {
+    message: t('specifyMissing'),
+    path: ['customReason'],
+  }), [t]);
 
   // All hooks must be called before any early returns
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(localizedSchema),
     defaultValues: { reason: '', customReason: '' },
   });
 
@@ -101,7 +113,7 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user) {
-      setError('You must be logged in to submit a report.');
+      setError(t('login'));
       return;
     }
     setError(null);
@@ -119,13 +131,13 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
         setError(result.error);
       } else {
         toast({
-          title: 'Report Submitted',
-          description: 'Thank you for your report. Our moderators will review it shortly.',
+          title: t('submitted'),
+          description: t('submittedBody'),
         });
         setIsOpen(false);
       }
     } catch (e: any) {
-      setError(e.message || 'An unexpected error occurred.');
+      setError(e.message || tc('unexpectedError'));
     }
   }
 
@@ -135,10 +147,10 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ShieldAlert /> Report Content
+            <ShieldAlert /> {t('title')}
           </DialogTitle>
           <DialogDescription>
-            Help us keep the community safe. Please select a reason for reporting this {type}.
+            {t('body', { type: type === 'post' ? t('typePost') : type === 'comment' ? t('typeComment') : t('typeOther') })}
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
@@ -146,7 +158,7 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
             {error && (
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Error</AlertTitle>
+                <AlertTitle>{tc('error')}</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
@@ -155,7 +167,7 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
               name="reason"
               render={({ field }) => (
                 <FormItem className="space-y-3">
-                  <FormLabel>Reason for reporting *</FormLabel>
+                  <FormLabel>{t('reason')}</FormLabel>
                   <FormControl>
                     <RadioGroup
                       onValueChange={field.onChange}
@@ -167,7 +179,7 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
                           <FormControl>
                             <RadioGroupItem value={reason} />
                           </FormControl>
-                          <FormLabel className="font-normal">{reason}</FormLabel>
+                          <FormLabel className="font-normal">{tr.has(reason) ? tr(reason) : reason}</FormLabel>
                         </FormItem>
                       ))}
                     </RadioGroup>
@@ -182,9 +194,9 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
                 name="customReason"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Please specify the reason *</FormLabel>
+                    <FormLabel>{t('specify')}</FormLabel>
                     <FormControl>
-                      <Textarea placeholder="Provide details about why you are reporting this content." {...field} />
+                      <Textarea placeholder={t('details')} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -193,11 +205,11 @@ export function ReportDialog({ type, contentId, postId, reportedUserId, children
             )}
             <DialogFooter>
               <DialogClose asChild>
-                <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>Cancel</Button>
+                <Button type="button" variant="outline" disabled={form.formState.isSubmitting}>{tc('cancel')}</Button>
               </DialogClose>
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Submit Report
+                {t('submit')}
               </Button>
             </DialogFooter>
           </form>

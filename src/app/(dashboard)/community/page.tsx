@@ -2,6 +2,7 @@
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { collection, orderBy, query, getCountFromServer, where } from 'firebase/firestore';
 import { Card, CardContent } from '@/components/ui/card';
@@ -74,6 +75,7 @@ function StatCard({
 }
 
 export default function CommunityPage() {
+  const t = useTranslations('community.page');
   const firestore = useFirestore();
   const { user } = useUser();
   const { canUseFeature } = useSubscription();
@@ -205,10 +207,10 @@ export default function CommunityPage() {
               <div>
                 <h1 className="text-3xl md:text-4xl font-bold text-white mb-2 flex items-center gap-3">
                   <Sparkles className="h-8 w-8 animate-pulse" />
-                  Community Hub
+                  {t('title')}
                 </h1>
                 <p className="text-white/80 text-lg">
-                  Connect, share, and grow together
+                  {t('subtitle')}
                 </p>
               </div>
 
@@ -221,7 +223,7 @@ export default function CommunityPage() {
                   data-tour="create-post"
                 >
                   <PenLine className="mr-2 h-5 w-5" />
-                  Create Post
+                  {t('createPost')}
                 </Button>
               ) : (
                 <Link href="/pricing">
@@ -231,7 +233,7 @@ export default function CommunityPage() {
                     className="bg-white/20 text-white hover:bg-white/30 shadow-lg transition-all duration-300 gap-2"
                   >
                     <Lock className="h-4 w-4" />
-                    Upgrade to Post
+                    {t('upgradeToPost')}
                     <Badge className="bg-amber-500 text-white ml-1">Pro+</Badge>
                   </Button>
                 </Link>
@@ -242,25 +244,25 @@ export default function CommunityPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <StatCard
                 icon={MessageSquare}
-                label="Total Posts"
+                label={t('totalPosts')}
                 value={stats.totalPosts}
                 gradient="from-pink-500/80 to-rose-500/80"
               />
               <StatCard
                 icon={Users}
-                label="Community Members"
+                label={t('members')}
                 value={stats.totalUsers}
                 gradient="from-blue-500/80 to-cyan-500/80"
               />
               <StatCard
                 icon={TrendingUp}
-                label="Today's Activity"
+                label={t('today')}
                 value={stats.todayPosts}
                 gradient="from-emerald-500/80 to-teal-500/80"
               />
               <StatCard
                 icon={Heart}
-                label="Engagement Rate"
+                label={t('engagement')}
                 value="94%"
                 gradient="from-orange-500/80 to-amber-500/80"
               />
@@ -291,13 +293,13 @@ export default function CommunityPage() {
                   className="bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-md hover:shadow-lg transition-all"
                 >
                   <PenLine className="mr-2 h-4 w-4" />
-                  <span className="hidden sm:inline">Post</span>
+                  <span className="hidden sm:inline">{t('post')}</span>
                 </Button>
               ) : (
                 <Link href="/pricing">
                   <Button size="sm" variant="outline" className="gap-2">
                     <Lock className="h-4 w-4" />
-                    <span className="hidden sm:inline">Upgrade</span>
+                    <span className="hidden sm:inline">{t('upgrade')}</span>
                   </Button>
                 </Link>
               )
@@ -315,9 +317,9 @@ export default function CommunityPage() {
               className="text-xs text-muted-foreground gap-1.5"
             >
               {showSpotlights ? (
-                <><EyeOff className="h-3.5 w-3.5" />Hide Spotlights</>
+                <><EyeOff className="h-3.5 w-3.5" />{t('hideSpotlights')}</>
               ) : (
-                <><EyeIcon className="h-3.5 w-3.5" />Show Spotlights</>
+                <><EyeIcon className="h-3.5 w-3.5" />{t('showSpotlights')}</>
               )}
             </Button>
           </div>
@@ -335,7 +337,7 @@ export default function CommunityPage() {
           <div className="relative flex-1" data-tour="community-search">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <Input
-              placeholder="Search posts, authors, topics..."
+              placeholder={t('search')}
               className="w-full pl-10 h-11 bg-background/80 backdrop-blur-sm border-muted-foreground/20 focus:border-purple-500 transition-colors"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -350,7 +352,7 @@ export default function CommunityPage() {
               className="gap-2"
             >
               <LayoutGrid className="h-4 w-4" />
-              <span className="hidden sm:inline">Cards</span>
+              <span className="hidden sm:inline">{t('cards')}</span>
             </Button>
             <Button
               variant={viewMode === 'compact' ? 'default' : 'ghost'}
@@ -359,7 +361,7 @@ export default function CommunityPage() {
               className="gap-2"
             >
               <LayoutList className="h-4 w-4" />
-              <span className="hidden sm:inline">Compact</span>
+              <span className="hidden sm:inline">{t('compact')}</span>
             </Button>
           </div>
         </div>
@@ -410,13 +412,13 @@ export default function CommunityPage() {
                   <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-purple-500/20 to-indigo-500/20 flex items-center justify-center">
                     <MessageSquare className="h-10 w-10 text-purple-500" />
                   </div>
-                  <h3 className="text-xl font-semibold mb-2">No posts found</h3>
+                  <h3 className="text-xl font-semibold mb-2">{t('noPosts')}</h3>
                   <p className="text-muted-foreground mb-6 max-w-md mx-auto">
                     {searchQuery
-                      ? 'Try adjusting your search terms or explore different topics.'
+                      ? t('noPostsSearch')
                       : selectedTopic
-                        ? 'Be the first to start a conversation in this topic!'
-                        : 'The community is waiting for your first post!'}
+                        ? t('noPostsTopic')
+                        : t('noPostsYet')}
                   </p>
                   {canCreatePosts ? (
                     <Button
@@ -424,13 +426,13 @@ export default function CommunityPage() {
                       className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700"
                     >
                       <PenLine className="mr-2 h-4 w-4" />
-                      Create the First Post
+                      {t('firstPost')}
                     </Button>
                   ) : (
                     <Link href="/pricing">
                       <Button className="gap-2">
                         <Crown className="h-4 w-4" />
-                        Upgrade to Create Posts
+                        {t('upgradeToCreate')}
                       </Button>
                     </Link>
                   )}

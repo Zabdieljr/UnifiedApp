@@ -1,6 +1,7 @@
 'use client';
 
 import { LiveRoom, RoomParticipant, ROOM_CATEGORIES, getRoomStatusColor } from '@/types/rooms';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -169,6 +170,8 @@ function DurationCounter({ startedAt }: { startedAt: Date }) {
 }
 
 export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className }: RoomCardProps) {
+    const t = useTranslations('rooms');
+    const tcat = useTranslations('rooms.categories');
     const category = ROOM_CATEGORIES.find(c => c.id === room.category?.id);
     const isLive = room.status === 'live';
     const isPrivate = room.visibility === 'invite_only';
@@ -210,19 +213,19 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                                         className="text-xs"
                                         style={{ backgroundColor: `${category.color}20`, color: category.color }}
                                     >
-                                        {category.emoji} {category.name}
+                                        {category.emoji} {tcat.has(category.id) ? tcat(category.id) : category.name}
                                     </Badge>
                                 )}
                                 {isLive && (
                                     <Badge variant="secondary" className="bg-green-500/20 text-green-600 gap-1">
                                         <LivePulse />
-                                        Live
+                                        {t('live')}
                                     </Badge>
                                 )}
                                 {isPrivate && (
                                     <Badge variant="secondary" className="bg-amber-500/20 text-amber-600 gap-1">
                                         <Lock className="h-3 w-3" />
-                                        Invite Only
+                                        {t('inviteOnlyBadge')}
                                     </Badge>
                                 )}
                             </div>
@@ -262,7 +265,7 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                     {/* Speakers section */}
                     {room.speakers.length > 0 && (
                         <div className="mb-4">
-                            <div className="text-xs text-muted-foreground mb-2">Speakers</div>
+                            <div className="text-xs text-muted-foreground mb-2">{t('speakers')}</div>
                             <div className="flex items-center gap-2">
                                 <TooltipProvider>
                                     {room.speakers.slice(0, 5).map((speaker, i) => (
@@ -328,29 +331,29 @@ export function RoomCard({ room, onJoin, onRequestJoin, currentUserId, className
                                     hasApprovedRequest ? (
                                         <>
                                             <CheckCircle className="h-4 w-4" />
-                                            Accepted! Join Now
+                                            {t('acceptedJoin')}
                                         </>
                                     ) : (
                                         <>
                                             <Radio className="h-4 w-4" />
-                                            Join Room
+                                            {t('joinRoom')}
                                         </>
                                     )
                                 ) : hasPendingRequest ? (
                                     <>
                                         <Loader2 className="h-4 w-4 animate-spin" />
-                                        Request Pending
+                                        {t('requestPending')}
                                     </>
                                 ) : (
                                     <>
                                         <UserPlus className="h-4 w-4" />
-                                        Ask to Join
+                                        {t('askToJoin')}
                                     </>
                                 )
                             ) : (
                                 <>
                                     <Clock className="h-4 w-4" />
-                                    Remind Me
+                                    {t('remindMe')}
                                 </>
                             )}
                             {(!hasPendingRequest || canJoinDirectly) && <ChevronRight className="h-4 w-4" />}

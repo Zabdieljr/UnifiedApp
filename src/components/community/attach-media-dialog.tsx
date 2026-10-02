@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -26,13 +27,15 @@ export function AttachMediaDialog({ children, onAttach }: AttachMediaDialogProps
   const [isOpen, setIsOpen] = useState(false);
   const [embedUrl, setEmbedUrl] = useState('');
   const { toast } = useToast();
+  const t = useTranslations('community.composer');
+  const tc = useTranslations('common');
 
   const onDrop = useCallback((acceptedFiles: File[], rejectedFiles: any[]) => {
     if (rejectedFiles.length > 0) {
       toast({
         variant: 'destructive',
-        title: 'File Rejected',
-        description: 'Some files were rejected. Please ensure they are of a supported type and size.',
+        title: t('rejected'),
+        description: t('rejectedBody'),
       });
     }
     if (acceptedFiles.length > 0) {
@@ -58,8 +61,8 @@ export function AttachMediaDialog({ children, onAttach }: AttachMediaDialogProps
       setIsOpen(false);
       setEmbedUrl('');
       toast({
-        title: 'Link Embedded',
-        description: 'Your link has been attached to the post.',
+        title: t('embedded'),
+        description: t('embeddedBody'),
       });
     }
   };
@@ -69,15 +72,15 @@ export function AttachMediaDialog({ children, onAttach }: AttachMediaDialogProps
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Attach Media</DialogTitle>
+          <DialogTitle>{t('attachMedia')}</DialogTitle>
           <DialogDescription>
-            Upload an image, video, audio file, or PDF, or embed media from a URL.
+            {t('mediaBody')}
           </DialogDescription>
         </DialogHeader>
         <Tabs defaultValue="upload" className="w-full">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="upload">Upload File</TabsTrigger>
-            <TabsTrigger value="embed">Embed from Link</TabsTrigger>
+            <TabsTrigger value="upload">{t('uploadFile')}</TabsTrigger>
+            <TabsTrigger value="embed">{t('embedFromLink')}</TabsTrigger>
           </TabsList>
           <TabsContent value="upload">
             <div
@@ -88,17 +91,17 @@ export function AttachMediaDialog({ children, onAttach }: AttachMediaDialogProps
               <input {...getInputProps()} />
               <UploadCloud className="h-10 w-10 text-muted-foreground mb-4" />
               <p className="text-center font-medium">
-                {isDragActive ? 'Drop the files here...' : 'Drop your files here or click to select'}
+                {isDragActive ? t('dropHere') : t('dropOrClick')}
               </p>
               <p className="text-center text-sm text-muted-foreground mt-1">
-                Image, Video, Audio, or PDF (Max 10MB)
+                {t('fileTypes')}
               </p>
             </div>
           </TabsContent>
           <TabsContent value="embed">
             <div className="mt-4 space-y-4">
               <p className="text-sm text-muted-foreground">
-                Paste a link to embed media from another site (e.g., YouTube).
+                {t('pasteLink')}
               </p>
               <div className="flex items-center space-x-2">
                 <LinkIcon className="h-4 w-4 text-muted-foreground" />
@@ -109,14 +112,14 @@ export function AttachMediaDialog({ children, onAttach }: AttachMediaDialogProps
                   onChange={(e) => setEmbedUrl(e.target.value)}
                 />
               </div>
-              <Button onClick={handleEmbed} className="w-full">Embed Link</Button>
+              <Button onClick={handleEmbed} className="w-full">{t('embedLink')}</Button>
             </div>
           </TabsContent>
         </Tabs>
         <DialogClose asChild>
           <Button type="button" variant="ghost" className="absolute top-4 right-4 h-auto w-auto p-1">
             <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{tc('close')}</span>
           </Button>
         </DialogClose>
       </DialogContent>

@@ -1,12 +1,12 @@
 'use client';
 
 import { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     RoomStage,
     RoomRecommendation,
     RoomPoll,
     RoomFile,
-    RECOMMENDATIONS_LABEL,
 } from '@/types/rooms';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -127,6 +127,7 @@ export function RoomBoard({
     onPresentFile,
     onDeleteFile,
 }: RoomBoardProps) {
+    const t = useTranslations('room.board');
     const activePoll = polls.find(p => p.status === 'open');
     const topRecs = recommendations.slice(0, 3);
     const recentFiles = files.slice(0, 3);
@@ -142,12 +143,12 @@ export function RoomBoard({
                             <span className="animate-ping absolute h-full w-full rounded-full" style={{ backgroundColor: accentColor || '#4ade80' }} />
                             <span className="relative rounded-full h-2 w-2" style={{ backgroundColor: accentColor || '#22c55e' }} />
                         </span>
-                        Room Board
+                        {t('title')}
                     </div>
                     {canManage && onBrandClick && (
                         <button
                             onClick={onBrandClick}
-                            title="Branding studio"
+                            title={t('branding')}
                             className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted"
                         >
                             <Paintbrush className="h-3.5 w-3.5" />
@@ -172,16 +173,16 @@ export function RoomBoard({
                                 : stage.kind === 'whiteboard' ? <Palette className="h-4 w-4" />
                                     : <MonitorUp className="h-4 w-4" />
                         }
-                        title="On stage"
+                        title={t('onStage')}
                         accent="bg-violet-500/15 text-violet-600"
                         delay={0}
                     >
                         <div className="flex items-center gap-2 text-sm">
                             <Presentation className="h-4 w-4 text-muted-foreground shrink-0" />
                             <span className="truncate">
-                                {stage.kind === 'pdf' ? (stage.pdfName || 'Document')
-                                    : stage.kind === 'whiteboard' ? 'Whiteboard'
-                                        : `${stage.ownerName}'s screen`}
+                                {stage.kind === 'pdf' ? (stage.pdfName || t('document'))
+                                    : stage.kind === 'whiteboard' ? t('whiteboard')
+                                        : t('screenOf', { name: stage.ownerName })}
                             </span>
                         </div>
                     </Module>
@@ -190,7 +191,7 @@ export function RoomBoard({
                 {/* Recommendations */}
                 <Module
                     icon={<ClipboardList className="h-4 w-4" />}
-                    title={RECOMMENDATIONS_LABEL}
+                    title={t('recommendations')}
                     accent="bg-amber-500/15 text-amber-600"
                     count={recommendations.length}
                     onClick={onOpenRecommendations}
@@ -207,7 +208,7 @@ export function RoomBoard({
                 >
                     {topRecs.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
-                            {canManage ? 'Pin a product or link for the room.' : 'Nothing pinned yet.'}
+                            {canManage ? t('pinHint') : t('nothingPinned')}
                         </p>
                     ) : (
                         <div className="space-y-1.5">
@@ -241,7 +242,7 @@ export function RoomBoard({
                 {/* Polls */}
                 <Module
                     icon={<BarChart3 className="h-4 w-4" />}
-                    title="Polls"
+                    title={t('polls')}
                     accent="bg-emerald-500/15 text-emerald-600"
                     count={polls.filter(p => p.status === 'open').length}
                     onClick={onOpenPolls}
@@ -255,7 +256,7 @@ export function RoomBoard({
                             </p>
                         </div>
                     ) : (
-                        <p className="text-xs text-muted-foreground">No active polls.</p>
+                        <p className="text-xs text-muted-foreground">{t('noPolls')}</p>
                     )}
                 </Module>
 
@@ -263,7 +264,7 @@ export function RoomBoard({
                 {recentFiles.length > 0 && (
                     <Module
                         icon={<FileText className="h-4 w-4" />}
-                        title="Files"
+                        title={t('files')}
                         accent="bg-sky-500/15 text-sky-600"
                         count={files.length}
                         delay={0.12}
@@ -282,14 +283,14 @@ export function RoomBoard({
                                         <div className="flex items-center gap-0.5 shrink-0">
                                             {/* Present this file to the whole room */}
                                             <button
-                                                title="Present to room"
+                                                title={t('present')}
                                                 onClick={() => onPresentFile(file)}
                                                 className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-sky-600 hover:bg-sky-500/10"
                                             >
                                                 <Presentation className="h-3.5 w-3.5" />
                                             </button>
                                             <button
-                                                title="Delete file"
+                                                title={t('deleteFile')}
                                                 onClick={() => onDeleteFile(file)}
                                                 className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                                             >
@@ -306,13 +307,13 @@ export function RoomBoard({
                 {/* Latest messages */}
                 <Module
                     icon={<MessageSquare className="h-4 w-4" />}
-                    title="Chat"
+                    title={t('chat')}
                     accent="bg-slate-500/15 text-slate-600"
                     onClick={onOpenChat}
                     delay={0.16}
                 >
                     {recentMessages.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">No messages yet.</p>
+                        <p className="text-xs text-muted-foreground">{t('noMessages')}</p>
                     ) : (
                         <div className="space-y-1.5">
                             {recentMessages.map(m => (

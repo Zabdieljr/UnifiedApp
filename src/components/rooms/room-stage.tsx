@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { RoomStage as RoomStageType } from '@/types/rooms';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ interface RoomStageProps {
 }
 
 export function RoomStage({ stage, canControl, screenStream, onPageChange, onStopSharing }: RoomStageProps) {
+    const t = useTranslations('room.tools');
     const videoRef = useRef<HTMLVideoElement>(null);
 
     // Attach the screen MediaStream to the <video> element
@@ -72,9 +74,9 @@ export function RoomStage({ stage, canControl, screenStream, onPageChange, onSto
 
     const onLoadError = useCallback((err: Error) => {
         console.error('[RoomStage] PDF load error:', err);
-        setError('Could not load this document.');
+        setError(t('docLoadFailed'));
         setIsLoading(false);
-    }, []);
+    }, [t]);
 
     const goPrev = () => canControl && onPageChange(Math.max(1, page - 1));
     const goNext = () => canControl && onPageChange(numPages ? Math.min(numPages, page + 1) : page + 1);
@@ -85,7 +87,7 @@ export function RoomStage({ stage, canControl, screenStream, onPageChange, onSto
             <div className="mb-8 rounded-2xl border bg-black overflow-hidden">
                 <StageHeader
                     icon={<MonitorUp className="h-4 w-4" />}
-                    label={`${stage.ownerName} is sharing their screen`}
+                    label={t('sharingScreen', { name: stage.ownerName })}
                     canControl={canControl}
                     onStop={onStopSharing}
                     dark
@@ -102,7 +104,7 @@ export function RoomStage({ stage, canControl, screenStream, onPageChange, onSto
                         <div className="absolute inset-0 flex items-center justify-center text-white/60">
                             <div className="text-center">
                                 <MonitorUp className="h-10 w-10 mx-auto mb-2 opacity-40" />
-                                <p className="text-sm">Waiting for the screen…</p>
+                                <p className="text-sm">{t('waitingScreen')}</p>
                             </div>
                         </div>
                     )}
@@ -120,8 +122,8 @@ export function RoomStage({ stage, canControl, screenStream, onPageChange, onSto
         <div className="mb-8 rounded-2xl border bg-neutral-950 overflow-hidden">
             <StageHeader
                 icon={<FileText className="h-4 w-4" />}
-                label={stage.pdfName || 'Shared document'}
-                sublabel={`Presented by ${stage.ownerName}`}
+                label={stage.pdfName || t('sharedDoc')}
+                sublabel={t('presentedBy', { name: stage.ownerName })}
                 canControl={canControl}
                 onStop={onStopSharing}
                 dark
@@ -181,7 +183,7 @@ export function RoomStage({ stage, canControl, screenStream, onPageChange, onSto
                 ) : null}
 
                 <span className="text-sm text-white/80 tabular-nums">
-                    Page {page}{numPages ? ` / ${numPages}` : ''}
+                    {numPages ? t('pageOf', { page, total: numPages }) : t('page', { page })}
                 </span>
 
                 {canControl ? (
@@ -219,6 +221,7 @@ function StageHeader({
     onStop: () => void;
     dark?: boolean;
 }) {
+    const t = useTranslations('room.tools');
     return (
         <div
             className={cn(
@@ -244,7 +247,7 @@ function StageHeader({
                     onClick={onStop}
                     className="h-7 gap-1 text-xs shrink-0"
                 >
-                    <X className="h-3.5 w-3.5" /> Stop sharing
+                    <X className="h-3.5 w-3.5" /> {t('stopSharing')}
                 </Button>
             )}
         </div>

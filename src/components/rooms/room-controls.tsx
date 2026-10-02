@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { RoomControlsState, ROOM_REACTIONS } from '@/types/rooms';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -84,6 +85,7 @@ function ReactionPicker({
     isOpen: boolean;
     onClose: () => void;
 }) {
+    const tr = useTranslations('room.reactions');
     return (
         <AnimatePresence>
             {isOpen && (
@@ -109,7 +111,7 @@ function ReactionPicker({
                                             {reaction.emoji}
                                         </button>
                                     </TooltipTrigger>
-                                    <TooltipContent>{reaction.label}</TooltipContent>
+                                    <TooltipContent>{tr.has(reaction.label) ? tr(reaction.label) : reaction.label}</TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
                         ))}
@@ -144,6 +146,7 @@ export function RoomControls({
     isCameraOn = false,
     presentControl,
 }: RoomControlsProps) {
+    const t = useTranslations('room.controls');
     const [showReactions, setShowReactions] = useState(false);
     const [floatingReactions, setFloatingReactions] = useState<{ id: number; emoji: string }[]>([]);
 
@@ -190,7 +193,7 @@ export function RoomControls({
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                    {controls.isMuted ? 'Unmute' : 'Mute'}
+                                    {controls.isMuted ? t('unmute') : t('mute')}
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
@@ -213,7 +216,7 @@ export function RoomControls({
                                         {isCameraOn ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>{isCameraOn ? 'Turn off camera' : 'Turn on camera'}</TooltipContent>
+                                <TooltipContent>{isCameraOn ? t('cameraOff') : t('cameraOn')}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}
@@ -239,7 +242,7 @@ export function RoomControls({
                                     </Button>
                                 </TooltipTrigger>
                                 <TooltipContent>
-                                    {controls.isHandRaised ? 'Lower Hand' : 'Raise Hand'}
+                                    {controls.isHandRaised ? t('lowerHand') : t('raiseHand')}
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
@@ -266,7 +269,7 @@ export function RoomControls({
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                {controls.isDeafened ? 'Undeafen' : 'Deafen'}
+                                {controls.isDeafened ? t('undeafen') : t('deafen')}
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
@@ -302,7 +305,7 @@ export function RoomControls({
                                         <Heart className="h-5 w-5" />
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Reactions</TooltipContent>
+                                <TooltipContent>{t('reactions')}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     </div>
@@ -326,7 +329,7 @@ export function RoomControls({
                                     </Badge>
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Participants</TooltipContent>
+                            <TooltipContent>{t('participants')}</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
 
@@ -351,7 +354,7 @@ export function RoomControls({
                                     )}
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Chat</TooltipContent>
+                            <TooltipContent>{t('chat')}</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
 
@@ -372,7 +375,7 @@ export function RoomControls({
                                         <Palette className="h-5 w-5" />
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Whiteboard</TooltipContent>
+                                <TooltipContent>{t('whiteboard')}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}
@@ -399,7 +402,7 @@ export function RoomControls({
                                         )}
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Polls</TooltipContent>
+                                <TooltipContent>{t('polls')}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}
@@ -426,7 +429,7 @@ export function RoomControls({
                                         )}
                                     </Button>
                                 </TooltipTrigger>
-                                <TooltipContent>Recommendations</TooltipContent>
+                                <TooltipContent>{t('recommendations')}</TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
                     )}
@@ -444,7 +447,7 @@ export function RoomControls({
                                     <Share2 className="h-5 w-5" />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Copy Room Link</TooltipContent>
+                            <TooltipContent>{t('copyLink')}</TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
 
@@ -458,17 +461,17 @@ export function RoomControls({
                                 <Button
                                     variant="destructive"
                                     onClick={onLeaveRoom}
-                                    aria-label={leaveLabel ?? (isHost ? 'End Room' : 'Leave')}
+                                    aria-label={leaveLabel ?? (isHost ? t('endRoom') : t('leave'))}
                                     className="h-10 rounded-xl gap-2 px-4"
                                 >
                                     <LogOut className="h-4 w-4" />
                                     <span className={isHost ? '' : 'hidden sm:inline'}>
-                                        {leaveLabel ?? (isHost ? 'End Room' : 'Leave')}
+                                        {leaveLabel ?? (isHost ? t('endRoom') : t('leave'))}
                                     </span>
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent>
-                                {leaveLabel ?? (isHost ? 'End Room' : 'Leave Quietly')}
+                                {leaveLabel ?? (isHost ? t('endRoom') : t('leaveQuietly'))}
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>

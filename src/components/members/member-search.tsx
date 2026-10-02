@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Search, X, Loader2 } from 'lucide-react';
@@ -19,12 +20,14 @@ interface MemberSearchProps {
 export function MemberSearch({
     value,
     onChange,
-    placeholder = "Search members by name, expertise, location...",
+    placeholder,
     isLoading = false,
     resultCount,
     totalCount,
     className,
 }: MemberSearchProps) {
+    const t = useTranslations('members');
+    placeholder = placeholder ?? t('searchPlaceholder');
     const [localValue, setLocalValue] = useState(value);
     const debounceRef = useRef<NodeJS.Timeout | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -87,12 +90,11 @@ export function MemberSearch({
                 <p className="text-sm text-muted-foreground mt-2">
                     {localValue ? (
                         <>
-                            Showing <span className="font-medium text-foreground">{resultCount}</span> of{' '}
-                            <span className="font-medium text-foreground">{totalCount}</span> members
+                            {t.rich('showing', { count: resultCount, total: totalCount, b: chunks => <span className="font-medium text-foreground">{chunks}</span> })}
                         </>
                     ) : (
                         <>
-                            <span className="font-medium text-foreground">{totalCount}</span> members in directory
+                            {t.rich('inDirectory', { total: totalCount, b: chunks => <span className="font-medium text-foreground">{chunks}</span> })}
                         </>
                     )}
                 </p>

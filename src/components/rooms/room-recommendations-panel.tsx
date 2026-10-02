@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     RoomRecommendation,
-    RECOMMENDATIONS_DISCLAIMER,
     RECOMMENDATION_MAX_TITLE_LENGTH,
     RECOMMENDATION_MAX_NOTE_LENGTH,
 } from '@/types/rooms';
@@ -30,6 +30,8 @@ function RecCard({ rec, canManage, onOpen, onRemove, onEdit }: {
     onRemove: (recId: string) => void;
     onEdit: (recId: string, patch: { title?: string; url?: string; note?: string }) => void;
 }) {
+    const t = useTranslations('room.recs');
+    const tc = useTranslations('common');
     const [editing, setEditing] = useState(false);
     const [title, setTitle] = useState(rec.title);
     const [url, setUrl] = useState(rec.url);
@@ -71,14 +73,14 @@ function RecCard({ rec, canManage, onOpen, onRemove, onEdit }: {
                 <div className="flex-1 min-w-0">
                     {editing ? (
                         <div className="space-y-1.5">
-                            <Input value={title} maxLength={RECOMMENDATION_MAX_TITLE_LENGTH} onChange={(e) => setTitle(e.target.value)} className="h-8 text-sm" placeholder="Title" />
+                            <Input value={title} maxLength={RECOMMENDATION_MAX_TITLE_LENGTH} onChange={(e) => setTitle(e.target.value)} className="h-8 text-sm" placeholder={t('title')} />
                             {!isProduct && (
                                 <Input value={url} onChange={(e) => setUrl(e.target.value)} className="h-8 text-sm" placeholder="https://…" />
                             )}
-                            <Input value={note} maxLength={RECOMMENDATION_MAX_NOTE_LENGTH} onChange={(e) => setNote(e.target.value)} className="h-8 text-sm" placeholder="Note" />
+                            <Input value={note} maxLength={RECOMMENDATION_MAX_NOTE_LENGTH} onChange={(e) => setNote(e.target.value)} className="h-8 text-sm" placeholder={t('note')} />
                             <div className="flex gap-1">
-                                <Button size="sm" className="h-7 gap-1 text-xs" onClick={saveEdit}><Check className="h-3.5 w-3.5" /> Save</Button>
-                                <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={() => setEditing(false)}><X className="h-3.5 w-3.5" /> Cancel</Button>
+                                <Button size="sm" className="h-7 gap-1 text-xs" onClick={saveEdit}><Check className="h-3.5 w-3.5" /> {tc('save')}</Button>
+                                <Button size="sm" variant="ghost" className="h-7 gap-1 text-xs" onClick={() => setEditing(false)}><X className="h-3.5 w-3.5" /> {tc('cancel')}</Button>
                             </div>
                         </div>
                     ) : (
@@ -93,7 +95,7 @@ function RecCard({ rec, canManage, onOpen, onRemove, onEdit }: {
                             <div className="flex items-center gap-1.5 mt-1.5">
                                 <Badge variant="secondary" className="text-[10px] gap-1 h-5">
                                     {isProduct ? <ShoppingBag className="h-3 w-3" /> : <LinkIcon className="h-3 w-3" />}
-                                    {isProduct ? 'Product' : 'Link'}
+                                    {isProduct ? t('product') : t('link')}
                                 </Badge>
                                 <span className="text-[10px] text-muted-foreground">by {rec.pinnedByName}</span>
                             </div>
@@ -106,7 +108,7 @@ function RecCard({ rec, canManage, onOpen, onRemove, onEdit }: {
                 <div className="flex items-center gap-2 mt-2">
                     <Button size="sm" className="h-8 flex-1 gap-1.5" onClick={() => onOpen(rec)}>
                         {isProduct ? <ShoppingBag className="h-3.5 w-3.5" /> : <ExternalLink className="h-3.5 w-3.5" />}
-                        {isProduct ? 'View product' : 'Open link'}
+                        {isProduct ? t('viewProduct') : t('openLink')}
                     </Button>
                     {canManage && (
                         <>
@@ -132,6 +134,7 @@ export function RoomRecommendationsPanel({
     onRemove,
     onEdit,
 }: RoomRecommendationsPanelProps) {
+    const t = useTranslations('room.recs');
     const sorted = [...recommendations].sort(
         (a, b) => (b.pinnedAt?.getTime() ?? 0) - (a.pinnedAt?.getTime() ?? 0),
     );
@@ -142,7 +145,7 @@ export function RoomRecommendationsPanel({
                 <div className="p-4 border-b shrink-0">
                     <Button className="w-full gap-2" onClick={onAddClick}>
                         <Plus className="h-4 w-4" />
-                        Add a recommendation
+                        {t('add')}
                     </Button>
                 </div>
             )}
@@ -151,9 +154,9 @@ export function RoomRecommendationsPanel({
                 {sorted.length === 0 ? (
                     <div className="text-center py-12 text-muted-foreground">
                         <ClipboardList className="h-12 w-12 mx-auto mb-3 opacity-40" />
-                        <p className="text-sm font-medium">Nothing pinned yet</p>
+                        <p className="text-sm font-medium">{t('nothingPinned')}</p>
                         <p className="text-xs mt-1">
-                            {canManage ? 'Add a product or link for the room.' : 'The host hasn’t shared anything yet.'}
+                            {canManage ? t('addHint') : t('hostHasnt')}
                         </p>
                     </div>
                 ) : (
@@ -175,7 +178,7 @@ export function RoomRecommendationsPanel({
             </div>
 
             <p className="px-4 py-2 text-[11px] text-muted-foreground border-t shrink-0">
-                {RECOMMENDATIONS_DISCLAIMER}
+                {t('disclaimer')}
             </p>
         </div>
     );

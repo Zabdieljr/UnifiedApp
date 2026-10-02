@@ -3,6 +3,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -57,11 +58,12 @@ type TopicNode = Topic | SubTopicWithChildren;
 
 // Recursive component to render dropdowns for each level
 const TopicLevelSelector = ({ level, topics, onSelect, selectedId, disabled }: { level: number, topics: TopicNode[], onSelect: (topicId: string) => void, selectedId: string | null, disabled: boolean }) => {
+  const t = useTranslations('community.composer');
   return (
     <Select onValueChange={onSelect} value={selectedId || ""} disabled={disabled}>
       <FormControl>
         <SelectTrigger>
-          <SelectValue placeholder={`Select Level ${level + 1} Topic...`} />
+          <SelectValue placeholder={t('selectLevel', { level: level + 1 })} />
         </SelectTrigger>
       </FormControl>
       <SelectContent>
@@ -81,6 +83,17 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showLinkFields, setShowLinkFields] = useState(false);
   const { toast } = useToast();
+  const t = useTranslations('community.composer');
+  const tc = useTranslations('common');
+  // Same rules as formSchema, with messages in the member's language
+  const localizedSchema = useMemo(() => z.object({
+    content: z.string().min(1, t('empty')).max(2000, t('tooLong')),
+    topicId: z.string({ required_error: t('selectTopic') }).min(1, t('topicRequired')),
+    embedUrl: z.string().url(t('validUrl')).optional().or(z.literal('')),
+    resharedFromId: z.string().optional(),
+    callToActionText: z.string().optional(),
+    callToActionUrl: z.string().url(t('validUrl')).optional().or(z.literal('')),
+  }), [t]);
 
   const [topicTree, setTopicTree] = useState<(Topic & { subTopics?: SubTopicWithChildren[] })[]>([]);
   const [selectionPath, setSelectionPath] = useState<string[]>([]);
@@ -107,7 +120,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
 
 
   const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(localizedSchema),
     defaultValues: {
       content: initialContent || '',
       topicId: initialTopicId || '',
@@ -181,7 +194,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
 
     newUploads.forEach(upload => {
       if (!user) {
-        setUploads(prev => prev.map(u => u === upload ? { ...u, status: 'error', error: 'User not logged in' } : u));
+        setUploads(prev => prev.map(u => u === upload ? { ...u, status: 'error', error: t('notLoggedIn') } : u));
         return;
       }
       const storage = getStorage();
@@ -206,14 +219,14 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
     if (!user) {
-      setError('You must be logged in to post.');
+      setError(t('mustLogin'));
       return;
     }
     if (uploads.some(u => u.status === 'uploading')) {
       toast({
         variant: 'destructive',
-        title: 'Please wait',
-        description: 'Some files are still uploading.',
+        title: t('wait'),
+        description: t('stillUploading'),
       });
       return;
     }
@@ -224,7 +237,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
     // Warn if taking too long (>3s)
     const timeoutId = setTimeout(() => {
       console.warn('[NewPostForm] Post action is taking longer than 3s...');
-      toast({ title: 'Slow Network', description: 'Creating your post is taking longer than usual...', variant: 'default' });
+      toast({ title: tc('slowNetwork'), description: t('slowPost'), variant: 'default' });
     }, 3000);
 
     try {
@@ -263,8 +276,8 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
           await incrementPostReshareCountAction(await getIdTokenOrThrow(), values.resharedFromId);
         }
         toast({
-          title: 'Post Submitted',
-          description: 'Your post is being added to the feed.',
+          title: t('submitted'),
+          description: t('submittedBody'),
         });
         form.reset();
         setUploads([]);
@@ -315,7 +328,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
           {error && (
             <Alert variant="destructive">
               <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Error</AlertTitle>
+              <AlertTitle>{tc('error')}</AlertTitle>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           )}
@@ -328,7 +341,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                   <Textarea
                     {...field}
                     ref={contentTextareaRef}
-                    placeholder="Share something with the community..."
+                    placeholder={t('placeholder')}
                     className="bg-muted border-none focus-visible:ring-1 focus-visible:ring-ring"
                   />
                 </FormControl>
@@ -342,7 +355,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
             name="topicId"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Topic</FormLabel>
+                <FormLabel>{t('topic')}</FormLabel>
                 <div className="space-y-2">
                   {topicLevels.map((level, index) => (
                     <TopicLevelSelector
@@ -389,7 +402,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                     {upload.status === 'complete' && (
                       <p className="text-xs text-green-600 flex items-center gap-1">
                         <CheckCircle className="h-3 w-3" />
-                        Upload complete
+                        {t('uploadComplete')}
                       </p>
                     )}
                     {upload.status === 'error' && (
@@ -433,7 +446,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                 render={({ field }) => (
                   <FormItem>
                     <FormControl>
-                      <Input {...field} placeholder="Button text (e.g. Learn More)" />
+                      <Input {...field} placeholder={t('buttonText')} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -445,17 +458,17 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
           <div className="flex justify-between items-center">
             <div className='flex items-center gap-1'>
               <AttachMediaDialog onAttach={handleMediaAttach}>
-                <Button size="sm" variant="ghost" type="button" title="Attach Media">
+                <Button size="sm" variant="ghost" type="button" title={t('attachMedia')}>
                   <UploadCloud className="h-5 w-5 text-muted-foreground mr-2" />
-                  Attach
+                  {t('attach')}
                 </Button>
               </AttachMediaDialog>
               <Separator orientation="vertical" className="h-6" />
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button size="sm" variant="ghost" type="button" title="Add Emoji">
+                  <Button size="sm" variant="ghost" type="button" title={t('addEmoji')}>
                     <Smile className="h-5 w-5 text-muted-foreground mr-2" />
-                    Emoji
+                    {t('emoji')}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-2">
@@ -479,11 +492,11 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                 size="sm"
                 variant={showLinkFields ? 'secondary' : 'ghost'}
                 type="button"
-                title="Add Link Button"
+                title={t('addLink')}
                 onClick={() => setShowLinkFields(v => !v)}
               >
                 <LinkIcon className="h-5 w-5 text-muted-foreground mr-2" />
-                Link
+                {t('link')}
               </Button>
             </div>
             <div className="flex items-center gap-2">
@@ -492,7 +505,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                 variant="ghost"
                 onClick={() => {
                   if (form.getValues('content')) {
-                    if (!window.confirm('Discard this post?')) return;
+                    if (!window.confirm(t('discard'))) return;
                   }
                   form.reset();
                   setUploads([]);
@@ -501,7 +514,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                   onPostSubmit?.();
                 }}
               >
-                Cancel
+                {tc('cancel')}
               </Button>
               <Button type="submit" disabled={isSubmitting || uploads.some(u => u.status === 'uploading')}>
                 {isSubmitting ? (
@@ -509,7 +522,7 @@ export function NewPostForm({ initialContent, topicId: initialTopicId, onPostSub
                 ) : (
                   <PlusCircle className="mr-2 h-4 w-4" />
                 )}
-                Post
+                {tc('post')}
               </Button>
             </div>
           </div>

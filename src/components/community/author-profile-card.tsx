@@ -2,6 +2,8 @@
 'use client';
 
 import { useState, useOptimistic, startTransition } from 'react';
+import { dateLocale } from '@/i18n/dates';
+import { useLocale, useTranslations } from 'next-intl';
 import { useUser } from '@/firebase';
 import { followUserAction, unfollowUserAction } from '@/app/actions/user-actions';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -155,6 +157,9 @@ export function AuthorProfileCard({
 }: AuthorProfileCardProps) {
     const { user } = useUser();
     const { toast } = useToast();
+    const t = useTranslations('community.author');
+    const tc = useTranslations('common');
+    const locale = useLocale();
     const [isLoading, setIsLoading] = useState(false);
     const [isFollowing, setIsFollowing] = useState(initialIsFollowing);
 
@@ -175,16 +180,16 @@ export function AuthorProfileCard({
         if (!user) {
             toast({
                 variant: 'destructive',
-                title: 'Sign in required',
-                description: 'Please sign in to follow users.',
+                title: t('signIn'),
+                description: t('signInFollow'),
             });
             return;
         }
 
         if (user.uid === authorId) {
             toast({
-                title: 'Oops!',
-                description: "You can't follow yourself 😄",
+                title: t('oops'),
+                description: t('selfFollow'),
             });
             return;
         }
@@ -202,8 +207,8 @@ export function AuthorProfileCard({
                 if (result?.error) throw new Error(result.error);
                 setIsFollowing(false);
                 toast({
-                    title: '👋 Unfollowed',
-                    description: `You unfollowed ${authorName}`,
+                    title: t('unfollowed'),
+                    description: t('unfollowedBody', { name: authorName }),
                     duration: 2000,
                 });
             } else {
@@ -211,8 +216,8 @@ export function AuthorProfileCard({
                 if (result?.error) throw new Error(result.error);
                 setIsFollowing(true);
                 toast({
-                    title: '🎉 Following!',
-                    description: `You're now following ${authorName}`,
+                    title: t('following'),
+                    description: t('followingBody', { name: authorName }),
                     duration: 2000,
                 });
             }
@@ -224,8 +229,8 @@ export function AuthorProfileCard({
             console.error('Follow error:', error);
             toast({
                 variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to update follow status. Please try again.',
+                title: tc('error'),
+                description: t('followFailed'),
             });
         } finally {
             setIsLoading(false);
@@ -236,16 +241,16 @@ export function AuthorProfileCard({
         if (!user) {
             toast({
                 variant: 'destructive',
-                title: 'Sign in required',
-                description: 'Please sign in to start a chat.',
+                title: t('signIn'),
+                description: t('signInChat'),
             });
             return;
         }
 
         // Navigate to chat/messages with this user
         toast({
-            title: '💬 Chat',
-            description: `Starting chat with ${authorName}...`,
+            title: t('chat'),
+            description: t('chatBody', { name: authorName }),
         });
         // TODO: Implement actual chat navigation
         // router.push(`/messages/${authorId}`);
@@ -253,8 +258,8 @@ export function AuthorProfileCard({
 
     const handleContact = () => {
         toast({
-            title: '📧 Contact',
-            description: `Contact options for ${authorName}`,
+            title: t('contact'),
+            description: t('contactBody', { name: authorName }),
         });
         // TODO: Implement contact modal/options
     };
@@ -315,7 +320,7 @@ export function AuthorProfileCard({
                                                 : "bg-primary text-primary-foreground hover:bg-primary/90"
                                         )}
                                     >
-                                        {optimisticFollowing ? '✓ Following' : '+ Follow'}
+                                        {optimisticFollowing ? t('followingBtn') : t('followBtn')}
                                     </button>
                                     <button
                                         onClick={(e) => {
@@ -325,7 +330,7 @@ export function AuthorProfileCard({
                                         className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-medium rounded-full bg-blue-500 text-white hover:bg-blue-600 transition-all"
                                     >
                                         <MessageCircle className="h-3 w-3" />
-                                        Message
+                                        {t('message')}
                                     </button>
                                 </div>
                             )}
@@ -386,7 +391,7 @@ export function AuthorProfileCard({
                             {authorJoinedAt && (
                                 <span className="flex items-center gap-1">
                                     <Calendar className="h-3 w-3" />
-                                    Joined {formatDistanceToNow(new Date(authorJoinedAt.seconds * 1000), { addSuffix: true })}
+                                    {t('joined', { when: formatDistanceToNow(new Date(authorJoinedAt.seconds * 1000), { addSuffix: true, locale: dateLocale(locale) }) })}
                                 </span>
                             )}
                         </div>
@@ -403,15 +408,15 @@ export function AuthorProfileCard({
                     <div className="flex items-center gap-4 mb-4 text-sm">
                         <div className="text-center">
                             <p className="font-bold">{authorStats?.posts || 0}</p>
-                            <p className="text-xs text-muted-foreground">Posts</p>
+                            <p className="text-xs text-muted-foreground">{t('posts')}</p>
                         </div>
                         <div className="text-center">
                             <p className="font-bold">{authorStats?.followers || 0}</p>
-                            <p className="text-xs text-muted-foreground">Followers</p>
+                            <p className="text-xs text-muted-foreground">{t('followers')}</p>
                         </div>
                         <div className="text-center">
                             <p className="font-bold">{authorStats?.following || 0}</p>
-                            <p className="text-xs text-muted-foreground">Following</p>
+                            <p className="text-xs text-muted-foreground">{t('followingCount')}</p>
                         </div>
                     </div>
 
@@ -420,7 +425,7 @@ export function AuthorProfileCard({
                         <div className="grid grid-cols-4 gap-2 mb-4">
                             <ActionButton
                                 icon={optimisticFollowing ? UserCheck : UserPlus}
-                                label={optimisticFollowing ? "Following" : "Follow"}
+                                label={optimisticFollowing ? t('followingLabel') : t('followLabel')}
                                 onClick={handleFollow}
                                 loading={isLoading}
                                 active={optimisticFollowing}
@@ -428,17 +433,17 @@ export function AuthorProfileCard({
                             />
                             <ActionButton
                                 icon={MessageCircle}
-                                label="Chat"
+                                label={t('chatLabel')}
                                 onClick={handleChat}
                             />
                             <ActionButton
                                 icon={Mail}
-                                label="Contact"
+                                label={t('contactLabel')}
                                 onClick={handleContact}
                             />
                             <ActionButton
                                 icon={Heart}
-                                label="Appreciate"
+                                label={t('appreciate')}
                             />
                         </div>
                     )}
@@ -446,7 +451,7 @@ export function AuthorProfileCard({
                     {/* Social links */}
                     {socialLinks.length > 0 && (
                         <div className="flex items-center gap-2 pt-3 border-t border-muted-foreground/10">
-                            <span className="text-xs text-muted-foreground">Connect:</span>
+                            <span className="text-xs text-muted-foreground">{t('connect')}</span>
                             {socialLinks.map(([platform, url]) => {
                                 const Icon = socialIcons[platform] || Globe;
                                 return (

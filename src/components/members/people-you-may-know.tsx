@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { MemberProfile } from '@/types/member-directory';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -118,6 +119,7 @@ function SuggestionCard({
     onMessage?: () => void;
     onDismiss?: () => void;
 }) {
+    const t = useTranslations('members.card');
     const [showSparkles, setShowSparkles] = useState(false);
     const [isFollowed, setIsFollowed] = useState(false);
 
@@ -207,7 +209,7 @@ function SuggestionCard({
                                 <div className="flex items-center gap-1 mt-2">
                                     <Zap className="h-3 w-3 text-amber-500" />
                                     <span className="text-xs text-muted-foreground">
-                                        You both like:
+                                        {t('bothLike')}
                                     </span>
                                     {sharedTags.map((tag, i) => (
                                         <Badge key={tag} variant="secondary" className="text-xs h-5 px-1.5">
@@ -260,6 +262,7 @@ export function PeopleYouMayKnow({
     onFollow,
     onMessage,
 }: PeopleYouMayKnowProps) {
+    const t = useTranslations('members.card');
     const [suggestions, setSuggestions] = useState<MemberProfile[]>([]);
     const [currentIndex, setCurrentIndex] = useState(0);
     const [dismissed, setDismissed] = useState<Set<string>>(new Set());
@@ -289,9 +292,9 @@ export function PeopleYouMayKnow({
                             <Sparkles className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                            <h3 className="font-semibold">People You May Know</h3>
+                            <h3 className="font-semibold">{t('pymk')}</h3>
                             <p className="text-xs text-muted-foreground">
-                                Swipe right to follow, left to dismiss
+                                {t('pymkHint')}
                             </p>
                         </div>
                     </div>

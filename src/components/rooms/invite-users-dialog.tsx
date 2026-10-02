@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ export function InviteUsersDialog({
     invitedUsers,
     roomTitle,
 }: InviteUsersDialogProps) {
+    const t = useTranslations('room.tools');
     const [searchQuery, setSearchQuery] = useState('');
     const [users, setUsers] = useState<User[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -97,7 +99,7 @@ export function InviteUsersDialog({
                         <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center">
                             <UserPlus className="h-4 w-4 text-white" />
                         </div>
-                        Invite to Room
+                        {t('inviteTitle')}
                     </DialogTitle>
                     <DialogDescription>
                         Invite community members to join "{roomTitle}"
@@ -108,7 +110,7 @@ export function InviteUsersDialog({
                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                        placeholder="Search members by name..."
+                        placeholder={t('searchMembers')}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="pl-10"
@@ -135,8 +137,8 @@ export function InviteUsersDialog({
                             <Users className="h-12 w-12 text-muted-foreground/50 mb-3" />
                             <p className="text-muted-foreground">
                                 {searchQuery
-                                    ? 'No members found matching your search'
-                                    : 'No community members available'}
+                                    ? t('noMatch')
+                                    : t('noMembers')}
                             </p>
                         </div>
                     ) : (
@@ -145,7 +147,7 @@ export function InviteUsersDialog({
                                 {users.map((user) => {
                                     const invited = isUserInvited(user.id);
                                     const isInviting = invitingUser === user.id;
-                                    const userName = user.name || user.displayName || 'Unknown User';
+                                    const userName = user.name || user.displayName || t('unknownUser');
                                     const userPhoto = user.photoURL || user.avatarUrl;
 
                                     return (
@@ -180,7 +182,7 @@ export function InviteUsersDialog({
                                             {invited ? (
                                                 <Badge className="bg-green-500 text-white gap-1">
                                                     <Check className="h-3 w-3" />
-                                                    Invited
+                                                    {t('invited')}
                                                 </Badge>
                                             ) : (
                                                 <Button
@@ -198,7 +200,7 @@ export function InviteUsersDialog({
                                                     ) : (
                                                         <>
                                                             <UserPlus className="h-4 w-4" />
-                                                            Invite
+                                                            {t('invite')}
                                                         </>
                                                     )}
                                                 </Button>
@@ -217,7 +219,7 @@ export function InviteUsersDialog({
                         {justInvited.size > 0 && `${justInvited.size} new invite(s) sent`}
                     </p>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        Done
+                        {t('done')}
                     </Button>
                 </div>
             </DialogContent>

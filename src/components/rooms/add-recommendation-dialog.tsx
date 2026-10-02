@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { db, storage } from '@/firebase';
 import { collection, getDocs, query, where, limit as fsLimit } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -42,6 +43,8 @@ interface AddRecommendationDialogProps {
 }
 
 export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, onPin }: AddRecommendationDialogProps) {
+    const t = useTranslations('room.recs');
+    const tc = useTranslations('common');
     const [tab, setTab] = useState<'product' | 'link'>('product');
     const [submitting, setSubmitting] = useState(false);
 
@@ -141,14 +144,14 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
         <Dialog open={open} onOpenChange={close}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Add a recommendation</DialogTitle>
-                    <DialogDescription>Pin a product or a link to the board for everyone to see.</DialogDescription>
+                    <DialogTitle>{t('add')}</DialogTitle>
+                    <DialogDescription>{t('dialogBody')}</DialogDescription>
                 </DialogHeader>
 
                 <Tabs value={tab} onValueChange={(v) => setTab(v as 'product' | 'link')}>
                     <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="product">From shop</TabsTrigger>
-                        <TabsTrigger value="link">Custom link</TabsTrigger>
+                        <TabsTrigger value="product">{t('fromShop')}</TabsTrigger>
+                        <TabsTrigger value="link">{t('customLink')}</TabsTrigger>
                     </TabsList>
 
                     {/* From shop */}
@@ -156,7 +159,7 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <Input
-                                placeholder="Search products…"
+                                placeholder={t('searchProducts')}
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                                 className="pl-9"
@@ -171,7 +174,7 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
                             ) : filtered.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center h-56 text-muted-foreground text-sm gap-2">
                                     <PackageSearch className="h-8 w-8 opacity-40" />
-                                    No products found
+                                    {t('noProducts')}
                                 </div>
                             ) : (
                                 <div className="p-1">
@@ -203,10 +206,10 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
                         </ScrollArea>
 
                         <div className="space-y-1.5">
-                            <Label htmlFor="product-note" className="text-xs">Note (optional)</Label>
+                            <Label htmlFor="product-note" className="text-xs">{t('noteOptional')}</Label>
                             <Input
                                 id="product-note"
-                                placeholder="Why you recommend it…"
+                                placeholder={t('why')}
                                 value={productNote}
                                 maxLength={RECOMMENDATION_MAX_NOTE_LENGTH}
                                 onChange={(e) => setProductNote(e.target.value)}
@@ -217,23 +220,23 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
                     {/* Custom link */}
                     <TabsContent value="link" className="space-y-3 pt-2">
                         <div className="space-y-1.5">
-                            <Label htmlFor="link-url" className="text-xs">Link URL</Label>
+                            <Label htmlFor="link-url" className="text-xs">{t('linkUrl')}</Label>
                             <Input id="link-url" placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} />
                         </div>
                         <div className="space-y-1.5">
-                            <Label htmlFor="link-title" className="text-xs">Title</Label>
+                            <Label htmlFor="link-title" className="text-xs">{t('title')}</Label>
                             <Input
                                 id="link-title"
-                                placeholder="What is it?"
+                                placeholder={t('whatIsIt')}
                                 value={title}
                                 maxLength={RECOMMENDATION_MAX_TITLE_LENGTH}
                                 onChange={(e) => setTitle(e.target.value)}
                             />
                         </div>
                         <div className="space-y-1.5">
-                            <Label className="text-xs">Thumbnail (optional)</Label>
+                            <Label className="text-xs">{t('thumbnail')}</Label>
                             <div className="flex items-center gap-2">
-                                <Input placeholder="Image URL, or upload →" value={thumbnailUrl} onChange={(e) => setThumbnailUrl(e.target.value)} />
+                                <Input placeholder={t('imageUrl')} value={thumbnailUrl} onChange={(e) => setThumbnailUrl(e.target.value)} />
                                 <Button type="button" variant="outline" size="icon" className="shrink-0" disabled={uploading} asChild>
                                     <label className="cursor-pointer">
                                         {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
@@ -252,10 +255,10 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
                             )}
                         </div>
                         <div className="space-y-1.5">
-                            <Label htmlFor="link-note" className="text-xs">Note (optional)</Label>
+                            <Label htmlFor="link-note" className="text-xs">{t('noteOptional')}</Label>
                             <Textarea
                                 id="link-note"
-                                placeholder="Why you recommend it…"
+                                placeholder={t('why')}
                                 value={linkNote}
                                 maxLength={RECOMMENDATION_MAX_NOTE_LENGTH}
                                 rows={2}
@@ -266,10 +269,10 @@ export function AddRecommendationDialog({ open, onOpenChange, roomId, userId, on
                 </Tabs>
 
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => close(false)} disabled={submitting}>Cancel</Button>
+                    <Button variant="outline" onClick={() => close(false)} disabled={submitting}>{tc('cancel')}</Button>
                     <Button onClick={handleSubmit} disabled={!canSubmit}>
                         {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                        Pin to board
+                        {t('pin')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

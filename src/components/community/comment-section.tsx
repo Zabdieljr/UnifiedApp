@@ -2,6 +2,8 @@
 'use client';
 
 import React, { useState, useMemo, ReactNode, useOptimistic, startTransition, useEffect } from 'react';
+import { dateLocale } from '@/i18n/dates';
+import { useLocale, useTranslations } from 'next-intl';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -86,6 +88,9 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
   canReply?: boolean,
   canReact?: boolean,
 }) {
+  const t = useTranslations('community.comments');
+  const tc = useTranslations('common');
+  const locale = useLocale();
   const { user, userRole } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -103,8 +108,8 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
   };
 
   const formattedDate = comment.createdAt
-    ? formatDistanceToNow(new Date(comment.createdAt.seconds * 1000), { addSuffix: true })
-    : 'just now';
+    ? formatDistanceToNow(new Date(comment.createdAt.seconds * 1000), { addSuffix: true, locale: dateLocale(locale) })
+    : tc('justNow');
 
   const canDelete = user && (user.uid === comment.authorId || user.uid === post.authorId || userRole === 'Admin');
 
@@ -122,10 +127,10 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
         });
       }
 
-      toast({ title: "Comment Deleted" });
+      toast({ title: t('deleted') });
       onAction();
     } catch (error: any) {
-      toast({ variant: "destructive", title: "Error", description: error.message });
+      toast({ variant: "destructive", title: tc('error'), description: error.message });
     }
     setIsDeleting(false);
   };
@@ -142,7 +147,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
 
   const handleLike = async () => {
     if (!user) {
-      toast({ variant: 'destructive', title: 'Authentication Required', description: 'You must be logged in to like.' });
+      toast({ variant: 'destructive', title: tc('authRequired'), description: t('authLike') });
       return;
     }
 
@@ -165,7 +170,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
     // Warn if taking too long (>3s)
     const timeoutId = setTimeout(() => {
       console.warn('[CommentItem] Like action is taking longer than 3s...');
-      toast({ title: 'Slow Network', description: 'Saving your like is taking longer than usual...', variant: 'default' });
+      toast({ title: tc('slowNetwork'), description: t('slowLike'), variant: 'default' });
     }, 3000);
 
     try {
@@ -176,14 +181,14 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
       if (result.error) {
         // Revert on error
         setOptimisticLikedBy(currentLikedBy);
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: tc('error'), description: result.error });
       } else {
-        toast({ title: 'Success', description: 'Like saved.', duration: 2000 });
+        toast({ title: tc('success'), description: t('likeSaved'), duration: 2000 });
       }
     } catch (error) {
       clearTimeout(timeoutId);
       setOptimisticLikedBy(currentLikedBy);
-      toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not save like.' });
+      toast({ variant: 'destructive', title: tc('connectionFailed'), description: t('likeFailed') });
     }
     setIsLiking(false);
     onAction();
@@ -191,7 +196,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
 
   const handleReaction = async (reaction: string) => {
     if (!user) {
-      toast({ variant: 'destructive', title: 'Authentication Required', description: 'You must be logged in to react.' });
+      toast({ variant: 'destructive', title: tc('authRequired'), description: t('authReact') });
       return;
     }
 
@@ -219,7 +224,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
     // Warn if taking too long (>3s)
     const timeoutId = setTimeout(() => {
       console.warn('[CommentItem] Reaction action is taking longer than 3s...');
-      toast({ title: 'Slow Network', description: 'Saving your reaction is taking longer than usual...', variant: 'default' });
+      toast({ title: tc('slowNetwork'), description: t('slowReact'), variant: 'default' });
     }, 3000);
 
     try {
@@ -230,14 +235,14 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
       if (result.error) {
         // Revert on error
         setOptimisticReactions(currentReactions);
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: tc('error'), description: result.error });
       } else {
-        toast({ title: 'Success', description: 'Reaction saved.', duration: 2000 });
+        toast({ title: tc('success'), description: t('reactionSaved'), duration: 2000 });
       }
     } catch (error) {
       clearTimeout(timeoutId);
       setOptimisticReactions(currentReactions);
-      toast({ variant: 'destructive', title: 'Connection Failed', description: 'Could not save reaction.' });
+      toast({ variant: 'destructive', title: tc('connectionFailed'), description: t('reactionFailed') });
     }
     setIsReacting(false);
     onAction();
@@ -303,7 +308,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
               {canReply && (
                 <>
                   <span>·</span>
-                  <button onClick={() => setIsReplying(!isReplying)} className="font-medium hover:underline">Reply</button>
+                  <button onClick={() => setIsReplying(!isReplying)} className="font-medium hover:underline">{tc('reply')}</button>
                 </>
               )}
             </>
@@ -313,20 +318,20 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
               <span>·</span>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <button className="font-medium text-destructive hover:underline">Delete</button>
+                  <button className="font-medium text-destructive hover:underline">{tc('delete')}</button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogTitle>{tc('areYouSure')}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This will permanently delete this comment and all its replies. This action cannot be undone.
+                      {t('deleteBody')}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogCancel>{tc('cancel')}</AlertDialogCancel>
                     <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
                       {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                      Delete
+                      {tc('delete')}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -335,7 +340,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
           )}
           <span>·</span>
           <ReportDialog type="comment" contentId={comment.id} postId={post.id} reportedUserId={comment.authorId}>
-            <button className="font-medium hover:underline">Report</button>
+            <button className="font-medium hover:underline">{tc('report')}</button>
           </ReportDialog>
         </div>
         {isReplying && (
@@ -360,7 +365,7 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
               className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground mt-1"
             >
               <span className="w-6 h-px bg-muted-foreground/50" />
-              {showReplies ? 'Hide replies' : `View ${React.Children.count(children)} ${React.Children.count(children) === 1 ? 'reply' : 'replies'}`}
+              {showReplies ? t('hideReplies') : t('viewReplies', { count: React.Children.count(children) })}
             </button>
             {showReplies && <div className="space-y-4 pl-4 border-l-2 border-muted mt-2">{children}</div>}
           </>
@@ -372,6 +377,8 @@ function CommentItem({ comment, post, onAction, children, onAddComment, canReply
 
 const CommentForm = ({ postId, parentId = null, onCommentSubmitted, onCancel, autoFocus = false }: { postId: string, parentId?: string | null, onCommentSubmitted: (values: z.infer<typeof commentFormSchema>) => Promise<void>, onCancel?: () => void, autoFocus?: boolean }) => {
   const { user } = useUser();
+  const t = useTranslations('community.comments');
+  const tc = useTranslations('common');
   const form = useForm<z.infer<typeof commentFormSchema>>({
     resolver: zodResolver(commentFormSchema),
     defaultValues: { content: '', parentId: parentId },
@@ -385,7 +392,7 @@ const CommentForm = ({ postId, parentId = null, onCommentSubmitted, onCancel, au
       await onCommentSubmitted(values);
       form.reset({ content: '', parentId: parentId });
     } catch (error: any) {
-      form.setError('content', { type: 'manual', message: error.message || "Failed to post comment." });
+      form.setError('content', { type: 'manual', message: error.message || t('postFailed') });
     }
   }
 
@@ -404,7 +411,7 @@ const CommentForm = ({ postId, parentId = null, onCommentSubmitted, onCancel, au
               <FormItem>
                 <FormControl>
                   <Textarea
-                    placeholder={parentId ? "Write a reply..." : "Write a comment..."}
+                    placeholder={parentId ? t('writeReply') : t('writeComment')}
                     className="min-h-[40px] resize-none"
                     rows={1}
                     {...field}
@@ -417,11 +424,11 @@ const CommentForm = ({ postId, parentId = null, onCommentSubmitted, onCancel, au
           <div className="flex justify-end gap-2">
             {onCancel && (
               <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={isSubmitting}>
-                Cancel
+                {tc('cancel')}
               </Button>
             )}
             <Button type="submit" size="sm" disabled={isSubmitting || !form.formState.isValid}>
-              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Post'}
+              {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : tc('post')}
             </Button>
           </div>
         </form>
@@ -447,6 +454,8 @@ const renderCommentsRecursive = (
 
 
 export function CommentSection({ post }: { post: Post }) {
+  const t = useTranslations('community.comments');
+  const tc = useTranslations('common');
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
@@ -501,7 +510,7 @@ export function CommentSection({ post }: { post: Post }) {
     // Warn if taking too long (>3s)
     const timeoutId = setTimeout(() => {
       console.warn('[CommentSection] Comment action is taking longer than 3s...');
-      toast({ title: 'Slow Network', description: 'Saving your comment is taking longer than usual...', variant: 'default' });
+      toast({ title: tc('slowNetwork'), description: t('slowComment'), variant: 'default' });
     }, 3000);
 
     try {
@@ -518,13 +527,13 @@ export function CommentSection({ post }: { post: Post }) {
       clearTimeout(timeoutId);
 
       if (result.error) {
-        toast({ variant: 'destructive', title: 'Error', description: result.error });
+        toast({ variant: 'destructive', title: tc('error'), description: result.error });
       } else {
-        toast({ title: 'Comment Posted', description: 'Your comment has been saved.', duration: 3000 });
+        toast({ title: t('posted'), description: t('postedBody'), duration: 3000 });
       }
     } catch (e: any) {
       clearTimeout(timeoutId);
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to post comment.' });
+      toast({ variant: 'destructive', title: tc('error'), description: t('postFailed') });
     }
   };
 
@@ -557,7 +566,7 @@ export function CommentSection({ post }: { post: Post }) {
         <CommentForm postId={post.id} onCommentSubmitted={handleCreateComment} />
       ) : user ? (
         <p className="text-sm text-center text-muted-foreground py-2 bg-muted/50 rounded-md">
-          You don't have permission to comment.
+          {t('noPermission')}
         </p>
       ) : null}
 
@@ -576,7 +585,7 @@ export function CommentSection({ post }: { post: Post }) {
           {renderCommentsRecursive(commentsTree, post, () => { }, handleCreateComment, canReply, canReact)}
         </div>
       ) : (
-        <p className="text-sm text-center text-muted-foreground py-4">No comments yet. Be the first to reply!</p>
+        <p className="text-sm text-center text-muted-foreground py-4">{t('empty')}</p>
       )}
     </div>
   );

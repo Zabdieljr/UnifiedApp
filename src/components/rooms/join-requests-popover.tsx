@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     Popover,
     PopoverContent,
@@ -36,6 +37,7 @@ export function JoinRequestsPopover({
     isHost,
     isModerator = false,
 }: JoinRequestsPopoverProps) {
+    const t = useTranslations('room.tools');
     const [requests, setRequests] = useState<JoinRequest[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [respondingTo, setRespondingTo] = useState<string | null>(null);
@@ -112,7 +114,7 @@ export function JoinRequestsPopover({
                         {pendingCount > 0 ? (
                             <span className="font-semibold">{pendingCount} Request{pendingCount > 1 ? 's' : ''}</span>
                         ) : (
-                            <span className="text-sm">Join Requests</span>
+                            <span className="text-sm">{t('joinRequests')}</span>
                         )}
                         {pendingCount > 0 && (
                             <motion.span
@@ -134,7 +136,7 @@ export function JoinRequestsPopover({
                 <div className="p-4 border-b">
                     <h3 className="font-semibold flex items-center gap-2">
                         <UserPlus className="h-4 w-4" />
-                        Join Requests
+                        {t('joinRequests')}
                         {pendingCount > 0 && (
                             <Badge variant="secondary" className="bg-amber-500/20 text-amber-600">
                                 {pendingCount} pending
@@ -142,7 +144,7 @@ export function JoinRequestsPopover({
                         )}
                     </h3>
                     <p className="text-xs text-muted-foreground mt-1">
-                        People who want to join your room
+                        {t('joinBody')}
                     </p>
                 </div>
 
@@ -164,7 +166,7 @@ export function JoinRequestsPopover({
                         <div className="p-8 text-center">
                             <Users className="h-10 w-10 text-muted-foreground/50 mx-auto mb-2" />
                             <p className="text-sm text-muted-foreground">
-                                No pending requests
+                                {t('noRequests')}
                             </p>
                         </div>
                     ) : (
@@ -188,7 +190,7 @@ export function JoinRequestsPopover({
                                         <div className="flex-1 min-w-0">
                                             <p className="font-medium truncate">{request.displayName}</p>
                                             <p className="text-xs text-muted-foreground">
-                                                Wants to join
+                                                {t('wantsToJoin')}
                                             </p>
                                         </div>
 

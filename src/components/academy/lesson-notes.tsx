@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -45,6 +46,7 @@ export function LessonNotes({
     videoTimestamp,
     onTimestampClick
 }: LessonNotesProps) {
+    const t = useTranslations('academy.notes');
     const [notes, setNotes] = useState<Note[]>([]);
     const [newNote, setNewNote] = useState('');
     const [isExpanded, setIsExpanded] = useState(true);
@@ -153,7 +155,7 @@ export function LessonNotes({
             >
                 <div className="flex items-center gap-2">
                     <StickyNote className="w-4 h-4 text-primary" />
-                    <span className="font-medium">Lesson Notes</span>
+                    <span className="font-medium">{t('title')}</span>
                     {notes.length > 0 && (
                         <span className="text-xs bg-primary/20 text-primary px-2 py-0.5 rounded-full">
                             {notes.length}
@@ -176,7 +178,7 @@ export function LessonNotes({
                             <div className="space-y-2">
                                 <Textarea
                                     ref={textareaRef}
-                                    placeholder="Take a note..."
+                                    placeholder={t('placeholder')}
                                     value={newNote}
                                     onChange={(e) => setNewNote(e.target.value)}
                                     className="min-h-[80px] resize-none"
@@ -205,7 +207,7 @@ export function LessonNotes({
                                         ) : (
                                             <Plus className="w-3 h-3" />
                                         )}
-                                        Add Note
+                                        {t('add')}
                                     </Button>
                                 </div>
                             </div>
@@ -247,7 +249,7 @@ export function LessonNotes({
                                 </ScrollArea>
                             ) : (
                                 <p className="text-sm text-muted-foreground text-center py-4">
-                                    No notes yet. Start taking notes!
+                                    {t('none')}
                                 </p>
                             )}
 
@@ -260,7 +262,7 @@ export function LessonNotes({
                                     className="w-full gap-1.5"
                                 >
                                     <Download className="w-3 h-3" />
-                                    Export Notes
+                                    {t('export')}
                                 </Button>
                             )}
                         </div>

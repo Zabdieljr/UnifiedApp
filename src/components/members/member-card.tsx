@@ -1,6 +1,7 @@
 'use client';
 
 import { MemberProfile, MemberCardVariant, BADGE_PRESETS } from '@/types/member-directory';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ export function MemberCard({
     onMessage,
     isFollowing = false
 }: MemberCardProps) {
+    const t = useTranslations('members.card');
     const { user } = useUser();
     const isOwnProfile = user?.uid === member.uid;
     const encodedId = encodeUserId(member.uid);
@@ -95,7 +97,7 @@ export function MemberCard({
                         )}
                     </Link>
                     <p className="text-xs text-muted-foreground truncate">
-                        {member.isAgent ? 'AI Agent' : member.role}
+                        {member.isAgent ? t('aiAgent') : member.role}
                     </p>
                 </div>
             </div>
@@ -136,17 +138,17 @@ export function MemberCard({
                                     <TooltipTrigger>
                                         <CheckCircle2 className="h-4 w-4 text-blue-500" />
                                     </TooltipTrigger>
-                                    <TooltipContent>Verified Member</TooltipContent>
+                                    <TooltipContent>{t('verified')}</TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
                         )}
                     </Link>
                     <div className="flex items-center justify-center gap-2 mt-1">
                         <Badge variant={getRoleBadgeVariant(member.role)} className="text-xs">
-                            {member.isAgent ? 'AI Agent' : member.role}
+                            {member.isAgent ? t('aiAgent') : member.role}
                         </Badge>
                         {member.isOnline ? (
-                            <span className="text-xs text-green-500 font-medium">Online</span>
+                            <span className="text-xs text-green-500 font-medium">{t('online')}</span>
                         ) : formatLastActive() && (
                             <span className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
@@ -180,7 +182,7 @@ export function MemberCard({
                                 className="flex items-center gap-1 hover:text-primary"
                             >
                                 <Globe className="h-3 w-3" />
-                                Website
+                                {t('website')}
                             </a>
                         )}
                     </div>
@@ -227,15 +229,15 @@ export function MemberCard({
                 <div className="grid grid-cols-3 gap-2 py-3 border-t border-b mb-4">
                     <div className="text-center">
                         <p className="text-lg font-bold">{member.followersCount || 0}</p>
-                        <p className="text-xs text-muted-foreground">Followers</p>
+                        <p className="text-xs text-muted-foreground">{t('followers')}</p>
                     </div>
                     <div className="text-center">
                         <p className="text-lg font-bold">{member.followingCount || 0}</p>
-                        <p className="text-xs text-muted-foreground">Following</p>
+                        <p className="text-xs text-muted-foreground">{t('following')}</p>
                     </div>
                     <div className="text-center">
                         <p className="text-lg font-bold">{member.postsCount || 0}</p>
-                        <p className="text-xs text-muted-foreground">Posts</p>
+                        <p className="text-xs text-muted-foreground">{t('posts')}</p>
                     </div>
                 </div>
 
@@ -251,12 +253,12 @@ export function MemberCard({
                             {isFollowing ? (
                                 <>
                                     <UserMinus className="h-4 w-4 mr-1" />
-                                    Unfollow
+                                    {t('unfollow')}
                                 </>
                             ) : (
                                 <>
                                     <UserPlus className="h-4 w-4 mr-1" />
-                                    Follow
+                                    {t('follow')}
                                 </>
                             )}
                         </Button>
@@ -272,7 +274,7 @@ export function MemberCard({
 
                 {isOwnProfile && (
                     <Button variant="outline" size="sm" className="w-full" asChild>
-                        <Link href="/settings">Edit Profile</Link>
+                        <Link href="/settings">{t('editProfile')}</Link>
                     </Button>
                 )}
             </CardContent>

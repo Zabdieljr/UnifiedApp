@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
 import { useUser } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,6 +28,8 @@ interface DeletePostDialogProps {
 }
 
 export function DeletePostDialog({ post, children }: DeletePostDialogProps) {
+  const t = useTranslations('community.dialogs');
+  const tc = useTranslations('common');
   const { user } = useUser();
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +38,7 @@ export function DeletePostDialog({ post, children }: DeletePostDialogProps) {
 
   const handleDelete = async () => {
     if (!user) {
-      setError('You must be logged in to delete posts.');
+      setError(t('loginDelete'));
       return;
     }
     setIsDeleting(true);
@@ -49,13 +52,13 @@ export function DeletePostDialog({ post, children }: DeletePostDialogProps) {
         setError(result.error);
       } else {
         toast({
-          title: 'Post Deleted',
-          description: 'Your post has been permanently deleted.',
+          title: t('deleted'),
+          description: t('deletedBody'),
         });
         setIsOpen(false);
       }
     } catch (e: any) {
-      setError(e.message || 'An unexpected error occurred.');
+      setError(e.message || tc('unexpectedError'));
     } finally {
       setIsDeleting(false);
     }
@@ -66,23 +69,23 @@ export function DeletePostDialog({ post, children }: DeletePostDialogProps) {
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+          <AlertDialogTitle>{t('deleteTitle')}</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete your post and any associated media.
+            {t('deleteBody')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && (
           <Alert variant="destructive">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Error</AlertTitle>
+            <AlertTitle>{tc('error')}</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>{tc('cancel')}</AlertDialogCancel>
           <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-destructive hover:bg-destructive/90">
             {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Delete
+            {tc('delete')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
