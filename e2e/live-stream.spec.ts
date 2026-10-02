@@ -120,3 +120,38 @@ test('host goes live (vertical), a phone viewer watches and sends hearts, host e
     await viewerContext.close()
   }
 })
+
+// Android Chrome reads the camera request sideways (asking for tall returns wide). Simulate that
+// browser: Vertical must still end up tall (the app notices and flips the request), never cropped.
+test('Vertical gives a tall picture on a browser that reads camera requests sideways', async ({ page }) => {
+  test.setTimeout(180_000)
+  await page.addInitScript(() => {
+    const original = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = (c?: MediaStreamConstraints) => {
+      const v = c?.video
+      if (v && typeof v === 'object' && v.width && v.height) {
+        return original({ ...c, video: { ...v, width: v.height, height: v.width } })
+      }
+      return original(c)
+    }
+  })
+  await openAndSettle(page, '/live/studio')
+  await page.getByRole('button', { name: 'I Agree' }).waitFor({ timeout: 10_000 }).catch(() => {})
+  await acceptConsents(page)
+  await expect(page.getByTestId('device-camera')).toHaveAttribute('data-state', 'ready', { timeout: 60_000 })
+  await acceptConsents(page)
+  for (const [shape, tall] of [['Vertical', true], ['Horizontal', false]] as const) {
+    await page.getByRole('radio', { name: new RegExp(shape) }).click()
+    await expect.poll(async () => {
+      const f = await page.getByTestId('studio-frame').boundingBox()
+      return f!.height > f!.width
+    }, { timeout: 30_000, message: `${shape} frame shape` }).toBe(tall)
+    // The frame matches the camera picture (no crop)
+    const ratio = await page.getByTestId('studio-frame').evaluate(el => {
+      const v = el.querySelector('video')!
+      const r = el.getBoundingClientRect()
+      return Math.abs(r.width / r.height - v.videoWidth / v.videoHeight)
+    })
+    expect(ratio).toBeLessThan(0.05)
+  }
+})

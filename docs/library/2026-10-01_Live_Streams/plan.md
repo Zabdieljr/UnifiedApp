@@ -72,3 +72,12 @@ wide rather than zoomed. Changing the shape in the Studio restarts the camera, a
 are released. E2E checks that the frame's shape matches the camera picture (host and phone viewer).
 Also: Join Requests sits top-right on phones (it covered the controls), and the stream recap header
 no longer shows the room's "N peak".
+
+## Round 4: Vertical and Horizontal swapped on Android (2026-10-02)
+Owner's phone: choosing Vertical gave a wide picture and Horizontal a tall one. Android Chrome
+applies width/height to the camera sensor's own (sideways) orientation before rotating the
+picture. Fix (`src/lib/media/stream-camera.ts`, `openStreamCamera`): ask for the wanted shape,
+**measure** the picture as viewers will see it, and if it's the wrong shape ask again with
+width/height flipped. Remember the flip per device (`localStorage['stream-camera-flip']`) so the
+next time is right first try. Still never crops. Used by the Studio and the stream page.
+Tests: unit (`stream-camera.test.ts`, 7) and an E2E that simulates a sideways-reading browser.

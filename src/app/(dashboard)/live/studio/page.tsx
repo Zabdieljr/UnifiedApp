@@ -35,7 +35,8 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { getIdTokenOrThrow } from '@/firebase/id-token';
 import { createRoomAction } from '@/app/actions/live-actions';
-import { layoutRatio, streamCameraConstraints, type StreamLayout } from '@/components/rooms/stream-stage';
+import { layoutRatio, type StreamLayout } from '@/components/rooms/stream-stage';
+import { openStreamCamera } from '@/lib/media/stream-camera';
 
 const LAYOUTS: { id: StreamLayout; label: string; hint: string; icon: typeof Monitor }[] = [
     { id: 'auto', label: 'Auto', hint: 'Matches how you hold your device', icon: Sparkles },
@@ -155,7 +156,7 @@ function StudioPage() {
         }
         const tracks: MediaStreamTrack[] = [];
         try {
-            const cam = await navigator.mediaDevices.getUserMedia({ video: streamCameraConstraints(layout) });
+            const cam = await openStreamCamera(layout);
             tracks.push(...cam.getVideoTracks());
             setCameraState('ready');
         } catch (err) {
