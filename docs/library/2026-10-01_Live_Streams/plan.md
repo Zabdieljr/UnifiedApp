@@ -59,3 +59,16 @@ vertical picture that fits phones/tablets. Owner pre-approved the merge.
 
 Not covered by E2E: the 90-second auto-end (would need a 2-minute wait); the logic is a
 server-side time comparison.
+
+## Round 3: "it zooms in" (owner phone test, 2026-10-01)
+On the owner's Android phone the stream looked extremely zoomed. Cause: the phone camera sent a
+wide picture even when held upright, and the vertical frame (`object-cover` at 9:16, plus Chrome
+`crop-and-scale`) kept only about a third of it.
+Fix: **never crop.** The stage and the Studio preview always take the camera picture's real shape
+(`layoutRatio` uses the video's own ratio once known). The layout only picks what to ask the camera
+for, in its native shapes for the widest view (`streamCameraConstraints`: upright 720×960, wide
+1280×720, no `aspectRatio`/`crop-and-scale`). If a camera only sends wide pictures, the stream is
+wide rather than zoomed. Changing the shape in the Studio restarts the camera, and stale requests
+are released. E2E checks that the frame's shape matches the camera picture (host and phone viewer).
+Also: Join Requests sits top-right on phones (it covered the controls), and the stream recap header
+no longer shows the room's "N peak".
