@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, SkipForward, SkipBack, CheckCircle, Rewind, FastForward, PictureInPicture2, Clock, Zap } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -48,6 +49,8 @@ export function AcademyVideoPlayer({
     totalLessons,
     estimatedDuration = 600 // default 10 minutes
 }: AcademyVideoPlayerProps) {
+    const t = useTranslations('academy.player');
+    const tc = useTranslations('common');
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const progressBarRef = useRef<HTMLDivElement>(null);
@@ -361,8 +364,8 @@ export function AcademyVideoPlayer({
                                 <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
                                     <Zap className="w-8 h-8" />
                                     <div>
-                                        <p className="text-2xl font-bold">+25 XP</p>
-                                        <p className="text-sm opacity-80">Lesson Complete!</p>
+                                        <p className="text-2xl font-bold">{t('xp')}</p>
+                                        <p className="text-sm opacity-80">{t('lessonComplete')}</p>
                                     </div>
                                 </div>
                             </motion.div>
@@ -385,7 +388,7 @@ export function AcademyVideoPlayer({
                                 className="absolute top-4 right-4 bg-green-500/20 backdrop-blur-sm px-4 py-2 rounded-full flex items-center gap-2 border border-green-500/30 z-10"
                             >
                                 <CheckCircle className="w-5 h-5 text-green-500" />
-                                <span className="text-sm text-green-500 font-medium">Completed!</span>
+                                <span className="text-sm text-green-500 font-medium">{t('completed')}</span>
                             </motion.div>
                         )}
                     </AnimatePresence>
@@ -475,8 +478,8 @@ export function AcademyVideoPlayer({
                             <div className="bg-gradient-to-r from-yellow-500 to-orange-500 text-white px-8 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
                                 <Zap className="w-8 h-8" />
                                 <div>
-                                    <p className="text-2xl font-bold">+25 XP</p>
-                                    <p className="text-sm opacity-80">Lesson Complete!</p>
+                                    <p className="text-2xl font-bold">{t('xp')}</p>
+                                    <p className="text-sm opacity-80">{t('lessonComplete')}</p>
                                 </div>
                             </div>
                         </motion.div>
@@ -499,7 +502,7 @@ export function AcademyVideoPlayer({
                             className="absolute top-4 right-4 bg-green-500/20 backdrop-blur-sm px-4 py-2 rounded-full flex items-center gap-2 border border-green-500/30"
                         >
                             <CheckCircle className="w-5 h-5 text-green-500" />
-                            <span className="text-sm text-green-500 font-medium">Completed!</span>
+                            <span className="text-sm text-green-500 font-medium">{t('completed')}</span>
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -520,8 +523,8 @@ export function AcademyVideoPlayer({
                             >
                                 <CheckCircle className="w-16 h-16 text-green-500" />
                             </motion.div>
-                            <h3 className="text-2xl font-bold text-white">Lesson Complete!</h3>
-                            <p className="text-white/70">Next lesson starting in...</p>
+                            <h3 className="text-2xl font-bold text-white">{t('lessonComplete')}</h3>
+                            <p className="text-white/70">{t('nextStarting')}</p>
                             <div className="relative w-24 h-24">
                                 <svg className="w-full h-full -rotate-90">
                                     <circle cx="48" cy="48" r="42" stroke="white" strokeWidth="4" fill="transparent" opacity="0.2" />
@@ -548,11 +551,11 @@ export function AcademyVideoPlayer({
                             </div>
                             <div className="flex gap-4">
                                 <Button variant="outline" onClick={cancelAutoAdvance} className="bg-white/10 border-white/20 text-white hover:bg-white/20">
-                                    Cancel
+                                    {tc('cancel')}
                                 </Button>
                                 <Button onClick={onNextLesson} className="bg-gradient-to-r from-primary to-purple-600">
                                     <SkipForward className="w-4 h-4 mr-2" />
-                                    Play Now
+                                    {t('playNow')}
                                 </Button>
                             </div>
                         </motion.div>
@@ -640,7 +643,7 @@ export function AcademyVideoPlayer({
                                                         <SkipBack className="w-5 h-5" />
                                                     </button>
                                                 </TooltipTrigger>
-                                                <TooltipContent>Previous lesson</TooltipContent>
+                                                <TooltipContent>{t('prev')}</TooltipContent>
                                             </Tooltip>
                                         )}
 
@@ -657,7 +660,7 @@ export function AcademyVideoPlayer({
                                                         <SkipForward className="w-5 h-5" />
                                                     </button>
                                                 </TooltipTrigger>
-                                                <TooltipContent>Next lesson (N)</TooltipContent>
+                                                <TooltipContent>{t('next')}</TooltipContent>
                                             </Tooltip>
                                         )}
 
@@ -713,7 +716,7 @@ export function AcademyVideoPlayer({
                                                     <PictureInPicture2 className="w-5 h-5" />
                                                 </button>
                                             </TooltipTrigger>
-                                            <TooltipContent>Picture in Picture (P)</TooltipContent>
+                                            <TooltipContent>{t('pip')}</TooltipContent>
                                         </Tooltip>
 
                                         {/* Fullscreen */}
@@ -723,7 +726,7 @@ export function AcademyVideoPlayer({
                                                     {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
                                                 </button>
                                             </TooltipTrigger>
-                                            <TooltipContent>Fullscreen (F)</TooltipContent>
+                                            <TooltipContent>{t('fullscreen')}</TooltipContent>
                                         </Tooltip>
                                     </div>
                                 </div>

@@ -15,7 +15,8 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on the ow
 
 ## Phase 2: Main screens
 - [x] Batch 1: Community (page, composer, post card, comments, post dialogs, report, bookmark, author card, topics, trending, Academy/Shop spotlights) · Live Rooms list + room cards + Start a Room · floating help menu · account menu + online status · side menu Settings. Shared words in `common`; dates in Spanish (`src/i18n/dates.ts`)
-- [ ] Batch 2: inside a room/stream (controls, chat, polls, board) · Live Streams + Studio + recap · Academy · Members · Profile
+- [x] Batch 2: inside a room/stream (header, chat, controls, people, stream picture + hearts, end dialog, recap, board, polls, recommendations, invite/remove, join requests, moderation log, present, branding, stage, whiteboard) · Live Streams list + cards + Studio · Academy (main, course page, player, reviews, notes, certificate) · Members (directory, filters, cards, spotlight, people you may know, quick intro) · Profile. Recommendation note made neutral (was "not medical advice")
+- [ ] Academy: My Learning + Document Library pages
 - [ ] Batch 3: login / sign-up / onboarding, consent dialogs, remaining toasts
 
 ## Phase 3: Everything else

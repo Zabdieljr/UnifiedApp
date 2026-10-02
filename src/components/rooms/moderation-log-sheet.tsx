@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     Sheet,
     SheetContent,
@@ -67,6 +68,9 @@ export function ModerationLogSheet({
     onOpenChange,
     roomId,
 }: ModerationLogSheetProps) {
+    const t = useTranslations('room.tools');
+    const ta = useTranslations('room.modActions');
+    const tr = useTranslations('room.modReasons');
     const [logs, setLogs] = useState<ModerationLogEntry[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -90,6 +94,7 @@ export function ModerationLogSheet({
 
     const getReasonLabel = (reason: string) => {
         const found = MODERATION_REASONS.find(r => r.value === reason);
+        if (found && tr.has(found.value)) return tr(found.value);
         return found?.label || reason;
     };
 
@@ -100,10 +105,10 @@ export function ModerationLogSheet({
         const hours = Math.floor(diff / 3600000);
         const days = Math.floor(diff / 86400000);
 
-        if (minutes < 1) return 'Just now';
-        if (minutes < 60) return `${minutes}m ago`;
-        if (hours < 24) return `${hours}h ago`;
-        return `${days}d ago`;
+        if (minutes < 1) return t('justNow');
+        if (minutes < 60) return t('minutesAgo', { n: minutes });
+        if (hours < 24) return t('hoursAgo', { n: hours });
+        return t('daysAgo', { n: days });
     };
 
     const getInitials = (name: string) => {
@@ -116,10 +121,10 @@ export function ModerationLogSheet({
                 <SheetHeader className="p-4 border-b">
                     <SheetTitle className="flex items-center gap-2">
                         <Shield className="h-5 w-5 text-primary" />
-                        Moderation Log
+                        {t('logTitle')}
                     </SheetTitle>
                     <SheetDescription>
-                        History of moderation actions in this room
+                        {t('logBody')}
                     </SheetDescription>
                 </SheetHeader>
 
@@ -141,10 +146,10 @@ export function ModerationLogSheet({
                         <div className="flex flex-col items-center justify-center h-64 text-center p-4">
                             <FileText className="h-12 w-12 text-muted-foreground/50 mb-3" />
                             <p className="text-muted-foreground">
-                                No moderation actions recorded
+                                {t('noLog')}
                             </p>
                             <p className="text-xs text-muted-foreground mt-1">
-                                Actions will appear here when moderators take action
+                                {t('noLogHint')}
                             </p>
                         </div>
                     ) : (
@@ -172,7 +177,7 @@ export function ModerationLogSheet({
                                                 variant="outline"
                                                 className={cn("text-xs", actionColors[log.action])}
                                             >
-                                                {actionLabels[log.action]}
+                                                {ta.has(log.action) ? ta(log.action) : actionLabels[log.action]}
                                             </Badge>
                                             <span className="text-xs text-muted-foreground ml-auto flex items-center gap-1">
                                                 <Clock className="h-3 w-3" />
@@ -182,7 +187,7 @@ export function ModerationLogSheet({
 
                                         {/* Target User */}
                                         <div className="flex items-center gap-2 text-sm">
-                                            <span className="text-muted-foreground">Target:</span>
+                                            <span className="text-muted-foreground">{t('target')}</span>
                                             <span className="font-medium">{log.targetUserName}</span>
                                         </div>
 
@@ -194,7 +199,7 @@ export function ModerationLogSheet({
 
                                         {/* Reason */}
                                         <div className="flex items-center gap-2 text-sm">
-                                            <span className="text-muted-foreground">Reason:</span>
+                                            <span className="text-muted-foreground">{t('reason')}</span>
                                             <Badge variant="secondary" className="text-xs">
                                                 {getReasonLabel(log.reason)}
                                             </Badge>
@@ -203,7 +208,7 @@ export function ModerationLogSheet({
                                         {/* Custom Note */}
                                         {log.customNote && (
                                             <div className="text-sm p-2 rounded bg-muted/50">
-                                                <p className="text-xs text-muted-foreground mb-1">Note:</p>
+                                                <p className="text-xs text-muted-foreground mb-1">{t('note')}</p>
                                                 <p className="text-sm">{log.customNote}</p>
                                             </div>
                                         )}

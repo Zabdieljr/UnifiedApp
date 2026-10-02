@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { useUser, useFirestore } from '@/firebase';
 import { useRoomMedia } from '@/hooks/use-room-media';
@@ -132,6 +133,7 @@ type ChatMessage = RoomChatMessage;
 
 // Room header with info
 function RoomHeader({ room }: { room: LiveRoom }) {
+    const t = useTranslations('room');
     const category = ROOM_CATEGORIES.find(c => c.id === room.category?.id);
 
     return (
@@ -170,7 +172,7 @@ function RoomHeader({ room }: { room: LiveRoom }) {
                                     <span className="animate-ping absolute h-full w-full rounded-full bg-green-400" />
                                     <span className="relative rounded-full h-2 w-2 bg-green-500" />
                                 </span>
-                                Live
+                                {t('live')}
                             </Badge>
                             {room.isRecording && (
                                 <Badge variant="destructive" className="gap-1 text-xs shrink-0">
@@ -209,6 +211,7 @@ function ChatPanel({
     messages: ChatMessage[];
     onSendMessage: (content: string) => void;
 }) {
+    const t = useTranslations('room');
     const [newMessage, setNewMessage] = useState('');
     const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -229,7 +232,7 @@ function ChatPanel({
                 <div className="space-y-3">
                     {messages.length === 0 && (
                         <p className="text-center text-xs text-muted-foreground py-8">
-                            No messages yet. Say something!
+                            {t('noMessages')}
                         </p>
                     )}
                     <AnimatePresence initial={false}>
@@ -264,7 +267,7 @@ function ChatPanel({
             <div className="p-4 border-t shrink-0">
                 <div className="flex gap-2">
                     <Input
-                        placeholder="Say something..."
+                        placeholder={t('saySomething')}
                         value={newMessage}
                         onChange={(e) => setNewMessage(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && handleSend()}
@@ -280,6 +283,8 @@ function ChatPanel({
 }
 
 export default function RoomPage() {
+    const t = useTranslations('room');
+    const tc = useTranslations('common');
     const router = useRouter();
     const params = useParams();
     const roomId = params.roomId as string;
@@ -479,7 +484,7 @@ export default function RoomPage() {
             setHandRaises(raises);
         }, (error) => {
             console.error('[RoomPage] Room snapshot error:', error);
-            toast({ title: 'Connection error', description: 'Could not load room data.', variant: 'destructive' });
+            toast({ title: t('connectionError'), description: t('couldNotLoad'), variant: 'destructive' });
         });
 
         // Real-time chat subscription
@@ -592,16 +597,16 @@ export default function RoomPage() {
             unsubRecs();
             unsubFiles();
         };
-    }, [roomId, user?.uid, firestore, toast]);
+    }, [roomId, user?.uid, firestore, toast, t]);
 
     // Control handlers
     const handleToggleMute = useCallback(() => {
         setControls(prev => ({ ...prev, isMuted: !prev.isMuted }));
         toast({
-            title: controls.isMuted ? 'Microphone on' : 'Microphone muted',
+            title: controls.isMuted ? t('micOn') : t('micMuted'),
             duration: 2000,
         });
-    }, [controls.isMuted, toast]);
+    }, [controls.isMuted, toast, t]);
 
     const handleToggleDeafen = useCallback(() => {
         setControls(prev => ({ ...prev, isDeafened: !prev.isDeafened }));
@@ -616,91 +621,91 @@ export default function RoomPage() {
         const result = await raiseHandAction(roomId, await getIdTokenOrThrow(), newState);
         if (result.success) {
             toast({
-                title: newState ? 'Hand raised' : 'Hand lowered',
-                description: newState ? 'The host will see your request' : undefined,
+                title: newState ? t('handRaised') : t('handLowered'),
+                description: newState ? t('hostWillSee') : undefined,
                 duration: 2000,
             });
         } else {
             // Revert on error
             setControls(prev => ({ ...prev, isHandRaised: !newState }));
         }
-    }, [controls.isHandRaised, roomId, user?.uid, toast]);
+    }, [controls.isHandRaised, roomId, user?.uid, toast, t]);
 
     const handleReaction = useCallback(async (emoji: string) => {
         await sendReactionAction(await getIdTokenOrThrow(), roomId, emoji);
         toast({
-            title: `You reacted ${emoji}`,
+            title: t('reacted', { emoji }),
             duration: 1500,
         });
-    }, [roomId, toast]);
+    }, [roomId, toast, t]);
 
     const handleShare = useCallback(() => {
         const url = `${window.location.origin}/rooms/${roomId}`;
         navigator.clipboard.writeText(url).then(() => {
-            toast({ title: 'Room link copied!', description: 'Share it to invite others.', duration: 2000 });
+            toast({ title: t('linkCopied'), description: t('shareIt'), duration: 2000 });
         }).catch(() => {
-            toast({ title: 'Could not copy link', variant: 'destructive' });
+            toast({ title: t('copyFailed'), variant: 'destructive' });
         });
-    }, [roomId, toast]);
+    }, [roomId, toast, t]);
 
     const handleLeaveRoom = useCallback(async () => {
         if (user?.uid) {
             await leaveRoomAction(roomId, await getIdTokenOrThrow());
         }
         toast({
-            title: 'Left the room',
-            description: 'You left quietly',
+            title: t('left'),
+            description: t('leftQuietly'),
         });
         router.push('/rooms');
-    }, [roomId, user?.uid, router, toast]);
+    }, [roomId, user?.uid, router, toast, t]);
 
     const handlePromoteToSpeaker = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !(isHost || isModerator)) return;
 
         const result = await promoteToSpeakerAction(roomId, targetUserId, await getIdTokenOrThrow());
         if (result.success) {
-            toast({ title: 'Promoted to speaker', description: 'User is now a speaker' });
+            toast({ title: t('promoted'), description: t('promotedBody') });
             // onSnapshot handles the UI update automatically
         } else {
             toast({
-                title: 'Error',
-                description: result.error || 'Could not promote user',
+                title: tc('error'),
+                description: result.error || t('promoteFailed'),
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, isModerator, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, toast, t, tc]);
 
     const handleDemoteToListener = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !(isHost || isModerator)) return;
 
         const result = await demoteToListenerAction(roomId, targetUserId, await getIdTokenOrThrow());
         if (result.success) {
-            toast({ title: 'Demoted to listener', description: 'User is now a listener' });
+            toast({ title: t('demoted'), description: t('demotedBody') });
             // onSnapshot handles the UI update automatically
         } else {
             toast({
-                title: 'Error',
-                description: result.error || 'Could not demote user',
+                title: tc('error'),
+                description: result.error || t('demoteFailed'),
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, isModerator, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, toast, t, tc]);
 
     const handleMuteParticipant = useCallback(async (targetUserId: string, mute: boolean) => {
         if (!user?.uid || !(isHost || isModerator)) return;
 
         const result = await muteParticipantAction(roomId, targetUserId, await getIdTokenOrThrow(), mute);
         if (result.success) {
-            toast({ title: mute ? 'Participant muted' : 'Participant unmuted', duration: 2000 });
+            toast({ title: mute ? t('muted') : t('unmuted'), duration: 2000 });
             // onSnapshot handles the UI update automatically
         } else {
             toast({
-                title: 'Error',
-                description: result.error || 'Could not mute participant',
+                title: tc('error'),
+                description: result.error || t('muteFailed'),
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, isModerator, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, toast, t, tc]);
 
     const handleRemoveParticipant = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !(isHost || isModerator)) return;
@@ -734,126 +739,126 @@ export default function RoomPage() {
 
         if (result.success) {
             toast({
-                title: ban ? 'User banned' : 'User removed',
-                description: ban ? 'User has been removed and banned from the room' : 'User has been removed from the room',
+                title: ban ? t('banned') : t('removed'),
+                description: ban ? t('bannedBody') : t('removedBody'),
             });
             // onSnapshot handles the UI update automatically
         } else {
             toast({
-                title: 'Error',
-                description: result.error || 'Could not remove participant',
+                title: tc('error'),
+                description: result.error || t('removeFailed'),
                 variant: 'destructive',
             });
         }
         setKickTargetUser(null);
-    }, [roomId, user?.uid, isHost, isModerator, kickTargetUser, toast]);
+    }, [roomId, user?.uid, isHost, isModerator, kickTargetUser, toast, t, tc]);
 
     const handleInviteUser = useCallback(async (inviteeId: string) => {
         if (!user?.uid || !isHost) return;
 
         const result = await inviteUserToRoomAction(roomId, await getIdTokenOrThrow(), inviteeId);
         if (result.success) {
-            toast({ title: 'Invitation sent', description: 'User can now join this room', duration: 2000 });
+            toast({ title: t('invited'), description: t('invitedBody'), duration: 2000 });
             // onSnapshot handles the UI update automatically
         } else {
             toast({
-                title: 'Error',
-                description: result.error || 'Could not invite user',
+                title: tc('error'),
+                description: result.error || t('inviteFailed'),
                 variant: 'destructive',
             });
         }
-    }, [roomId, user?.uid, isHost, toast]);
+    }, [roomId, user?.uid, isHost, toast, t, tc]);
 
     const handleAssignModerator = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !isHost) return;
         const result = await assignModeratorAction(roomId, await getIdTokenOrThrow(), targetUserId);
         if (result.success) {
-            toast({ title: 'Moderator assigned', duration: 2000 });
+            toast({ title: t('modAssigned'), duration: 2000 });
         } else {
-            toast({ title: 'Error', description: result.error || 'Could not assign moderator', variant: 'destructive' });
+            toast({ title: tc('error'), description: result.error || t('modAssignFailed'), variant: 'destructive' });
         }
-    }, [roomId, user?.uid, isHost, toast]);
+    }, [roomId, user?.uid, isHost, toast, t, tc]);
 
     const handleRemoveModerator = useCallback(async (targetUserId: string) => {
         if (!user?.uid || !isHost) return;
         const result = await removeModeratorAction(roomId, await getIdTokenOrThrow(), targetUserId);
         if (result.success) {
-            toast({ title: 'Moderator removed', duration: 2000 });
+            toast({ title: t('modRemoved'), duration: 2000 });
         } else {
-            toast({ title: 'Error', description: result.error || 'Could not remove moderator', variant: 'destructive' });
+            toast({ title: tc('error'), description: result.error || t('modRemoveFailed'), variant: 'destructive' });
         }
-    }, [roomId, user?.uid, isHost, toast]);
+    }, [roomId, user?.uid, isHost, toast, t, tc]);
 
     const handleSendMessage = useCallback(async (content: string) => {
         if (!user?.uid) return;
         // onSnapshot delivers the message to all clients (including sender) in real-time
         const result = await sendRoomChatAction(roomId, await getIdTokenOrThrow(), content);
         if (!result.success) {
-            toast({ title: 'Error sending message', variant: 'destructive' });
+            toast({ title: t('sendFailed'), variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     // ── Poll handlers ─────────────────────────────────────────
     const handleCreatePoll = useCallback(async (question: string, options: string[]) => {
         if (!user?.uid) return;
         const result = await createPollAction(roomId, await getIdTokenOrThrow(), question, options);
         if (!result.success) {
-            toast({ title: 'Could not create poll', description: result.error, variant: 'destructive' });
+            toast({ title: t('pollCreateFailed'), description: result.error, variant: 'destructive' });
             throw new Error(result.error); // keep the dialog open on failure
         }
-        toast({ title: 'Poll launched', duration: 2000 });
-    }, [roomId, user?.uid, toast]);
+        toast({ title: t('pollLaunched'), duration: 2000 });
+    }, [roomId, user?.uid, toast, t]);
 
     const handleVotePoll = useCallback(async (pollId: string, optionId: string) => {
         if (!user?.uid) return;
         const result = await voteInPollAction(roomId, pollId, await getIdTokenOrThrow(), optionId);
         if (!result.success) {
-            toast({ title: 'Could not record vote', description: result.error, variant: 'destructive' });
+            toast({ title: t('voteFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     const handleClosePoll = useCallback(async (pollId: string) => {
         if (!user?.uid) return;
         const result = await closePollAction(roomId, pollId, await getIdTokenOrThrow());
         if (!result.success) {
-            toast({ title: 'Could not close poll', description: result.error, variant: 'destructive' });
+            toast({ title: t('pollCloseFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     const handleDeletePoll = useCallback(async (pollId: string) => {
         if (!user?.uid) return;
         const result = await deletePollAction(roomId, pollId, await getIdTokenOrThrow());
         if (!result.success) {
-            toast({ title: 'Could not delete poll', description: result.error, variant: 'destructive' });
+            toast({ title: t('pollDeleteFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     // ── Recommendations board handlers ────────────────────────
     const handlePinRecommendation = useCallback(async (payload: PinRecommendationPayload) => {
         if (!user?.uid) return;
         const result = await pinRecommendationAction(roomId, await getIdTokenOrThrow(), payload);
         if (!result.success) {
-            toast({ title: 'Could not add', description: result.error, variant: 'destructive' });
+            toast({ title: t('addFailed'), description: result.error, variant: 'destructive' });
             throw new Error(result.error); // keep the dialog open on failure
         }
-        toast({ title: 'Pinned to the board', duration: 2000 });
-    }, [roomId, user?.uid, toast]);
+        toast({ title: t('pinned'), duration: 2000 });
+    }, [roomId, user?.uid, toast, t]);
 
     const handleEditRecommendation = useCallback(async (recId: string, patch: { title?: string; url?: string; note?: string }) => {
         if (!user?.uid) return;
         const result = await editRecommendationAction(roomId, recId, await getIdTokenOrThrow(), patch);
         if (!result.success) {
-            toast({ title: 'Could not update', description: result.error, variant: 'destructive' });
+            toast({ title: t('updateFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     const handleRemoveRecommendation = useCallback(async (recId: string) => {
         if (!user?.uid) return;
         const result = await unpinRecommendationAction(roomId, recId, await getIdTokenOrThrow());
         if (!result.success) {
-            toast({ title: 'Could not remove', description: result.error, variant: 'destructive' });
+            toast({ title: t('removeItemFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     const handleOpenRecommendation = useCallback((rec: RoomRecommendation) => {
         getIdTokenOrThrow().then(t => trackRecommendationClickAction(t, roomId, rec.id)).catch(() => {});
@@ -873,40 +878,40 @@ export default function RoomPage() {
         if (!user?.uid) return;
         const result = await deleteFileAction(roomId, await getIdTokenOrThrow(), file.id);
         if (!result.success) {
-            toast({ title: 'Could not delete file', description: result.error, variant: 'destructive' });
+            toast({ title: t('fileDeleteFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     // ── Branding handlers ─────────────────────────────────────
     const handleSaveBranding = useCallback(async (branding: RoomBranding, saveAsIdentity: boolean) => {
         if (!user?.uid) return;
         const result = await setRoomBrandingAction(roomId, await getIdTokenOrThrow(), branding);
         if (!result.success) {
-            toast({ title: 'Could not save branding', description: result.error, variant: 'destructive' });
+            toast({ title: t('brandingFailed'), description: result.error, variant: 'destructive' });
             throw new Error(result.error);
         }
         if (saveAsIdentity) {
             await setStudioIdentityAction(await getIdTokenOrThrow(), branding).catch(() => {});
         }
-        toast({ title: saveAsIdentity ? 'Branding applied & saved as your identity' : 'Branding applied', duration: 2000 });
-    }, [roomId, user?.uid, toast]);
+        toast({ title: saveAsIdentity ? t('brandingSaved') : t('brandingApplied'), duration: 2000 });
+    }, [roomId, user?.uid, toast, t]);
 
     const handleClearBranding = useCallback(async () => {
         if (!user?.uid) return;
         const result = await clearRoomBrandingAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
-            toast({ title: 'Could not reset branding', description: result.error, variant: 'destructive' });
+            toast({ title: t('brandingResetFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     // ── Shared stage (PDF / screen) handlers ──────────────────
     const handleStagePageChange = useCallback(async (page: number) => {
         if (!user?.uid) return;
         const result = await setStagePdfPageAction(roomId, await getIdTokenOrThrow(), page);
         if (!result.success) {
-            toast({ title: 'Could not change page', description: result.error, variant: 'destructive' });
+            toast({ title: t('pageFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast]);
+    }, [roomId, user?.uid, toast, t]);
 
     // Stop any local outbound video (camera/screen) without clearing the stage.
     // Detaches the 'ended' handler first so it doesn't re-trigger a stage clear.
@@ -953,9 +958,9 @@ export default function RoomPage() {
             screenTrackRef.current = null;
             setLocalVideoStream(null);
             setVideoMode('off');
-            toast({ title: 'Could not share screen', description: result.error, variant: 'destructive' });
+            toast({ title: t('shareScreenFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode]);
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, t]);
 
     // Switching the stage only frees the video slot if it was a SCREEN share —
     // a camera tile is independent of the stage and must survive PDF/whiteboard.
@@ -971,11 +976,11 @@ export default function RoomPage() {
         releaseScreenIfActive(); // PDF takes the stage; keep the camera tile
         const result = await presentFileAction(roomId, await getIdTokenOrThrow(), file.id);
         if (!result.success) {
-            toast({ title: 'Could not present file', description: result.error, variant: 'destructive' });
+            toast({ title: t('presentFailed'), description: result.error, variant: 'destructive' });
         } else {
-            toast({ title: 'Presenting', description: file.name, duration: 2000 });
+            toast({ title: t('presenting'), description: file.name, duration: 2000 });
         }
-    }, [roomId, user?.uid, toast, releaseScreenIfActive]);
+    }, [roomId, user?.uid, toast, releaseScreenIfActive, t]);
 
     // Stop whatever is on the stage (screen video only stops if it was the source)
     const handleStopStage = useCallback(async () => {
@@ -983,18 +988,18 @@ export default function RoomPage() {
         releaseScreenIfActive();
         const result = await clearStageAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
-            toast({ title: 'Could not stop sharing', description: result.error, variant: 'destructive' });
+            toast({ title: t('stopShareFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, releaseScreenIfActive]);
+    }, [roomId, user?.uid, toast, releaseScreenIfActive, t]);
 
     const handleOpenWhiteboard = useCallback(async () => {
         if (!user?.uid) return;
         releaseScreenIfActive(); // whiteboard takes the stage; keep the camera tile
         const result = await startWhiteboardAction(roomId, await getIdTokenOrThrow());
         if (!result.success) {
-            toast({ title: 'Could not open whiteboard', description: result.error, variant: 'destructive' });
+            toast({ title: t('whiteboardFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, releaseScreenIfActive]);
+    }, [roomId, user?.uid, toast, releaseScreenIfActive, t]);
 
     // Live Stream picture shape (undefined for regular rooms)
     const streamLayout = room?.format === 'stream' ? (room.streamLayout ?? 'auto') : undefined;
@@ -1022,7 +1027,7 @@ export default function RoomPage() {
                 ? await openStreamCamera(streamLayout)
                 : await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         } catch {
-            toast({ title: 'Camera unavailable', description: 'Allow camera access to turn on video.', variant: 'destructive' });
+            toast({ title: t('cameraUnavailable'), description: t('allowCamera'), variant: 'destructive' });
             return;
         }
         stopLocalVideo();
@@ -1033,9 +1038,9 @@ export default function RoomPage() {
             media.getTracks().forEach(t => t.stop());
             setLocalVideoStream(null);
             setVideoMode('off');
-            toast({ title: 'Could not turn on camera', description: result.error, variant: 'destructive' });
+            toast({ title: t('cameraFailed'), description: result.error, variant: 'destructive' });
         }
-    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage, streamLayout]);
+    }, [roomId, user?.uid, toast, stopLocalVideo, videoMode, handleStopStage, streamLayout, t]);
 
     // Going live from the Studio: turn the host's camera on (if chosen), then tidy the URL
     const goLiveAppliedRef = useRef(false);
@@ -1059,13 +1064,13 @@ export default function RoomPage() {
         setEndingStream(false);
         setShowEndStream(false);
         if (!result.success) {
-            toast({ title: 'Could not end the stream', description: result.error, variant: 'destructive' });
+            toast({ title: t('endStreamFailed'), description: result.error, variant: 'destructive' });
             return;
         }
         stopLocalVideo();
         setVideoMode('off');
-        toast({ title: 'Stream ended', description: "Here's how it went." });
-    }, [roomId, toast, stopLocalVideo]);
+        toast({ title: t('streamEnded'), description: t('howItWent') });
+    }, [roomId, toast, stopLocalVideo, t]);
 
     // Heart taps: batched into one reaction call per second, however fast people tap
     const pendingLikesRef = useRef(0);
@@ -1114,7 +1119,7 @@ export default function RoomPage() {
                 <div className="flex-1 flex items-center justify-center">
                     <div className="text-center">
                         <Radio className="h-16 w-16 mx-auto mb-4 text-primary animate-pulse" />
-                        <p className="text-muted-foreground">Joining room...</p>
+                        <p className="text-muted-foreground">{t('joining')}</p>
                     </div>
                 </div>
             </div>
@@ -1126,12 +1131,12 @@ export default function RoomPage() {
             <div className="h-screen flex items-center justify-center">
                 <Card className="p-8 text-center max-w-md">
                     <Radio className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                    <h2 className="text-xl font-semibold mb-2">Room not found</h2>
+                    <h2 className="text-xl font-semibold mb-2">{t('notFound')}</h2>
                     <p className="text-muted-foreground mb-4">
-                        This room may have ended or doesn't exist.
+                        {t('notFoundBody')}
                     </p>
                     <Button asChild>
-                        <Link href="/rooms">Back to Rooms</Link>
+                        <Link href="/rooms">{t('backToRooms')}</Link>
                     </Button>
                 </Card>
             </div>
@@ -1281,7 +1286,7 @@ export default function RoomPage() {
                     onToggleDeafen={handleToggleDeafen}
                     onRaiseHand={handleRaiseHand}
                     onLeaveRoom={room.format === 'stream' && isHost ? () => setShowEndStream(true) : handleLeaveRoom}
-                    leaveLabel={room.format === 'stream' && isHost ? 'End stream' : undefined}
+                    leaveLabel={room.format === 'stream' && isHost ? t('endStream') : undefined}
                     onReaction={handleReaction}
                     onToggleParticipants={() => setControls(prev => ({ ...prev, showParticipants: !prev.showParticipants }))}
                     onToggleChat={() => setControls(prev => ({ ...prev, showChat: !prev.showChat }))}
@@ -1326,7 +1331,7 @@ export default function RoomPage() {
                         <SheetHeader className="p-4 border-b">
                             <SheetTitle className="flex items-center gap-2">
                                 <MessageSquare className="h-5 w-5" />
-                                Room Chat
+                                {t('roomChat')}
                             </SheetTitle>
                         </SheetHeader>
                         <ChatPanel messages={chatMessages} onSendMessage={handleSendMessage} />
@@ -1503,19 +1508,19 @@ export default function RoomPage() {
                 <AlertDialog open={showEndStream} onOpenChange={setShowEndStream}>
                     <AlertDialogContent>
                         <AlertDialogHeader>
-                            <AlertDialogTitle>End the stream for everyone?</AlertDialogTitle>
+                            <AlertDialogTitle>{t('endTitle')}</AlertDialogTitle>
                             <AlertDialogDescription>
-                                Viewers will see that the stream has ended. You&apos;ll get a short recap.
+                                {t('endBody')}
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                            <AlertDialogCancel disabled={endingStream}>Keep streaming</AlertDialogCancel>
+                            <AlertDialogCancel disabled={endingStream}>{t('keepStreaming')}</AlertDialogCancel>
                             <AlertDialogAction
                                 onClick={(e) => { e.preventDefault(); handleEndStream(); }}
                                 disabled={endingStream}
                                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                             >
-                                {endingStream ? 'Ending…' : 'End stream'}
+                                {endingStream ? t('ending') : t('endStream')}
                             </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>

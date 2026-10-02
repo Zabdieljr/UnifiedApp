@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { dateLocale } from '@/i18n/dates';
+import { useLocale, useTranslations } from 'next-intl';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useUser, useMemoFirebase } from '@/firebase';
 import { doc, getDoc, collection, query, where, orderBy, limit, updateDoc, arrayUnion, arrayRemove, increment } from 'firebase/firestore';
@@ -89,6 +91,9 @@ const socialIcons: Record<string, React.ElementType> = {
 };
 
 export default function UserProfilePage() {
+    const t = useTranslations('profile');
+    const tc = useTranslations('common');
+    const locale = useLocale();
     const params = useParams();
     const router = useRouter();
     const { user: currentUser } = useUser();
@@ -165,16 +170,16 @@ export default function UserProfilePage() {
         if (!currentUser) {
             toast({
                 variant: 'destructive',
-                title: 'Sign in required',
-                description: 'Please sign in to follow users.',
+                title: t('signIn'),
+                description: t('signInFollow'),
             });
             return;
         }
 
         if (currentUser.uid === userId) {
             toast({
-                title: 'Oops!',
-                description: "You can't follow yourself 😄",
+                title: t('oops'),
+                description: t('selfFollow'),
             });
             return;
         }
@@ -204,8 +209,8 @@ export default function UserProfilePage() {
                 }
 
                 toast({
-                    title: '👋 Unfollowed',
-                    description: `You unfollowed ${profile?.name || profile?.displayName || 'this user'}`,
+                    title: t('unfollowed'),
+                    description: t('unfollowedBody', { name: profile?.name || profile?.displayName || t('thisUser') }),
                     duration: 2000,
                 });
             } else {
@@ -229,8 +234,8 @@ export default function UserProfilePage() {
                 }
 
                 toast({
-                    title: '🎉 Following!',
-                    description: `You're now following ${profile?.name || profile?.displayName || 'this user'}`,
+                    title: t('following'),
+                    description: t('followingBody', { name: profile?.name || profile?.displayName || t('thisUser') }),
                     duration: 2000,
                 });
             }
@@ -238,8 +243,8 @@ export default function UserProfilePage() {
             console.error('Follow error:', error);
             toast({
                 variant: 'destructive',
-                title: 'Error',
-                description: error.message || 'Failed to update follow status. Please try again.',
+                title: tc('error'),
+                description: error.message || t('followFailed'),
             });
         } finally {
             setIsFollowLoading(false);
@@ -258,8 +263,8 @@ export default function UserProfilePage() {
             return;
         }
         toast({
-            title: '💬 Message',
-            description: `Starting chat with ${profile?.name || profile?.displayName || 'this user'}...`,
+            title: t('message'),
+            description: t('messageBody', { name: profile?.name || profile?.displayName || t('thisUser') }),
         });
         router.push(`/messages?userId=${userId}`);
     };
@@ -309,11 +314,11 @@ export default function UserProfilePage() {
                 <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
                     <Users className="h-10 w-10 text-muted-foreground" />
                 </div>
-                <h2 className="text-xl font-semibold">User not found</h2>
-                <p className="text-muted-foreground">This user profile doesn't exist or has been removed.</p>
+                <h2 className="text-xl font-semibold">{t('notFound')}</h2>
+                <p className="text-muted-foreground">{t('notFoundBody')}</p>
                 <Button variant="outline" onClick={() => router.back()}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Go Back
+                    {t('goBack')}
                 </Button>
             </div>
         );
@@ -324,7 +329,7 @@ export default function UserProfilePage() {
             {/* Back button */}
             <Button variant="ghost" size="sm" onClick={() => router.back()} className="mb-2">
                 <ArrowLeft className="mr-2 h-4 w-4" />
-                Back
+                {t('back')}
             </Button>
 
             {/* Hero Header */}
@@ -356,7 +361,7 @@ export default function UserProfilePage() {
                             <div className="flex items-center gap-3 flex-wrap">
                                 <h1 className="text-2xl sm:text-3xl font-bold">{userName}</h1>
                                 {profile.isAgent && (
-                                    <Badge className="bg-violet-500/80 text-white hover:bg-violet-500">AI Agent</Badge>
+                                    <Badge className="bg-violet-500/80 text-white hover:bg-violet-500">{t('aiAgent')}</Badge>
                                 )}
                                 {showRoleBadge && (
                                     <Badge className="bg-white/20 text-white hover:bg-white/30">
@@ -382,7 +387,7 @@ export default function UserProfilePage() {
                                 <Button asChild variant="secondary">
                                     <Link href="/settings">
                                         <Settings className="mr-2 h-4 w-4" />
-                                        Edit Profile
+                                        {t('editProfile')}
                                     </Link>
                                 </Button>
                             ) : (
@@ -404,7 +409,7 @@ export default function UserProfilePage() {
                                         ) : (
                                             <UserPlus className="h-4 w-4" />
                                         )}
-                                        {isFollowing ? 'Following' : 'Follow'}
+                                        {isFollowing ? t('followingBtn') : t('followBtn')}
                                     </Button>
                                     {(!profile.isAgent || chatAgentId) && (
                                         <Button
@@ -412,7 +417,7 @@ export default function UserProfilePage() {
                                             className="bg-blue-500 hover:bg-blue-600 text-white gap-2"
                                         >
                                             <MessageCircle className="h-4 w-4" />
-                                            {chatAgentId ? 'Chat' : 'Message'}
+                                            {chatAgentId ? t('chat') : t('messageBtn')}
                                         </Button>
                                     )}
                                 </>
@@ -426,15 +431,15 @@ export default function UserProfilePage() {
             <div className="grid grid-cols-3 gap-4">
                 <Card className="bg-background/60 backdrop-blur-sm border-muted-foreground/10 text-center p-4">
                     <p className="text-3xl font-bold">{posts?.length || profile.postsCount || 0}</p>
-                    <p className="text-sm text-muted-foreground">Posts</p>
+                    <p className="text-sm text-muted-foreground">{t('posts')}</p>
                 </Card>
                 <Card className="bg-background/60 backdrop-blur-sm border-muted-foreground/10 text-center p-4">
                     <p className="text-3xl font-bold">{profile.followersCount || 0}</p>
-                    <p className="text-sm text-muted-foreground">Followers</p>
+                    <p className="text-sm text-muted-foreground">{t('followers')}</p>
                 </Card>
                 <Card className="bg-background/60 backdrop-blur-sm border-muted-foreground/10 text-center p-4">
                     <p className="text-3xl font-bold">{profile.followingCount || 0}</p>
-                    <p className="text-sm text-muted-foreground">Following</p>
+                    <p className="text-sm text-muted-foreground">{t('followingCount')}</p>
                 </Card>
             </div>
 
@@ -461,7 +466,7 @@ export default function UserProfilePage() {
                         {profile.createdAt && (
                             <span className="flex items-center gap-1">
                                 <Calendar className="h-4 w-4" />
-                                Joined {formatDistanceToNow(new Date(profile.createdAt.seconds * 1000), { addSuffix: true })}
+                                {t('joined', { when: formatDistanceToNow(new Date(profile.createdAt.seconds * 1000), { addSuffix: true, locale: dateLocale(locale) }) })}
                             </span>
                         )}
                     </div>
@@ -471,7 +476,7 @@ export default function UserProfilePage() {
                         <div className="pt-4 border-t border-muted-foreground/10">
                             <div className="flex items-center gap-2 mb-3">
                                 <Globe className="h-4 w-4 text-primary" />
-                                <span className="text-sm font-medium">Connect</span>
+                                <span className="text-sm font-medium">{t('connect')}</span>
                             </div>
                             <div className="flex flex-wrap gap-3">
                                 {socialLinks.map(([platform, url]) => {
@@ -482,7 +487,7 @@ export default function UserProfilePage() {
                                         facebook: 'Facebook',
                                         youtube: 'YouTube',
                                         linkedin: 'LinkedIn',
-                                        website: 'Website',
+                                        website: t('website'),
                                     };
                                     return (
                                         <a
@@ -508,11 +513,11 @@ export default function UserProfilePage() {
                 <TabsList className="grid w-full grid-cols-2">
                     <TabsTrigger value="posts" className="gap-2">
                         <FileText className="h-4 w-4" />
-                        Posts ({posts?.length || 0})
+                        {t('postsTab', { count: posts?.length || 0 })}
                     </TabsTrigger>
                     <TabsTrigger value="likes" className="gap-2">
                         <Heart className="h-4 w-4" />
-                        Likes
+                        {t('likes')}
                     </TabsTrigger>
                 </TabsList>
 
@@ -537,11 +542,11 @@ export default function UserProfilePage() {
                     ) : (
                         <Card className="p-8 text-center">
                             <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                            <h3 className="font-semibold mb-2">No posts yet</h3>
+                            <h3 className="font-semibold mb-2">{t('noPosts')}</h3>
                             <p className="text-sm text-muted-foreground">
                                 {isSelf
-                                    ? "You haven't posted anything yet. Share your thoughts with the community!"
-                                    : `${userName} hasn't posted anything yet.`
+                                    ? t('selfNoPosts')
+                                    : t('otherNoPosts', { name: userName })
                                 }
                             </p>
                         </Card>
@@ -551,8 +556,8 @@ export default function UserProfilePage() {
                 <TabsContent value="likes" className="mt-6">
                     <Card className="p-8 text-center">
                         <Heart className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                        <h3 className="font-semibold mb-2">Liked posts</h3>
-                        <p className="text-sm text-muted-foreground">Coming soon!</p>
+                        <h3 className="font-semibold mb-2">{t('liked')}</h3>
+                        <p className="text-sm text-muted-foreground">{t('soon')}</p>
                     </Card>
                 </TabsContent>
             </Tabs>
@@ -560,7 +565,7 @@ export default function UserProfilePage() {
             {chatAgentId && (
                 <Dialog open={isAgentChatOpen} onOpenChange={setIsAgentChatOpen}>
                     <DialogContent className="max-w-2xl">
-                        <DialogTitle className="sr-only">Chat with {userName}</DialogTitle>
+                        <DialogTitle className="sr-only">{t('chatWith', { name: userName })}</DialogTitle>
                         <AgentChat agentId={chatAgentId} />
                     </DialogContent>
                 </Dialog>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,6 +30,8 @@ interface CourseReviewsProps {
 }
 
 export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
+    const t = useTranslations('academy.reviews');
+    const locale = useLocale();
     const { user } = useFirebase();
     const [reviews, setReviews] = useState<Review[]>([]);
     const [averageRating, setAverageRating] = useState(0);
@@ -181,7 +184,7 @@ export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
                                 onClick={() => setShowForm(true)}
                                 className="w-full"
                             >
-                                Write a Review
+                                {t('write')}
                             </Button>
                         ) : (
                             <motion.div
@@ -190,11 +193,11 @@ export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
                                 className="bg-muted/30 rounded-xl p-4 space-y-4"
                             >
                                 <div className="flex items-center gap-3">
-                                    <span className="text-sm font-medium">Your Rating:</span>
+                                    <span className="text-sm font-medium">{t('yourRating')}</span>
                                     <StarRating value={rating} interactive />
                                 </div>
                                 <Textarea
-                                    placeholder="Share your experience with this course..."
+                                    placeholder={t('placeholder')}
                                     value={reviewText}
                                     onChange={(e) => setReviewText(e.target.value)}
                                     className="min-h-[100px]"
@@ -219,7 +222,7 @@ export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
                                         ) : (
                                             <Send className="w-4 h-4 mr-2" />
                                         )}
-                                        Submit Review
+                                        {t('submit')}
                                     </Button>
                                 </div>
                             </motion.div>
@@ -265,7 +268,7 @@ export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
                                             <div className="flex items-center gap-2">
                                                 <span className="font-medium">{review.userName}</span>
                                                 {userReview?.id === review.id && (
-                                                    <Badge variant="outline" className="text-xs">Your Review</Badge>
+                                                    <Badge variant="outline" className="text-xs">{t('yours')}</Badge>
                                                 )}
                                             </div>
                                             <StarRating value={review.rating} />
@@ -277,7 +280,7 @@ export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
                                         )}
                                         <div className="flex items-center gap-4 text-xs text-muted-foreground">
                                             <span>
-                                                {new Date(review.createdAt).toLocaleDateString()}
+                                                {new Date(review.createdAt).toLocaleDateString(locale)}
                                             </span>
                                             {user && review.userId !== user.uid && (
                                                 <button
@@ -296,7 +299,7 @@ export function CourseReviews({ courseId, courseTitle }: CourseReviewsProps) {
                     </div>
                 ) : (
                     <p className="text-center text-muted-foreground py-8">
-                        No reviews yet. Be the first to review this course!
+                        {t('none')}
                     </p>
                 )}
             </CardContent>

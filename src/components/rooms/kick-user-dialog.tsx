@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     Dialog,
     DialogContent,
@@ -35,6 +36,9 @@ export function KickUserDialog({
     userName,
     userPhoto,
 }: KickUserDialogProps) {
+    const t = useTranslations('room.tools');
+    const tc = useTranslations('common');
+    const tr = useTranslations('room.modReasons');
     const [reason, setReason] = useState<ModerationReason>('disruptive_behavior');
     const [customNote, setCustomNote] = useState('');
     const [banFromRoom, setBanFromRoom] = useState(false);
@@ -65,10 +69,10 @@ export function KickUserDialog({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-destructive">
                         <AlertTriangle className="h-5 w-5" />
-                        Remove Participant
+                        {t('removeTitle')}
                     </DialogTitle>
                     <DialogDescription>
-                        Remove this user from the room. This action will be logged.
+                        {t('removeBody')}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -82,13 +86,13 @@ export function KickUserDialog({
                     </Avatar>
                     <div>
                         <p className="font-medium">{userName}</p>
-                        <p className="text-sm text-muted-foreground">Will be removed from the room</p>
+                        <p className="text-sm text-muted-foreground">{t('willBeRemoved')}</p>
                     </div>
                 </div>
 
                 {/* Reason Selection */}
                 <div className="space-y-3">
-                    <Label>Reason for removal</Label>
+                    <Label>{t('reasonLabel')}</Label>
                     <RadioGroup value={reason} onValueChange={(v) => setReason(v as ModerationReason)}>
                         <div className="grid grid-cols-2 gap-2">
                             {MODERATION_REASONS.map((r) => (
@@ -105,7 +109,7 @@ export function KickUserDialog({
                                             "hover:bg-muted peer-aria-checked:border-primary peer-aria-checked:bg-primary/10"
                                         )}
                                     >
-                                        {r.label}
+                                        {tr.has(r.value) ? tr(r.value) : r.label}
                                     </Label>
                                 </div>
                             ))}
@@ -115,10 +119,10 @@ export function KickUserDialog({
 
                 {/* Custom Note */}
                 <div className="space-y-2">
-                    <Label htmlFor="note">Additional notes (optional)</Label>
+                    <Label htmlFor="note">{t('notesLabel')}</Label>
                     <Textarea
                         id="note"
-                        placeholder="Add context about this moderation action..."
+                        placeholder={t('notesPlaceholder')}
                         value={customNote}
                         onChange={(e) => setCustomNote(e.target.value)}
                         rows={2}
@@ -130,9 +134,9 @@ export function KickUserDialog({
                     <div className="flex items-center gap-3">
                         <Ban className="h-5 w-5 text-destructive" />
                         <div>
-                            <p className="font-medium text-sm">Ban from room</p>
+                            <p className="font-medium text-sm">{t('ban')}</p>
                             <p className="text-xs text-muted-foreground">
-                                Prevent this user from rejoining
+                                {t('banHint')}
                             </p>
                         </div>
                     </div>
@@ -144,7 +148,7 @@ export function KickUserDialog({
 
                 <DialogFooter className="gap-2 sm:gap-0">
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        Cancel
+                        {tc('cancel')}
                     </Button>
                     <Button
                         variant="destructive"
@@ -161,7 +165,7 @@ export function KickUserDialog({
                         ) : (
                             <>
                                 <UserMinus className="h-4 w-4" />
-                                {banFromRoom ? 'Remove & Ban' : 'Remove'}
+                                {banFromRoom ? t('removeAndBan') : t('remove')}
                             </>
                         )}
                     </Button>

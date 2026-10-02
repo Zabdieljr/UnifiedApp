@@ -1,6 +1,7 @@
 'use client';
 
 import { Course } from '@/types/academy';
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -18,6 +19,8 @@ interface CourseCardProps {
 }
 
 export function CourseCard({ course, progress, priority = false }: CourseCardProps) {
+    const t = useTranslations('academy');
+    const tl = useTranslations('academy.levels');
     const isEnrolled = progress !== undefined;
 
     return (
@@ -43,7 +46,7 @@ export function CourseCard({ course, progress, priority = false }: CourseCardPro
                         <div className="absolute top-2 right-2 flex gap-2">
                             {course.price === 0 ? (
                                 <Badge variant="secondary" className="bg-green-500/90 text-white hover:bg-green-500 backdrop-blur-md">
-                                    Free
+                                    {t('free')}
                                 </Badge>
                             ) : (
                                 <Badge variant="secondary" className="bg-black/50 text-white backdrop-blur-md">
@@ -56,12 +59,12 @@ export function CourseCard({ course, progress, priority = false }: CourseCardPro
                     <CardHeader className="p-4 pb-2">
                         <div className="flex justify-between items-start mb-2">
                             <Badge variant="outline" className="text-xs font-normal border-primary/20 text-muted-foreground">
-                                {course.level}
+                                {course.level && tl.has(course.level) ? tl(course.level) : course.level}
                             </Badge>
                             {isEnrolled && (
                                 <div className="flex items-center text-xs text-primary font-medium">
                                     <CheckCircle className="w-3 h-3 mr-1" />
-                                    Enrolled
+                                    {t('enrolled')}
                                 </div>
                             )}
                         </div>
@@ -78,7 +81,7 @@ export function CourseCard({ course, progress, priority = false }: CourseCardPro
                         {isEnrolled && (
                             <div className="mt-2 mb-3">
                                 <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                                    <span>Progress</span>
+                                    <span>{t('progress')}</span>
                                     <span>{Math.round(progress)}%</span>
                                 </div>
                                 <Progress value={progress} className="h-1.5" />
@@ -92,7 +95,7 @@ export function CourseCard({ course, progress, priority = false }: CourseCardPro
                             </div>
                             <div className="flex items-center gap-1">
                                 <BarChart className="w-3 h-3" />
-                                {course.modules.length} Modules
+                                {t('modules', { count: course.modules.length })}
                             </div>
                         </div>
                     </CardContent>

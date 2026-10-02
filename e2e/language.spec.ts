@@ -49,6 +49,16 @@ test.describe('member language', () => {
       await acceptConsents(page)
       await expect(page.getByRole('heading', { name: 'Salas en vivo' })).toBeVisible({ timeout: 60_000 })
       await expect(page.getByPlaceholder('Buscar salas...')).toBeVisible()
+      // Academy, Members and the Streaming Studio
+      await openAndSettle(page, '/academy')
+      await acceptConsents(page)
+      await expect(page.getByText('Domina tu oficio.')).toBeVisible({ timeout: 60_000 })
+      await openAndSettle(page, '/members')
+      await acceptConsents(page)
+      await expect(page.getByRole('heading', { name: 'Directorio de miembros' })).toBeVisible({ timeout: 60_000 })
+      await openAndSettle(page, '/live')
+      await acceptConsents(page)
+      await expect(page.getByRole('heading', { name: 'Transmisiones en vivo' })).toBeVisible({ timeout: 60_000 })
       // Translation preference is saved
       await openAndSettle(page, '/settings')
       await acceptConsents(page)

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { RoomParticipant, HandRaise, ROOM_REACTIONS } from '@/types/rooms';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -110,6 +111,7 @@ function SpeakerAvatar({
     onAssignModerator?: () => void;
     onRemoveModerator?: () => void;
 }) {
+    const t = useTranslations('room.people');
     // 'lg' is the on-stage speaker size — bumped ~30% (80px → 104px) so video/avatar reads bigger
     const sizeClasses = { md: 'h-16 w-16', lg: 'h-[104px] w-[104px]', xl: 'h-[124px] w-[124px]' };
 
@@ -210,7 +212,7 @@ function SpeakerAvatar({
                 {/* "You" badge */}
                 {isCurrentUser && (
                     <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2">
-                        <Badge variant="secondary" className="text-xs">You</Badge>
+                        <Badge variant="secondary" className="text-xs">{t('you')}</Badge>
                     </div>
                 )}
             </motion.div>
@@ -233,7 +235,7 @@ function SpeakerAvatar({
                     <DropdownMenuLabel className="text-xs text-muted-foreground">
                         {participant.displayName}
                         {isParticipantModerator && (
-                            <Badge variant="secondary" className="ml-2 text-xs py-0 h-4">Moderator</Badge>
+                            <Badge variant="secondary" className="ml-2 text-xs py-0 h-4">{t('moderator')}</Badge>
                         )}
                     </DropdownMenuLabel>
                     <DropdownMenuSeparator />
@@ -241,13 +243,13 @@ function SpeakerAvatar({
                     {/* Audio controls */}
                     <DropdownMenuItem onClick={() => onMute?.(!participant.isMuted)}>
                         {participant.isMuted
-                            ? <><Volume2 className="h-4 w-4 mr-2" /> Unmute</>
-                            : <><VolumeX className="h-4 w-4 mr-2" /> Mute</>
+                            ? <><Volume2 className="h-4 w-4 mr-2" /> {t('unmute')}</>
+                            : <><VolumeX className="h-4 w-4 mr-2" /> {t('mute')}</>
                         }
                     </DropdownMenuItem>
                     <DropdownMenuItem onClick={onDemote}>
                         <ArrowDown className="h-4 w-4 mr-2" />
-                        Move to Listener
+                        {t('moveToListener')}
                     </DropdownMenuItem>
 
                     {/* Moderator assignment — host only */}
@@ -257,12 +259,12 @@ function SpeakerAvatar({
                             {isParticipantModerator ? (
                                 <DropdownMenuItem onClick={onRemoveModerator} className="text-blue-600 focus:text-blue-600">
                                     <ShieldOff className="h-4 w-4 mr-2" />
-                                    Remove Moderator
+                                    {t('removeModerator')}
                                 </DropdownMenuItem>
                             ) : (
                                 <DropdownMenuItem onClick={onAssignModerator} className="text-blue-600 focus:text-blue-600">
                                     <ShieldCheck className="h-4 w-4 mr-2" />
-                                    Make Moderator
+                                    {t('makeModerator')}
                                 </DropdownMenuItem>
                             )}
                         </>
@@ -271,7 +273,7 @@ function SpeakerAvatar({
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={onRemove} className="text-destructive focus:text-destructive">
                         <UserMinus className="h-4 w-4 mr-2" />
-                        Remove from Room
+                        {t('removeFromRoom')}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -287,8 +289,8 @@ function SpeakerAvatar({
                     <div className="space-y-1">
                         <p className="font-semibold">{participant.displayName}</p>
                         <p className="text-xs text-muted-foreground">
-                            {isParticipantHost ? 'Host' : isParticipantModerator ? 'Moderator' : 'Speaker'}
-                            {participant.isMuted && ' • Muted'}
+                            {isParticipantHost ? t('host') : isParticipantModerator ? t('moderator') : t('speaker')}
+                            {participant.isMuted && t('mutedSuffix')}
                         </p>
                     </div>
                 </TooltipContent>
@@ -327,6 +329,7 @@ function SpeakerStage({
     onRemoveModerator?: (userId: string) => void;
     onInviteClick?: () => void;
 }) {
+    const t = useTranslations('room.people');
     const getPosition = (index: number, total: number) => {
         if (total === 1) return { x: 50, y: 50 };
         if (total === 2) return index === 0 ? { x: 35, y: 50 } : { x: 65, y: 50 };
@@ -369,7 +372,7 @@ function SpeakerStage({
                     className="absolute bottom-12 left-1/2 transform -translate-x-1/2 z-10 flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-green-500 to-emerald-600 text-white text-sm font-medium shadow-lg hover:shadow-green-500/25 transition-shadow"
                 >
                     <UserPlus className="h-4 w-4" />
-                    Invite
+                    {t('invite')}
                 </motion.button>
             )}
 
@@ -429,6 +432,7 @@ function ListenerSection({
     isModerator?: boolean;
     onPromoteToSpeaker?: (userId: string) => void;
 }) {
+    const t = useTranslations('room.people');
     const displayed = listeners.slice(0, maxDisplay);
     const remaining = listeners.length - maxDisplay;
     const canModerate = isHost || isModerator;
@@ -442,7 +446,7 @@ function ListenerSection({
         <div className="space-y-3">
             <div className="flex items-center justify-between">
                 <h4 className="text-sm font-medium text-muted-foreground">
-                    Listeners ({listeners.length})
+                    {t('listeners', { count: listeners.length })}
                 </h4>
             </div>
 
@@ -491,7 +495,7 @@ function ListenerSection({
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem onClick={() => onPromoteToSpeaker(listener.userId)}>
                                             <Sparkles className="h-4 w-4 mr-2" />
-                                            Make Speaker
+                                            {t('makeSpeaker')}
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
@@ -555,6 +559,7 @@ export function ParticipantGrid({
     onInviteClick,
     currentUserId,
 }: ParticipantGridProps) {
+    const t = useTranslations('room.people');
     const canModerate = isHost || isModerator;
 
     return (
@@ -579,7 +584,7 @@ export function ParticipantGrid({
             {/* Divider */}
             <div className="flex items-center gap-4 px-4">
                 <div className="flex-1 h-px bg-border" />
-                <span className="text-xs text-muted-foreground uppercase tracking-wider">Audience</span>
+                <span className="text-xs text-muted-foreground uppercase tracking-wider">{t('audience')}</span>
                 <div className="flex-1 h-px bg-border" />
             </div>
 
@@ -597,9 +602,9 @@ export function ParticipantGrid({
                 <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
                     <div className="flex items-center gap-2 mb-3">
                         <Hand className="h-4 w-4 text-amber-500" />
-                        <span className="text-sm font-medium">Hand Raises ({handRaises.length})</span>
+                        <span className="text-sm font-medium">{t('handRaises', { count: handRaises.length })}</span>
                         {isModerator && !isHost && (
-                            <Badge variant="secondary" className="text-xs">Moderator View</Badge>
+                            <Badge variant="secondary" className="text-xs">{t('moderatorView')}</Badge>
                         )}
                     </div>
                     <div className="space-y-2">
@@ -624,7 +629,7 @@ export function ParticipantGrid({
                                     className="gap-1"
                                 >
                                     <Sparkles className="h-3 w-3" />
-                                    Invite
+                                    {t('invite')}
                                 </Button>
                             </div>
                         ))}

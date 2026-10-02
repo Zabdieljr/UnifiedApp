@@ -1,13 +1,12 @@
 'use client';
 
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import {
     LiveRoom,
     RoomRecommendation,
     RoomPoll,
     RoomFile,
-    RECOMMENDATIONS_LABEL,
-    RECOMMENDATIONS_DISCLAIMER,
 } from '@/types/rooms';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -89,6 +88,9 @@ function RecapCard({ rec, onOpen }: { rec: RoomRecommendation; onOpen: (r: RoomR
 }
 
 export function RoomRecap({ room, recommendations, polls, files, messages, onOpenRecommendation, onOpenFile }: RoomRecapProps) {
+    const t = useTranslations('room.recap');
+    const tb = useTranslations('room.board');
+    const tr = useTranslations('room.recs');
     const closedPolls = polls;
 
     return (
@@ -102,7 +104,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                 </Link>
                 <div className="min-w-0">
                     <Badge variant="secondary" className="mb-1 gap-1">
-                        <Radio className="h-3 w-3" /> {room.format === 'stream' ? 'Stream ended' : 'Ended'}
+                        <Radio className="h-3 w-3" /> {room.format === 'stream' ? t('streamEnded') : t('ended')}
                     </Badge>
                     <h1 className="text-2xl font-bold truncate">{room.title}</h1>
                     <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground mt-2">
@@ -118,7 +120,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                         </span>
                         {room.format !== 'stream' && (
                             <span className="flex items-center gap-1">
-                                <Users className="h-4 w-4" /> {room.peakParticipants || 0} peak
+                                <Users className="h-4 w-4" /> {t('peakHeader', { count: room.peakParticipants || 0 })}
                             </span>
                         )}
                     </div>
@@ -129,14 +131,14 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
             {room.format === 'stream' && (
                 <section className="mb-8" data-testid="stream-recap">
                     {room.endedReason === 'host_left' && (
-                        <p className="mb-3 text-sm text-muted-foreground">Ended automatically after the host disconnected.</p>
+                        <p className="mb-3 text-sm text-muted-foreground">{t('hostLeft')}</p>
                     )}
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         {[
-                            { label: 'Watched', value: (room.viewerIds ?? []).filter(id => id !== room.hostId).length, hint: 'people in total' },
-                            { label: 'Peak', value: room.peakViewers ?? 0, hint: 'watching at once' },
-                            { label: 'Reactions', value: room.reactionsCount ?? 0, hint: 'sent' },
-                            { label: 'Chat', value: messages.length, hint: messages.length === 1 ? 'message' : 'messages' },
+                            { label: t('watched'), value: (room.viewerIds ?? []).filter(id => id !== room.hostId).length, hint: t('watchedHint') },
+                            { label: t('peak'), value: room.peakViewers ?? 0, hint: t('peakHint') },
+                            { label: t('reactions'), value: room.reactionsCount ?? 0, hint: t('reactionsHint') },
+                            { label: t('chat'), value: messages.length, hint: t('messages', { count: messages.length }) },
                         ].map(stat => (
                             <div key={stat.label} className="rounded-xl border bg-card p-4 text-center">
                                 <p className="text-2xl font-bold">{stat.value}</p>
@@ -152,12 +154,12 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
             <section className="mb-8">
                 <div className="flex items-center gap-2 mb-3">
                     <ClipboardList className="h-5 w-5" />
-                    <h2 className="text-lg font-semibold">{RECOMMENDATIONS_LABEL}</h2>
+                    <h2 className="text-lg font-semibold">{tb('recommendations')}</h2>
                     <Badge variant="secondary">{recommendations.length}</Badge>
                 </div>
                 {recommendations.length === 0 ? (
                     <p className="text-sm text-muted-foreground py-6 text-center rounded-xl border border-dashed">
-                        Nothing was recommended in this podcast.
+                        {t('nothingRecommended')}
                     </p>
                 ) : (
                     <>
@@ -166,7 +168,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                                 <RecapCard key={rec.id} rec={rec} onOpen={onOpenRecommendation} />
                             ))}
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-2">{RECOMMENDATIONS_DISCLAIMER}</p>
+                        <p className="text-[11px] text-muted-foreground mt-2">{tr('disclaimer')}</p>
                     </>
                 )}
             </section>
@@ -176,7 +178,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                 <section className="mb-8">
                     <div className="flex items-center gap-2 mb-3">
                         <FileText className="h-5 w-5" />
-                        <h2 className="text-lg font-semibold">Files shared</h2>
+                        <h2 className="text-lg font-semibold">{t('files')}</h2>
                         <Badge variant="secondary">{files.length}</Badge>
                     </div>
                     <div className="space-y-2">
@@ -204,7 +206,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                 <section>
                     <div className="flex items-center gap-2 mb-3">
                         <BarChart3 className="h-5 w-5" />
-                        <h2 className="text-lg font-semibold">Polls</h2>
+                        <h2 className="text-lg font-semibold">{t('polls')}</h2>
                         <Badge variant="secondary">{closedPolls.length}</Badge>
                     </div>
                     <div className="space-y-4">
@@ -227,7 +229,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                                             );
                                         })}
                                     </div>
-                                    <p className="text-xs text-muted-foreground mt-2">{total} {total === 1 ? 'vote' : 'votes'}</p>
+                                    <p className="text-xs text-muted-foreground mt-2">{t('votes', { count: total })}</p>
                                 </div>
                             );
                         })}
@@ -240,7 +242,7 @@ export function RoomRecap({ room, recommendations, polls, files, messages, onOpe
                 <section className="mt-8">
                     <div className="flex items-center gap-2 mb-3">
                         <MessageSquare className="h-5 w-5" />
-                        <h2 className="text-lg font-semibold">Conversation</h2>
+                        <h2 className="text-lg font-semibold">{t('conversation')}</h2>
                         <Badge variant="secondary">{messages.length}</Badge>
                     </div>
                     <div className="rounded-xl border p-4 space-y-3 max-h-96 overflow-y-auto">

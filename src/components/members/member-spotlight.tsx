@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { MemberProfile } from '@/types/member-directory';
 import { Card, CardContent } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -76,16 +77,17 @@ function SpotlightBadge() {
 
 // Achievement badges
 function AchievementBadges({ member }: { member: MemberProfile }) {
+    const t = useTranslations('members.card');
     const badges = [];
 
     if ((member.followersCount || 0) > 50) {
-        badges.push({ icon: Star, label: 'Popular', color: 'from-blue-400 to-cyan-500' });
+        badges.push({ icon: Star, label: t('popular'), color: 'from-blue-400 to-cyan-500' });
     }
     if ((member.postsCount || 0) > 20) {
-        badges.push({ icon: Flame, label: 'Active Creator', color: 'from-orange-400 to-red-500' });
+        badges.push({ icon: Flame, label: t('activeCreator'), color: 'from-orange-400 to-red-500' });
     }
     if (member.isVerified) {
-        badges.push({ icon: Trophy, label: 'Verified', color: 'from-purple-400 to-pink-500' });
+        badges.push({ icon: Trophy, label: t('verifiedBadge'), color: 'from-purple-400 to-pink-500' });
     }
 
     if (badges.length === 0) return null;
@@ -123,6 +125,7 @@ export function MemberSpotlight({
     onMessage,
     className,
 }: MemberSpotlightProps) {
+    const t = useTranslations('members.card');
     const [spotlightMember, setSpotlightMember] = useState<MemberProfile | null>(null);
     const [isFollowing, setIsFollowing] = useState(false);
 
@@ -164,11 +167,11 @@ export function MemberSpotlight({
                 <div className="flex items-center gap-2 mb-4">
                     <Sparkles className="h-5 w-5 text-amber-500" />
                     <h3 className="font-semibold text-amber-700 dark:text-amber-400">
-                        Member of the Week
+                        {t('memberOfWeek')}
                     </h3>
                     <Badge variant="secondary" className="bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/30 ml-auto">
                         <TrendingUp className="h-3 w-3 mr-1" />
-                        Trending
+                        {t('trending')}
                     </Badge>
                 </div>
 
@@ -219,11 +222,11 @@ export function MemberSpotlight({
                         <div className="flex justify-center sm:justify-start gap-6 mt-4 text-sm">
                             <div className="text-center">
                                 <p className="font-bold text-lg">{spotlightMember.followersCount || 0}</p>
-                                <p className="text-muted-foreground text-xs">Followers</p>
+                                <p className="text-muted-foreground text-xs">{t('followers')}</p>
                             </div>
                             <div className="text-center">
                                 <p className="font-bold text-lg">{spotlightMember.postsCount || 0}</p>
-                                <p className="text-muted-foreground text-xs">Posts</p>
+                                <p className="text-muted-foreground text-xs">{t('posts')}</p>
                             </div>
                         </div>
 
@@ -240,12 +243,12 @@ export function MemberSpotlight({
                                 {isFollowing ? (
                                     <>
                                         <Star className="h-4 w-4 mr-2 fill-current" />
-                                        Following
+                                        {t('following')}
                                     </>
                                 ) : (
                                     <>
                                         <UserPlus className="h-4 w-4 mr-2" />
-                                        Follow
+                                        {t('follow')}
                                     </>
                                 )}
                             </Button>
@@ -254,7 +257,7 @@ export function MemberSpotlight({
                                 onClick={() => onMessage?.(spotlightMember.uid)}
                             >
                                 <MessageCircle className="h-4 w-4 mr-2" />
-                                Say Hi
+                                {t('sayHi')}
                             </Button>
                         </div>
                     </div>
@@ -266,7 +269,7 @@ export function MemberSpotlight({
                         href={`/profile/${encodeUserId(spotlightMember.uid)}`}
                         className="flex items-center justify-center gap-2 text-sm text-amber-700 dark:text-amber-400 hover:underline"
                     >
-                        View full profile
+                        {t('viewProfile')}
                         <ChevronRight className="h-4 w-4" />
                     </Link>
                 </div>

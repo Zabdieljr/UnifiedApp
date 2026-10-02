@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import {
     LiveStream,
@@ -36,6 +37,7 @@ import { RoleBasedGuard } from '@/components/auth/role-based-guard';
 
 // Go Live button component
 function GoLiveButton({ onClick }: { onClick: () => void }) {
+    const t = useTranslations('live');
     return (
         <motion.button
             whileHover={{ scale: 1.05 }}
@@ -51,7 +53,7 @@ function GoLiveButton({ onClick }: { onClick: () => void }) {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-white" />
             </motion.span>
-            Go Live
+            {t('goLive')}
         </motion.button>
     );
 }
@@ -64,6 +66,8 @@ function CategoryFilter({
     selected: StreamCategory | null;
     onSelect: (category: StreamCategory | null) => void;
 }) {
+    const t = useTranslations('live');
+    const tcat = useTranslations('live.categories');
     return (
         <ScrollArea className="-mx-4 px-4">
             <div className="flex gap-2 pb-2">
@@ -73,7 +77,7 @@ function CategoryFilter({
                     onClick={() => onSelect(null)}
                     className="shrink-0"
                 >
-                    All
+                    {t('all')}
                 </Button>
                 {STREAM_CATEGORIES.map((cat) => (
                     <Button
@@ -84,7 +88,7 @@ function CategoryFilter({
                         className="shrink-0 gap-1"
                         style={selected === cat.id ? { backgroundColor: cat.color } : {}}
                     >
-                        {cat.icon} {cat.label}
+                        {cat.icon} {tcat.has(cat.id) ? tcat(cat.id) : cat.label}
                     </Button>
                 ))}
             </div>
@@ -94,6 +98,7 @@ function CategoryFilter({
 }
 
 export default function LivePage() {
+    const t = useTranslations('live');
     const router = useRouter();
     const [streams, setStreams] = useState<LiveStream[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -172,8 +177,8 @@ export default function LivePage() {
                                     <Radio className="h-6 w-6" />
                                 </motion.div>
                                 <div>
-                                    <h1 className="text-3xl font-bold">Live Streams</h1>
-                                    <p className="text-white/80">Watch or broadcast live content</p>
+                                    <h1 className="text-3xl font-bold">{t('title')}</h1>
+                                    <p className="text-white/80">{t('subtitle')}</p>
                                 </div>
                             </div>
 
@@ -184,13 +189,13 @@ export default function LivePage() {
                                             <span className="animate-ping absolute h-full w-full rounded-full bg-green-400" />
                                             <span className="relative rounded-full h-2 w-2 bg-green-500" />
                                         </span>
-                                        {liveStreams.length} Live Now
+                                        {t('liveNow', { count: liveStreams.length })}
                                     </Badge>
                                 )}
                                 {scheduledStreams.length > 0 && (
                                     <Badge className="bg-white/20 text-white border-white/30 gap-1">
                                         <Calendar className="h-3 w-3" />
-                                        {scheduledStreams.length} Scheduled
+                                        {t('scheduled', { count: scheduledStreams.length })}
                                     </Badge>
                                 )}
                             </div>
@@ -202,7 +207,7 @@ export default function LivePage() {
                             className="bg-white text-red-600 hover:bg-white/90 gap-2 shadow-xl"
                         >
                             <Video className="h-5 w-5" />
-                            Start Streaming
+                            {t('startStreaming')}
                         </Button>
                     </div>
                 </div>
@@ -212,7 +217,7 @@ export default function LivePage() {
                     <div className="relative flex-1 max-w-sm">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
-                            placeholder="Search streams..."
+                            placeholder={t('search')}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="pl-10"
@@ -226,7 +231,7 @@ export default function LivePage() {
                     <section>
                         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
                             <TrendingUp className="h-5 w-5 text-red-500" />
-                            Featured Live
+                            {t('featured')}
                         </h2>
                         <StreamCard
                             stream={liveStreams[0]}
@@ -244,7 +249,7 @@ export default function LivePage() {
                                 <span className="animate-ping absolute h-full w-full rounded-full bg-red-400" />
                                 <span className="relative rounded-full h-3 w-3 bg-red-500" />
                             </span>
-                            Live Now
+                            {t('liveNowTitle')}
                         </h2>
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                             {liveStreams.slice(1).map((stream) => (
@@ -263,7 +268,7 @@ export default function LivePage() {
                     <section>
                         <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
                             <Calendar className="h-5 w-5 text-amber-500" />
-                            Coming Up
+                            {t('comingUp')}
                         </h2>
                         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                             {scheduledStreams.map((stream) => (
@@ -281,13 +286,13 @@ export default function LivePage() {
                 {filteredStreams.length === 0 && !isLoading && (
                     <Card className="py-12 text-center">
                         <Radio className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
-                        <h3 className="text-lg font-semibold mb-2">No streams found</h3>
+                        <h3 className="text-lg font-semibold mb-2">{t('none')}</h3>
                         <p className="text-muted-foreground mb-4">
-                            Be the first to go live!
+                            {t('beFirst')}
                         </p>
                         <Button onClick={handleGoLive} className="gap-2">
                             <Video className="h-4 w-4" />
-                            Start Streaming
+                            {t('startStreaming')}
                         </Button>
                     </Card>
                 )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import {
     Dialog,
     DialogContent,
@@ -27,6 +28,8 @@ interface CreatePollDialogProps {
 }
 
 export function CreatePollDialog({ open, onOpenChange, onCreate }: CreatePollDialogProps) {
+    const t = useTranslations('room.polls');
+    const tc = useTranslations('common');
     const [question, setQuestion] = useState('');
     const [options, setOptions] = useState<string[]>(['', '']);
     const [submitting, setSubmitting] = useState(false);
@@ -76,19 +79,19 @@ export function CreatePollDialog({ open, onOpenChange, onCreate }: CreatePollDia
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <BarChart3 className="h-5 w-5 text-primary" />
-                        Create a poll
+                        {t('dialogTitle')}
                     </DialogTitle>
                     <DialogDescription>
-                        Ask the room a question. Results update live as people vote.
+                        {t('dialogBody')}
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-4 py-2">
                     <div className="space-y-2">
-                        <Label htmlFor="poll-question">Question</Label>
+                        <Label htmlFor="poll-question">{t('question')}</Label>
                         <Input
                             id="poll-question"
-                            placeholder="What should we cover next?"
+                            placeholder={t('questionPlaceholder')}
                             value={question}
                             maxLength={POLL_MAX_QUESTION_LENGTH}
                             onChange={(e) => setQuestion(e.target.value)}
@@ -97,12 +100,12 @@ export function CreatePollDialog({ open, onOpenChange, onCreate }: CreatePollDia
                     </div>
 
                     <div className="space-y-2">
-                        <Label>Options</Label>
+                        <Label>{t('options')}</Label>
                         <div className="space-y-2">
                             {options.map((opt, i) => (
                                 <div key={i} className="flex items-center gap-2">
                                     <Input
-                                        placeholder={`Option ${i + 1}`}
+                                        placeholder={t('option', { n: i + 1 })}
                                         value={opt}
                                         maxLength={POLL_MAX_OPTION_LENGTH}
                                         onChange={(e) => setOption(i, e.target.value)}
@@ -134,7 +137,7 @@ export function CreatePollDialog({ open, onOpenChange, onCreate }: CreatePollDia
                                 onClick={addOption}
                             >
                                 <Plus className="h-4 w-4" />
-                                Add option
+                                {t('addOption')}
                             </Button>
                         )}
                     </div>
@@ -142,11 +145,11 @@ export function CreatePollDialog({ open, onOpenChange, onCreate }: CreatePollDia
 
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
-                        Cancel
+                        {tc('cancel')}
                     </Button>
                     <Button onClick={handleSubmit} disabled={!canSubmit}>
                         {submitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                        Launch poll
+                        {t('launch')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

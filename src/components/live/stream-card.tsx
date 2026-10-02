@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { dateLocale } from '@/i18n/dates';
 import {
     LiveStream,
     StreamCategory,
@@ -31,6 +33,7 @@ interface StreamCardProps {
 
 // Live indicator pulse
 function LivePulse() {
+    const t = useTranslations('live');
     return (
         <div className="absolute top-3 left-3 z-10">
             <motion.div
@@ -42,7 +45,7 @@ function LivePulse() {
                     <span className="animate-ping absolute h-full w-full rounded-full bg-white opacity-75" />
                     <span className="relative rounded-full h-2 w-2 bg-white" />
                 </span>
-                LIVE
+                {t('liveBadge')}
             </motion.div>
         </div>
     );
@@ -59,7 +62,11 @@ function ViewerBadge({ count }: { count: number }) {
 }
 
 export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardProps) {
+    const t = useTranslations('live');
+    const tcat = useTranslations('live.categories');
+    const locale = useLocale();
     const categoryConfig = getCategoryConfig(stream.category);
+    const categoryLabel = tcat.has(stream.category) ? tcat(stream.category) : categoryConfig.label;
     const isLive = stream.status === 'live';
     const isScheduled = stream.status === 'scheduled';
 
@@ -73,7 +80,7 @@ export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardPr
                 <div className="relative w-24 h-14 rounded-lg overflow-hidden bg-gradient-to-br from-gray-800 to-gray-900 shrink-0">
                     {isLive && (
                         <div className="absolute top-1 left-1 px-1.5 py-0.5 bg-red-500 text-white text-[10px] font-bold rounded">
-                            LIVE
+                            {t('liveBadge')}
                         </div>
                     )}
                     <div className="absolute inset-0 flex items-center justify-center">
@@ -145,7 +152,7 @@ export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardPr
                             <Badge
                                 style={{ backgroundColor: `${categoryConfig.color}`, color: 'white' }}
                             >
-                                {categoryConfig.icon} {categoryConfig.label}
+                                {categoryConfig.icon} {categoryLabel}
                             </Badge>
                         </div>
                     </div>
@@ -167,14 +174,14 @@ export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardPr
                                         {stream.host.isVerified && <Shield className="h-3 w-3 text-blue-500" />}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
-                                        {formatViewerCount(stream.host.followers)} followers
+                                        {t('followers', { count: formatViewerCount(stream.host.followers) })}
                                     </p>
                                 </div>
                             </div>
 
                             <Button onClick={onJoin} className="gap-2">
                                 <Play className="h-4 w-4" />
-                                {isLive ? 'Watch Now' : 'Set Reminder'}
+                                {isLive ? t('watchNow') : t('setReminder')}
                             </Button>
                         </div>
                     </CardContent>
@@ -199,7 +206,7 @@ export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardPr
                     {isScheduled && (
                         <div className="absolute top-3 left-3 z-10 flex items-center gap-1 px-2 py-1 rounded-md bg-amber-500 text-white text-xs font-semibold">
                             <Calendar className="h-3 w-3" />
-                            {stream.scheduledAt && format(stream.scheduledAt, 'MMM d, h:mm a')}
+                            {stream.scheduledAt && format(stream.scheduledAt, 'MMM d, h:mm a', { locale: dateLocale(locale) })}
                         </div>
                     )}
 
@@ -220,7 +227,7 @@ export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardPr
                             className="text-xs backdrop-blur-sm"
                             style={{ backgroundColor: `${categoryConfig.color}20`, color: categoryConfig.color }}
                         >
-                            {categoryConfig.icon} {categoryConfig.label}
+                            {categoryConfig.icon} {categoryLabel}
                         </Badge>
                     </div>
                 </div>
@@ -236,7 +243,7 @@ export function StreamCard({ stream, onJoin, variant = 'default' }: StreamCardPr
                         <div className="flex items-center gap-3 mt-2 text-xs text-muted-foreground">
                             <span className="flex items-center gap-1">
                                 <Eye className="h-3 w-3" />
-                                {formatViewerCount(stream.viewerCount)} watching
+                                {t('watching', { count: formatViewerCount(stream.viewerCount) })}
                             </span>
                         </div>
                     )}

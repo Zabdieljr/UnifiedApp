@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, use, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { AcademyVideoPlayer } from '@/components/academy/academy-video-player';
 import { AcademySidebar } from '@/components/academy/academy-sidebar';
 import { ConfettiCelebration, triggerConfetti } from '@/components/academy/confetti-celebration';
@@ -57,6 +58,7 @@ function parseDuration(duration: string): number {
 
 export default function CoursePlayerPage({ params }: { params: Promise<{ courseId: string }> }) {
     const { courseId } = use(params);
+    const t = useTranslations('course');
     const { user } = useFirebase();
 
     const [course, setCourse] = useState<Course | null>(null);
@@ -160,7 +162,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
             <div className="flex h-screen items-center justify-center">
                 <div className="text-center">
                     <Loader2 className="w-10 h-10 animate-spin mx-auto text-primary" />
-                    <p className="mt-4 text-muted-foreground">Loading your lesson...</p>
+                    <p className="mt-4 text-muted-foreground">{t('loading')}</p>
                 </div>
             </div>
         );
@@ -171,10 +173,10 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
             <div className="flex h-screen items-center justify-center">
                 <div className="text-center">
                     <BookOpen className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
-                    <h2 className="text-2xl font-bold mb-2">Course Not Found</h2>
-                    <p className="text-muted-foreground mb-6">This course may have been removed or doesn't exist.</p>
+                    <h2 className="text-2xl font-bold mb-2">{t('notFound')}</h2>
+                    <p className="text-muted-foreground mb-6">{t('notFoundBody')}</p>
                     <Link href="/academy">
-                        <Button>Back to Academy</Button>
+                        <Button>{t('back')}</Button>
                     </Link>
                 </div>
             </div>
@@ -189,17 +191,17 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                     <div className="w-20 h-20 rounded-full bg-amber-500/10 flex items-center justify-center mx-auto mb-6">
                         <Lock className="w-10 h-10 text-amber-500" />
                     </div>
-                    <h2 className="text-2xl font-bold mb-2">Purchase Required</h2>
+                    <h2 className="text-2xl font-bold mb-2">{t('purchaseRequired')}</h2>
                     <p className="text-muted-foreground mb-6">
-                        This is a premium course. Purchase access to start learning.
+                        {t('purchaseBody')}
                     </p>
                     <div className="flex gap-3 justify-center">
                         <Link href="/academy">
-                            <Button variant="outline">Back to Academy</Button>
+                            <Button variant="outline">{t('back')}</Button>
                         </Link>
                         <Link href={`/academy/${courseId}/checkout`}>
                             <Button className="bg-gradient-to-r from-violet-600 to-purple-600">
-                                Purchase Course - ${course.price}
+                                {t('purchase', { price: course.price })}
                             </Button>
                         </Link>
                     </div>
@@ -211,7 +213,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
     const currentModule = course.modules.find(m => m.lessons.some(l => l.id === currentLessonId));
     const currentLesson = currentModule?.lessons.find(l => l.id === currentLessonId);
 
-    if (!currentLesson) return <div>Lesson not found</div>;
+    if (!currentLesson) return <div>{t('lessonNotFound')}</div>;
 
     const LessonIcon = currentLesson.type === 'video' ? Video : currentLesson.type === 'audio' ? Headphones : FileText;
 
@@ -227,7 +229,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                             className="inline-flex items-center text-sm text-muted-foreground hover:text-primary transition-colors w-fit"
                         >
                             <ArrowLeft className="w-4 h-4 mr-1" />
-                            Back to Academy
+                            {t('back')}
                         </Link>
 
                         {/* Progress Stats */}
@@ -280,11 +282,11 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                 <h3 className="text-2xl font-bold mb-2">{currentLesson.title}</h3>
                                 <p className="text-muted-foreground mb-6">Audio lesson • {currentLesson.duration}</p>
                                 <audio controls className="w-full max-w-md" src={currentLesson.url}>
-                                    Your browser does not support audio.
+                                    {t('noAudio')}
                                 </audio>
                                 <Button className="mt-6" onClick={handleLessonComplete}>
                                     <CheckCircle2 className="w-4 h-4 mr-2" />
-                                    Mark as Complete
+                                    {t('markComplete')}
                                 </Button>
                             </div>
                         ) : (
@@ -295,11 +297,11 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                 <div className="flex gap-3">
                                     <Button variant="outline">
                                         <Download className="w-4 h-4 mr-2" />
-                                        Download PDF
+                                        {t('downloadPdf')}
                                     </Button>
                                     <Button onClick={handleLessonComplete}>
                                         <CheckCircle2 className="w-4 h-4 mr-2" />
-                                        Mark as Complete
+                                        {t('markComplete')}
                                     </Button>
                                 </div>
                             </div>
@@ -320,7 +322,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                             </Badge>
                                             <Badge variant="secondary">{currentModule?.title}</Badge>
                                             {currentLesson.isFree && (
-                                                <Badge className="bg-green-500/20 text-green-500">Free Preview</Badge>
+                                                <Badge className="bg-green-500/20 text-green-500">{t('freePreview')}</Badge>
                                             )}
                                         </div>
                                         <h1 className="text-2xl md:text-3xl font-bold mb-2">{currentLesson.title}</h1>
@@ -331,7 +333,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                             </span>
                                             <span className="flex items-center gap-1">
                                                 <Target className="w-4 h-4" />
-                                                Lesson {currentLessonIndex + 1} of {allLessons.length}
+                                                {t('lessonOf', { n: currentLessonIndex + 1, total: allLessons.length })}
                                             </span>
                                         </div>
                                     </div>
@@ -346,11 +348,11 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                             }
                                         >
                                             <CheckCircle2 className="w-4 h-4" />
-                                            {completedLessons.includes(currentLessonId) ? "Completed" : "Mark Complete"}
+                                            {completedLessons.includes(currentLessonId) ? t('completed') : t('markCompleteShort')}
                                         </Button>
                                         {hasNextLesson && (
                                             <Button variant="outline" onClick={handleNextLesson} className="gap-1">
-                                                Next
+                                                {t('next')}
                                                 <ChevronRight className="w-4 h-4" />
                                             </Button>
                                         )}
@@ -367,53 +369,53 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-6"
                                         >
                                             <BookOpen className="w-4 h-4 mr-2" />
-                                            Overview
+                                            {t('overview')}
                                         </TabsTrigger>
                                         <TabsTrigger
                                             value="notes"
                                             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-6"
                                         >
                                             <MessageSquare className="w-4 h-4 mr-2" />
-                                            Notes
+                                            {t('notes')}
                                         </TabsTrigger>
                                         <TabsTrigger
                                             value="resources"
                                             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-6"
                                         >
                                             <Download className="w-4 h-4 mr-2" />
-                                            Resources
+                                            {t('resources')}
                                         </TabsTrigger>
                                         <TabsTrigger
                                             value="reviews"
                                             className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 px-6"
                                         >
                                             <Star className="w-4 h-4 mr-2" />
-                                            Reviews
+                                            {t('reviews')}
                                         </TabsTrigger>
                                     </TabsList>
 
                                     <TabsContent value="overview" className="p-6 m-0">
                                         <div className="prose dark:prose-invert max-w-none">
-                                            <h3>About this lesson</h3>
+                                            <h3>{t('about')}</h3>
                                             <p className="text-muted-foreground leading-relaxed">
                                                 {currentLesson.description ||
                                                     'In this comprehensive lesson, you\'ll learn key concepts and practical skills that build upon previous material. Take your time to absorb the content, and don\'t hesitate to rewatch sections that need more attention.'
                                                 }
                                             </p>
 
-                                            <h4>What you'll learn</h4>
+                                            <h4>{t('learn')}</h4>
                                             <ul className="space-y-2">
                                                 <li className="flex items-start gap-2">
                                                     <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                                                    <span>Core concepts and foundational knowledge</span>
+                                                    <span>{t('learn1')}</span>
                                                 </li>
                                                 <li className="flex items-start gap-2">
                                                     <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                                                    <span>Practical application and real-world examples</span>
+                                                    <span>{t('learn2')}</span>
                                                 </li>
                                                 <li className="flex items-start gap-2">
                                                     <CheckCircle2 className="w-5 h-5 text-green-500 shrink-0 mt-0.5" />
-                                                    <span>Best practices and professional techniques</span>
+                                                    <span>{t('learn3')}</span>
                                                 </li>
                                             </ul>
                                         </div>
@@ -431,7 +433,7 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                         ) : (
                                             <div className="text-center py-8">
                                                 <MessageSquare className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
-                                                <p className="text-muted-foreground">Sign in to take notes</p>
+                                                <p className="text-muted-foreground">{t('signInNotes')}</p>
                                             </div>
                                         )}
                                     </TabsContent>
@@ -439,33 +441,33 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                     <TabsContent value="resources" className="p-6 m-0">
                                         <div className="space-y-4">
                                             <p className="text-muted-foreground mb-6">
-                                                Downloadable resources for this lesson:
+                                                {t('resourcesIntro')}
                                             </p>
                                             <div className="grid gap-3">
                                                 <div className="flex items-center justify-between p-4 bg-muted/30 rounded-lg border border-border/50">
                                                     <div className="flex items-center gap-3">
                                                         <FileText className="w-8 h-8 text-blue-500" />
                                                         <div>
-                                                            <p className="font-medium">Lesson Slides</p>
+                                                            <p className="font-medium">{t('slides')}</p>
                                                             <p className="text-sm text-muted-foreground">PDF • 2.4 MB</p>
                                                         </div>
                                                     </div>
                                                     <Button variant="outline" size="sm">
                                                         <Download className="w-4 h-4 mr-2" />
-                                                        Download
+                                                        {t('download')}
                                                     </Button>
                                                 </div>
                                                 <div className="flex items-center justify-between p-4 bg-muted/30 rounded-lg border border-border/50">
                                                     <div className="flex items-center gap-3">
                                                         <FileText className="w-8 h-8 text-green-500" />
                                                         <div>
-                                                            <p className="font-medium">Cheat Sheet</p>
+                                                            <p className="font-medium">{t('cheatSheet')}</p>
                                                             <p className="text-sm text-muted-foreground">PDF • 1.1 MB</p>
                                                         </div>
                                                     </div>
                                                     <Button variant="outline" size="sm">
                                                         <Download className="w-4 h-4 mr-2" />
-                                                        Download
+                                                        {t('download')}
                                                     </Button>
                                                 </div>
                                             </div>
@@ -487,15 +489,15 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                     <div className="flex items-center justify-center gap-4 py-4">
                         <Button variant="ghost" size="sm" className="gap-2">
                             <Bookmark className="w-4 h-4" />
-                            Bookmark
+                            {t('bookmark')}
                         </Button>
                         <Button variant="ghost" size="sm" className="gap-2">
                             <Share2 className="w-4 h-4" />
-                            Share
+                            {t('share')}
                         </Button>
                         <Button variant="ghost" size="sm" className="gap-2">
                             <Star className="w-4 h-4" />
-                            Rate
+                            {t('rate')}
                         </Button>
                     </div>
                 </div>
@@ -531,12 +533,12 @@ export default function CoursePlayerPage({ params }: { params: Promise<{ courseI
                                         <Trophy className="w-6 h-6 text-white" />
                                     </div>
                                     <div>
-                                        <h2 className="text-2xl font-bold">Congratulations!</h2>
-                                        <p className="text-muted-foreground">You've completed the course</p>
+                                        <h2 className="text-2xl font-bold">{t('congrats')}</h2>
+                                        <p className="text-muted-foreground">{t('completedCourse')}</p>
                                     </div>
                                 </div>
                                 <Button variant="ghost" onClick={() => setShowCertificate(false)}>
-                                    Close
+                                    {t('close')}
                                 </Button>
                             </div>
                             <CertificateGenerator

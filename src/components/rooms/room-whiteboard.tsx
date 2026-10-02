@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRoomWhiteboard } from '@/hooks/use-room-whiteboard';
 import {
     WhiteboardStroke,
@@ -27,6 +28,7 @@ interface RoomWhiteboardProps {
 const RTDB_WRITE_THROTTLE_MS = 60;
 
 export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl, onStop }: RoomWhiteboardProps) {
+    const t = useTranslations('room.tools');
     const { strokes, putStroke, removeStroke, clear } = useRoomWhiteboard(roomId);
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -160,8 +162,8 @@ export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl,
                 <div className="flex items-center gap-2 min-w-0">
                     <Palette className="h-4 w-4 text-muted-foreground shrink-0" />
                     <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">Whiteboard</p>
-                        <p className="text-xs text-muted-foreground truncate">Opened by {ownerName}</p>
+                        <p className="text-sm font-medium truncate">{t('whiteboard')}</p>
+                        <p className="text-xs text-muted-foreground truncate">{t('openedBy', { name: ownerName })}</p>
                     </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -172,7 +174,7 @@ export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl,
                     )}
                     {canControl && (
                         <Button variant="outline" size="sm" onClick={onStop} className="h-7 gap-1 text-xs">
-                            <X className="h-3.5 w-3.5" /> Stop sharing
+                            <X className="h-3.5 w-3.5" /> {t('stopSharing')}
                         </Button>
                     )}
                 </div>
@@ -214,7 +216,7 @@ export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl,
                                     color === c && tool === 'pen' ? 'border-foreground' : 'border-transparent',
                                 )}
                                 style={{ backgroundColor: c }}
-                                aria-label={`Color ${c}`}
+                                aria-label={t('color', { c })}
                             />
                         ))}
                     </div>
@@ -232,7 +234,7 @@ export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl,
                                     'h-8 w-8 rounded-lg flex items-center justify-center hover:bg-muted transition-colors',
                                     width === wd && 'bg-muted ring-1 ring-border',
                                 )}
-                                aria-label={`Width ${wd}`}
+                                aria-label={t('width', { w: wd })}
                             >
                                 <span className="rounded-full bg-foreground" style={{ width: wd + 2, height: wd + 2 }} />
                             </button>
@@ -242,7 +244,7 @@ export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl,
                     <div className="w-px h-6 bg-border" />
 
                     <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs" onClick={handleUndo}>
-                        <Undo2 className="h-4 w-4" /> Undo
+                        <Undo2 className="h-4 w-4" /> {t('undo')}
                     </Button>
                     {canControl && (
                         <Button
@@ -251,7 +253,7 @@ export function RoomWhiteboard({ roomId, userId, ownerName, canDraw, canControl,
                             className="h-8 gap-1 text-xs text-destructive hover:text-destructive"
                             onClick={clear}
                         >
-                            <Trash2 className="h-4 w-4" /> Clear
+                            <Trash2 className="h-4 w-4" /> {t('clear')}
                         </Button>
                     )}
                 </div>

@@ -431,7 +431,7 @@ export interface PresenterPodcastRecommendations {
  * label carries compliance risk for a wellness brand — change the wording HERE only.
  */
 export const RECOMMENDATIONS_LABEL = 'Recommendations';
-export const RECOMMENDATIONS_DISCLAIMER = 'Recommendations — not medical advice.';
+export const RECOMMENDATIONS_DISCLAIMER = 'Shared by the host. Not professional advice.';
 export const ROOM_MAX_RECOMMENDATIONS = 30;
 export const RECOMMENDATION_MAX_TITLE_LENGTH = 100;
 export const RECOMMENDATION_MAX_NOTE_LENGTH = 200;

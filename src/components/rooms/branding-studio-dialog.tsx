@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { storage } from '@/firebase';
 import {
@@ -31,6 +32,8 @@ interface BrandingStudioDialogProps {
 }
 
 export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, branding, onSave, onClear }: BrandingStudioDialogProps) {
+    const t = useTranslations('room.tools');
+    const tc = useTranslations('common');
     const { toast } = useToast();
     const [accent, setAccent] = useState(branding?.accentColor || BRANDING_ACCENT_PRESETS[0]);
     const [logoUrl, setLogoUrl] = useState(branding?.logoUrl || '');
@@ -57,7 +60,7 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
             setLogoUrl(await getDownloadURL(storageRef));
         } catch (e) {
             console.error('[BrandingStudio] logo upload failed', e);
-            toast({ title: 'Logo upload failed', variant: 'destructive' });
+            toast({ title: t('logoFailed'), variant: 'destructive' });
         } finally {
             setUploading(false);
         }
@@ -65,7 +68,7 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
 
     const handleSave = async () => {
         if (!isHexColor(accent)) {
-            toast({ title: 'Pick a valid color', variant: 'destructive' });
+            toast({ title: t('validColor'), variant: 'destructive' });
             return;
         }
         setSaving(true);
@@ -91,8 +94,8 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Branding studio</DialogTitle>
-                    <DialogDescription>Give this room your look — an accent color and a logo.</DialogDescription>
+                    <DialogTitle>{t('brandingTitle')}</DialogTitle>
+                    <DialogDescription>{t('brandingBody')}</DialogDescription>
                 </DialogHeader>
 
                 {/* Live preview */}
@@ -114,14 +117,14 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
                                 <Radio className="h-3 w-3" /> Live
                             </span>
                         </div>
-                        <p className="text-sm font-semibold mt-1">Your studio</p>
+                        <p className="text-sm font-semibold mt-1">{t('yourStudio')}</p>
                     </div>
                 </div>
 
                 <div className="space-y-4 py-1">
                     {/* Accent */}
                     <div className="space-y-2">
-                        <Label className="text-xs">Accent color</Label>
+                        <Label className="text-xs">{t('accent')}</Label>
                         <div className="flex flex-wrap items-center gap-2">
                             {BRANDING_ACCENT_PRESETS.map(c => (
                                 <button
@@ -146,7 +149,7 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
 
                     {/* Logo */}
                     <div className="space-y-2">
-                        <Label className="text-xs">Logo (optional)</Label>
+                        <Label className="text-xs">{t('logo')}</Label>
                         <div className="flex items-center gap-2">
                             {logoUrl && (
                                 // eslint-disable-next-line @next/next/no-img-element
@@ -155,7 +158,7 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
                             <Button type="button" variant="outline" size="sm" className="gap-2" disabled={uploading} asChild>
                                 <label className="cursor-pointer">
                                     {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-                                    {logoUrl ? 'Replace' : 'Upload'}
+                                    {logoUrl ? t('replace') : t('upload')}
                                     <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) handleLogo(f); }} />
                                 </label>
                             </Button>
@@ -172,20 +175,20 @@ export function BrandingStudioDialog({ open, onOpenChange, roomId, userId, brand
                 <label className="flex items-start gap-2 rounded-lg border p-3 cursor-pointer">
                     <Checkbox checked={saveAsIdentity} onCheckedChange={(v) => setSaveAsIdentity(v === true)} className="mt-0.5" />
                     <span className="text-sm">
-                        <span className="font-medium">Save as my studio identity</span>
-                        <span className="block text-xs text-muted-foreground">Auto-applies this look to every new room you start.</span>
+                        <span className="font-medium">{t('saveIdentity')}</span>
+                        <span className="block text-xs text-muted-foreground">{t('saveIdentityHint')}</span>
                     </span>
                 </label>
 
                 <DialogFooter className="gap-2 sm:justify-between">
                     <Button variant="ghost" onClick={handleClear} disabled={saving} className="text-muted-foreground">
-                        Reset branding
+                        {t('resetBranding')}
                     </Button>
                     <div className="flex gap-2">
-                        <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>
+                        <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>{tc('cancel')}</Button>
                         <Button onClick={handleSave} disabled={saving || uploading}>
                             {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                            Apply branding
+                            {t('applyBranding')}
                         </Button>
                     </div>
                 </DialogFooter>
