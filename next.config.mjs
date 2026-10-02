@@ -5,6 +5,11 @@
 process.env.APP_BUILD_STAMP ||= new Date().toISOString().replace(/[^0-9]/g, '');
 const APP_VERSION = process.env.APP_BUILD_STAMP;
 
+import createNextIntlPlugin from 'next-intl/plugin';
+
+// Translations (English / Spanish): see src/i18n/request.ts
+const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   /* config options here */
@@ -157,4 +162,4 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

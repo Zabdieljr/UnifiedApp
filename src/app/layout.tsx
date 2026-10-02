@@ -9,6 +9,9 @@ import { FontLoader } from '@/components/branding/font-loader';
 import { PwaProvider } from '@/components/pwa/pwa-provider';
 import { UpdateNotice } from '@/components/pwa/update-notice';
 import { getBrandBasics } from '@/lib/brand/server-brand';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale } from 'next-intl/server';
+import { LanguageSuggestion } from '@/components/i18n/language-suggestion';
 
 // Title and description follow the brand (Branding settings), so every white-label brand shows
 // its own name in the browser tab and in link previews.
@@ -36,13 +39,14 @@ export async function generateViewport(): Promise<Viewport> {
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -55,14 +59,17 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
+          <NextIntlClientProvider>
           <FirebaseClientProvider>
             <BrandProvider>
               <FontLoader />
               <PwaProvider />
               <UpdateNotice />
+              <LanguageSuggestion />
               {children}
             </BrandProvider>
           </FirebaseClientProvider>
+          </NextIntlClientProvider>
           <Toaster />
         </ThemeProvider>
       </body>

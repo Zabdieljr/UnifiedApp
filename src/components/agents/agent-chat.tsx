@@ -2,6 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
+import { es as esDates } from 'date-fns/locale';
+import { useLocale, useTranslations } from 'next-intl';
 import { Loader2, Send, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -15,15 +17,13 @@ interface ChatMessage {
     text: string;
 }
 
-const SUGGESTIONS = [
-    'How do I go from apprentice to journeyman?',
-    'What certifications help me get hired faster?',
-    'Tips for my first interview as an electrician?',
-];
 
 /** 1:1 chat with an advisor agent. Questions are limited per member per day and week. */
 export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
     const agent = AGENTS.find(a => a.id === agentId)!;
+    const t = useTranslations('advisor');
+    const locale = useLocale();
+    const suggestions = [t('suggestion1'), t('suggestion2'), t('suggestion3')];
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState('');
     const [status, setStatus] = useState<AgentChatStatus | null>(null);
@@ -37,9 +37,9 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
             if (result.status) setStatus(result.status);
             if (result.error) setError(result.error);
         } catch {
-            setError('Could not reach the advisor. Please try again.');
+            setError(t('unreachable'));
         }
-    }, [agentId]);
+    }, [agentId, t]);
 
     useEffect(() => { loadStatus(); }, [loadStatus]);
     useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages, sending]);
@@ -61,7 +61,7 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
             if (result.answer) setMessages(m => [...m, { role: 'agent', text: result.answer! }]);
             if (result.error) setError(result.error);
         } catch {
-            setError('Could not reach the advisor. Please try again.');
+            setError(t('unreachable'));
         } finally {
             setSending(false);
         }
@@ -81,14 +81,14 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
                     </div>
                     <div>
                         <p className="font-semibold leading-tight">{agent.name}</p>
-                        <p className="text-xs text-muted-foreground">Career Advisor</p>
+                        <p className="text-xs text-muted-foreground">{t('role')}</p>
                     </div>
-                    <Badge variant="outline" className="gap-1"><Sparkles className="h-3 w-3" />AI Agent</Badge>
+                    <Badge variant="outline" className="gap-1"><Sparkles className="h-3 w-3" />{t('aiAgent')}</Badge>
                 </div>
                 {status && (
                     <div className="text-left text-xs text-muted-foreground sm:text-right" data-testid="agent-chat-remaining">
-                        <p><span className="font-medium text-foreground">{status.remainingToday}</span> of {status.maxToday} questions left today</p>
-                        <p>{status.remainingWeek} of {status.maxWeek} this week</p>
+                        <p>{t.rich('leftToday', { remaining: status.remainingToday, max: status.maxToday, strong: chunks => <span className="font-medium text-foreground">{chunks}</span> })}</p>
+                        <p>{t('leftWeek', { remaining: status.remainingWeek, max: status.maxWeek })}</p>
                     </div>
                 )}
             </div>
@@ -96,11 +96,9 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
             <div className="flex-1 space-y-3 overflow-y-auto py-4">
                 {messages.length === 0 && (
                     <div className="space-y-3 text-sm">
-                        <p className="text-muted-foreground">
-                            Hi, I&apos;m {agent.name}, an AI career advisor. Ask me about apprenticeships, licensing, certifications, interviews or growing your business. Answers are short, general guidance; confirm licensing rules with your state board.
-                        </p>
+                        <p className="text-muted-foreground">{t('greeting', { name: agent.name })}</p>
                         <div className="flex flex-wrap gap-2">
-                            {SUGGESTIONS.map(s => (
+                            {suggestions.map(s => (
                                 <Button key={s} type="button" variant="outline" size="sm" className="h-auto whitespace-normal text-left"
                                     disabled={!status?.available || outOfQuestions || sending} onClick={() => send(s)}>
                                     {s}
@@ -120,7 +118,7 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
                 ))}
                 {sending && (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="h-4 w-4 animate-spin" /> {agent.name} is typing…
+                        <Loader2 className="h-4 w-4 animate-spin" /> {t('typing', { name: agent.name })}
                     </div>
                 )}
                 <div ref={bottomRef} />
@@ -128,11 +126,11 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
 
             {error && <p className="pb-2 text-sm text-destructive" role="alert">{error}</p>}
             {status && !status.available && (
-                <p className="pb-2 text-sm text-muted-foreground">The advisor is offline right now. Please check back later.</p>
+                <p className="pb-2 text-sm text-muted-foreground">{t('offline')}</p>
             )}
             {outOfQuestions && status?.resetAt && (
                 <p className="pb-2 text-sm text-muted-foreground">
-                    You&apos;ve used your questions. More available {formatDistanceToNow(new Date(status.resetAt), { addSuffix: true })}.
+                    {t('usedUp', { when: formatDistanceToNow(new Date(status.resetAt), { addSuffix: true, locale: locale === 'es' ? esDates : undefined }) })}
                 </p>
             )}
 
@@ -141,13 +139,13 @@ export function AgentChat({ agentId = 'recruiting' }: { agentId?: AgentId }) {
                     value={input}
                     onChange={e => setInput(e.target.value.slice(0, CHAT_LIMITS.questionMaxChars))}
                     onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (canSend) send(input); } }}
-                    placeholder={outOfQuestions ? 'No questions left for now' : 'Ask a career question…'}
+                    placeholder={outOfQuestions ? t('placeholderUsed') : t('placeholder')}
                     disabled={!status?.available || outOfQuestions || sending}
                     rows={2}
                     className="resize-none"
-                    aria-label="Your question"
+                    aria-label={t('yourQuestion')}
                 />
-                <Button type="submit" size="icon" disabled={!canSend} aria-label="Send question">
+                <Button type="submit" size="icon" disabled={!canSend} aria-label={t('send')}>
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
             </form>

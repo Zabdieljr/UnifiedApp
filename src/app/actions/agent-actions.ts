@@ -6,6 +6,7 @@ import { requireRole, requireUser } from '@/lib/security/require-auth';
 import { checkActionLimit, getActionLimitStatus } from '@/lib/security/action-limits';
 import { AGENTS, AgentId, agentUid, CHAT_AGENTS, CHAT_LIMITS, isAgentId } from '@/lib/agents/definitions';
 import { answerAsAgent, ensureAgentProfile, friendlyError, runAgent, setAgentPresence } from '@/lib/agents/run-agent';
+import { getLocale } from 'next-intl/server';
 
 export interface AgentStatus {
     id: AgentId;
@@ -253,7 +254,7 @@ export async function askAgentAction(
         const limited = (await checkActionLimit('agentChatDay', caller.uid)) || (await checkActionLimit('agentChatWeek', caller.uid));
         if (limited) return { error: limited, status: await chatStatus(agentId, caller.uid) };
 
-        const answer = await answerAsAgent(agentId, text, cleanHistory);
+        const answer = await answerAsAgent(agentId, text, cleanHistory, (await getLocale()) === 'es' ? 'es' : 'en');
         await adminDb.doc(`agents/${agentId}`).set({ chatCount: FieldValue.increment(1), lastChatAt: FieldValue.serverTimestamp() }, { merge: true });
         return { answer, status: await chatStatus(agentId, caller.uid) };
     } catch (error) {

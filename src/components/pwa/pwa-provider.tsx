@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Download, Share, SquarePlus, WifiOff, Wifi, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBrand } from '@/context/brand-context';
+import { useTranslations } from 'next-intl';
 
 // Installed-app experience: service worker (offline page), display-mode detection,
 // install prompt (Android) / instructions (iOS), and an online/offline banner.
@@ -37,7 +38,8 @@ function isIosSafari(): boolean {
 
 export function PwaProvider() {
     const { brand } = useBrand();
-    const appName = brand?.identity?.name || 'the app';
+    const t = useTranslations('pwa');
+    const appName = brand?.identity?.name || t('theApp');
     const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
     const [showIosHelp, setShowIosHelp] = useState(false);
     const [offline, setOffline] = useState(false);
@@ -109,7 +111,7 @@ export function PwaProvider() {
                     style={{ paddingTop: 'calc(0.5rem + env(safe-area-inset-top))' }}
                 >
                     {offline ? <WifiOff className="h-4 w-4" /> : <Wifi className="h-4 w-4" />}
-                    {offline ? "You're offline. Reconnecting…" : 'Back online'}
+                    {offline ? t('offline') : t('backOnline')}
                 </div>
             )}
 
@@ -123,22 +125,24 @@ export function PwaProvider() {
                         {/* eslint-disable-next-line @next/next/no-img-element -- tiny generated icon */}
                         <img src="/app-icon/96" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
                         <div className="min-w-0 flex-1 text-sm">
-                            <p className="font-semibold">Install {appName}</p>
+                            <p className="font-semibold">{t('installTitle', { app: appName })}</p>
                             {installEvent ? (
-                                <p className="text-muted-foreground">Full screen, faster, and one tap from your home screen.</p>
+                                <p className="text-muted-foreground">{t('installBody')}</p>
                             ) : (
                                 <p className="text-muted-foreground">
-                                    Tap <Share className="inline h-4 w-4 align-text-bottom" /> <span className="font-medium">Share</span>, then{' '}
-                                    <SquarePlus className="inline h-4 w-4 align-text-bottom" /> <span className="font-medium">Add to Home Screen</span>.
+                                    {t.rich('iosSteps', {
+                                        share: chunks => <><Share className="inline h-4 w-4 align-text-bottom" /> <span className="font-medium">{chunks}</span></>,
+                                        add: chunks => <><SquarePlus className="inline h-4 w-4 align-text-bottom" /> <span className="font-medium">{chunks}</span></>,
+                                    })}
                                 </p>
                             )}
                             {installEvent && (
                                 <Button size="sm" className="mt-2 gap-1.5" onClick={install}>
-                                    <Download className="h-4 w-4" /> Install
+                                    <Download className="h-4 w-4" /> {t('installButton')}
                                 </Button>
                             )}
                         </div>
-                        <button type="button" onClick={dismiss} aria-label="Not now" className="rounded-full p-1 text-muted-foreground hover:bg-muted">
+                        <button type="button" onClick={dismiss} aria-label={t('notNow')} className="rounded-full p-1 text-muted-foreground hover:bg-muted">
                             <X className="h-4 w-4" />
                         </button>
                     </div>

@@ -37,6 +37,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RouteGuard } from '@/components/auth/route-guard';
 import { EmailAuthProvider, reauthenticateWithCredential, updateProfile } from 'firebase/auth';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { LanguageSettingsCard } from '@/components/i18n/language-settings-card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import type { ShippingAddress } from '@/lib/shop/products';
@@ -793,7 +794,7 @@ export default function SettingsPage() {
               className="rounded-xl data-[state=active]:bg-background data-[state=active]:shadow-lg transition-all"
             >
               <Palette className="h-4 w-4 mr-2" />
-              <span className="hidden sm:inline">Theme</span>
+              <span className="hidden sm:inline">Theme & Language</span>
             </TabsTrigger>
             <TabsTrigger
               value="shop"
@@ -1032,6 +1033,9 @@ export default function SettingsPage() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Language and translations */}
+            <LanguageSettingsCard isAdmin={userRole === 'Admin'} />
 
             {/* Brand Studio - Admin Only */}
             {userRole === 'Admin' && (

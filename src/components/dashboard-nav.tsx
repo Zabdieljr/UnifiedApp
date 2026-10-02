@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { BookOpen, Bug, Home, MessageSquare, Settings, Users, FileText, Image, Heart, Wand2, Moon, Palette, UserCheck, BookText as TopicIcon, ShieldCheck, Bot, Users2, Zap, UserSearch, ShieldAlert, Send, ShoppingBag, GraduationCap, BarChart3, Radio, Video, Coins, Cast, PieChart, Mail, Bell, Bookmark, Crown, LogOut, Phone, Calendar, Receipt, Scale, TrendingUp, Compass, KeyRound } from 'lucide-react';
 import {
   SidebarGroup,
@@ -134,6 +135,9 @@ const deletePermissionRequired = ['/community/reports'];
 
 export function DashboardNav({ userRole }: { userRole: string | null }) {
   const pathname = usePathname();
+  // Labels are looked up by their English text; anything not translated stays in English
+  const tNav = useTranslations('nav.items');
+  const tr = (label: string) => (tNav.has(label) ? tNav(label) : label);
   const { hasPermission, isLoading } = usePermissions();
   const { user } = useUser();
   const { upgradesEnabled } = useSubscription();
@@ -176,7 +180,7 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
         {visibleGroups.map((group, i) => (
           <SidebarGroup key={group.label} className="py-2">
             <SidebarGroupLabel className="text-xs uppercase font-bold tracking-wider text-muted-foreground/70 px-4 mb-2">
-              {group.label}
+              {tr(group.label)}
             </SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -187,14 +191,14 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
                       <SidebarMenuButton
                         asChild
                         isActive={isActive}
-                        tooltip={{ children: link.label }}
+                        tooltip={{ children: tr(link.label) }}
                         className={`px-4 py-2 hover:bg-zinc-100/10 transition-all duration-200 group
                           ${isActive ? 'font-medium text-primary bg-primary/10 border-r-2 border-primary rounded-none' : 'text-muted-foreground'}
                         `}
                       >
                         <Link href={link.href} className="flex items-center gap-3">
                           <link.icon className={`h-4 w-4 ${isActive ? 'text-primary' : 'group-hover:text-foreground'}`} />
-                          <span>{link.label}</span>
+                          <span>{tr(link.label)}</span>
                         </Link>
                       </SidebarMenuButton>
                       {link.href === '/messages' && totalUnreadCount > 0 && (
