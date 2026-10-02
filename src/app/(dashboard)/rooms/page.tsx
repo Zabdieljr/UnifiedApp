@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useUser, db } from '@/firebase';
 import { collection, query, where, onSnapshot, limit as fsLimit } from 'firebase/firestore';
@@ -58,6 +59,9 @@ function CreateRoomDialog({
     onOpenChange: (open: boolean) => void;
     onCreateRoom: (data: CreateRoomData) => void;
 }) {
+    const t = useTranslations('rooms');
+    const tc = useTranslations('common');
+    const tcat = useTranslations('rooms.categories');
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState('general');
@@ -95,7 +99,7 @@ function CreateRoomDialog({
                         <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center">
                             <Mic className="h-4 w-4 text-white" />
                         </div>
-                        Start a Live Room
+                        {t('createTitle')}
                     </DialogTitle>
                     <DialogDescription>
                         Create a space for real-time audio conversations (max 20 participants)
@@ -105,10 +109,10 @@ function CreateRoomDialog({
                 <div className="space-y-4 py-4">
                     {/* Title */}
                     <div className="space-y-2">
-                        <Label htmlFor="title">Room Title</Label>
+                        <Label htmlFor="title">{t('roomTitle')}</Label>
                         <Input
                             id="title"
-                            placeholder="What would you like to talk about?"
+                            placeholder={t('titlePlaceholder')}
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             className="h-12"
@@ -117,10 +121,10 @@ function CreateRoomDialog({
 
                     {/* Description */}
                     <div className="space-y-2">
-                        <Label htmlFor="description">Description (optional)</Label>
+                        <Label htmlFor="description">{t('description')}</Label>
                         <Textarea
                             id="description"
-                            placeholder="Tell people what to expect..."
+                            placeholder={t('descriptionPlaceholder')}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             rows={3}
@@ -129,7 +133,7 @@ function CreateRoomDialog({
 
                     {/* Visibility Toggle */}
                     <div className="space-y-3">
-                        <Label>Room Visibility</Label>
+                        <Label>{t('visibility')}</Label>
                         <div className="flex gap-2">
                             <Button
                                 type="button"
@@ -138,7 +142,7 @@ function CreateRoomDialog({
                                 className="flex-1 gap-2"
                             >
                                 <Globe className="h-4 w-4" />
-                                Public
+                                {t('public')}
                             </Button>
                             <Button
                                 type="button"
@@ -147,20 +151,20 @@ function CreateRoomDialog({
                                 className="flex-1 gap-2"
                             >
                                 <Lock className="h-4 w-4" />
-                                Invite Only
+                                {t('inviteOnly')}
                             </Button>
                         </div>
                         <p className="text-xs text-muted-foreground">
                             {visibility === 'public'
-                                ? 'Anyone can join this room'
-                                : 'Only invited users can join this room'
+                                ? t('publicHint')
+                                : t('inviteHint')
                             }
                         </p>
                     </div>
 
                     {/* Category */}
                     <div className="space-y-2">
-                        <Label>Category</Label>
+                        <Label>{t('category')}</Label>
                         <RadioGroup value={category} onValueChange={setCategory} className="grid grid-cols-4 gap-2">
                             {ROOM_CATEGORIES.slice(0, 8).map((cat) => (
                                 <div key={cat.id}>
@@ -177,7 +181,7 @@ function CreateRoomDialog({
                                         )}
                                     >
                                         <span className="text-xl">{cat.emoji}</span>
-                                        <span className="text-xs">{cat.name}</span>
+                                        <span className="text-xs">{tcat.has(cat.id) ? tcat(cat.id) : cat.name}</span>
                                     </Label>
                                 </div>
                             ))}
@@ -187,14 +191,14 @@ function CreateRoomDialog({
 
                 <DialogFooter className="gap-2">
                     <Button variant="outline" onClick={() => onOpenChange(false)}>
-                        Cancel
+                        {tc('cancel')}
                     </Button>
                     <Button
                         onClick={handleCreate}
                         disabled={!title.trim() || isCreating}
                         className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
                     >
-                        {isCreating ? 'Creating...' : 'Start Room'}
+                        {isCreating ? t('creating') : t('startRoom')}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -203,6 +207,8 @@ function CreateRoomDialog({
 }
 
 export default function RoomsLobbyPage() {
+    const t = useTranslations('rooms');
+    const tc = useTranslations('common');
     const router = useRouter();
     const { user } = useUser();
     const { toast } = useToast();
@@ -346,21 +352,21 @@ export default function RoomsLobbyPage() {
 
             if (result.success && result.roomId) {
                 toast({
-                    title: 'Room created!',
-                    description: 'Your live room is now active.',
+                    title: t('created'),
+                    description: t('createdBody'),
                 });
                 router.push(`/rooms/${result.roomId}`);
             } else {
                 toast({
-                    title: 'Error',
-                    description: result.error || 'Failed to create room',
+                    title: tc('error'),
+                    description: result.error || t('createFailed'),
                     variant: 'destructive',
                 });
             }
         } catch (err) {
             toast({
-                title: 'Error',
-                description: 'Failed to create room',
+                title: tc('error'),
+                description: t('createFailed'),
                 variant: 'destructive',
             });
         }
@@ -398,9 +404,9 @@ export default function RoomsLobbyPage() {
                                     <Radio className="h-6 w-6" />
                                 </div>
                                 <div>
-                                    <h1 className="text-3xl font-bold">Live Rooms</h1>
+                                    <h1 className="text-3xl font-bold">{t('title')}</h1>
                                     <p className="text-white/80">
-                                        Join audio conversations happening right now
+                                        {t('subtitle')}
                                     </p>
                                 </div>
                             </div>
@@ -413,13 +419,13 @@ export default function RoomsLobbyPage() {
                                             <span className="animate-ping absolute h-full w-full rounded-full bg-red-400" />
                                             <span className="relative rounded-full h-2 w-2 bg-red-500" />
                                         </span>
-                                        {liveCount} Live Now
+                                        {t('liveNow', { count: liveCount })}
                                     </Badge>
                                 )}
                                 {scheduledCount > 0 && (
                                     <Badge className="bg-white/20 text-white border-white/30 gap-1">
                                         <Calendar className="h-3 w-3" />
-                                        {scheduledCount} Upcoming
+                                        {t('upcoming', { count: scheduledCount })}
                                     </Badge>
                                 )}
                             </div>
@@ -432,11 +438,11 @@ export default function RoomsLobbyPage() {
                                 className="bg-white text-green-600 hover:bg-white/90 gap-2 shadow-xl"
                             >
                                 <Plus className="h-5 w-5" />
-                                Start a Room
+                                {t('startARoom')}
                             </Button>
                         ) : (
                             <p className="text-white/80 text-sm max-w-[200px]">
-                                Join conversations started by moderators and hosts
+                                {t('hostsOnly')}
                             </p>
                         )}
                     </div>
@@ -447,7 +453,7 @@ export default function RoomsLobbyPage() {
                     <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
-                            placeholder="Search rooms..."
+                            placeholder={t('search')}
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="pl-10 h-11"
@@ -459,19 +465,19 @@ export default function RoomsLobbyPage() {
                         <TabsList className="h-11 w-max">
                             <TabsTrigger value="all" className="gap-2">
                                 <Sparkles className="h-4 w-4" />
-                                All
+                                {t('all')}
                             </TabsTrigger>
                             <TabsTrigger value="live" className="gap-2">
                                 <Zap className="h-4 w-4" />
-                                Live
+                                {t('live')}
                             </TabsTrigger>
                             <TabsTrigger value="scheduled" className="gap-2">
                                 <Calendar className="h-4 w-4" />
-                                Scheduled
+                                {t('scheduled')}
                             </TabsTrigger>
                             <TabsTrigger value="past" className="gap-2">
                                 <History className="h-4 w-4" />
-                                Past
+                                {t('past')}
                             </TabsTrigger>
                         </TabsList>
                     </Tabs>
@@ -483,7 +489,7 @@ export default function RoomsLobbyPage() {
                         {user?.uid && (
                             <PresenterRecommendations
                                 userId={user.uid}
-                                title="Recommendations you've shared"
+                                title={t('yourRecommendations')}
                                 hideWhenEmpty
                             />
                         )}
@@ -497,9 +503,9 @@ export default function RoomsLobbyPage() {
                                 <Card className="text-center py-16">
                                     <CardContent>
                                         <History className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                                        <h3 className="text-lg font-semibold mb-2">No past podcasts yet</h3>
+                                        <h3 className="text-lg font-semibold mb-2">{t('noPast')}</h3>
                                         <p className="text-muted-foreground">
-                                            Ended rooms and their recommendations will show up here.
+                                            {t('noPastBody')}
                                         </p>
                                     </CardContent>
                                 </Card>
@@ -521,10 +527,10 @@ export default function RoomsLobbyPage() {
                                             <p className="text-xs text-muted-foreground truncate">
                                                 {room.hostName}
                                                 {room.endedAt instanceof Date && ` · ${room.endedAt.toLocaleDateString()}`}
-                                                {typeof room.peakParticipants === 'number' && ` · ${room.peakParticipants} peak`}
+                                                {typeof room.peakParticipants === 'number' && ` · ${t('peak', { count: room.peakParticipants })}`}
                                             </p>
                                             <span className="inline-flex items-center gap-1 text-xs text-primary mt-1">
-                                                <ClipboardList className="h-3 w-3" /> View recap
+                                                <ClipboardList className="h-3 w-3" /> {t('viewRecap')}
                                             </span>
                                         </div>
                                         <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -544,13 +550,13 @@ export default function RoomsLobbyPage() {
                     <Card className="text-center py-16">
                         <CardContent>
                             <Radio className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-50" />
-                            <h3 className="text-lg font-semibold mb-2">No rooms found</h3>
+                            <h3 className="text-lg font-semibold mb-2">{t('noRooms')}</h3>
                             <p className="text-muted-foreground mb-4">
                                 {searchQuery
-                                    ? 'Try a different search term'
+                                    ? t('tryOther')
                                     : canCreateRoom
-                                        ? 'Be the first to start a conversation!'
-                                        : 'No conversations are happening right now. Check back later!'
+                                        ? t('beFirst')
+                                        : t('nothingNow')
                                 }
                             </p>
                             {!searchQuery && canCreateRoom && (
@@ -559,7 +565,7 @@ export default function RoomsLobbyPage() {
                                     className="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700"
                                 >
                                     <Plus className="h-4 w-4 mr-2" />
-                                    Start a Room
+                                    {t('startARoom')}
                                 </Button>
                             )}
                         </CardContent>
@@ -582,28 +588,28 @@ export default function RoomsLobbyPage() {
                                                 // Check if user was already invited (approved)
                                                 if (result.alreadyInvited) {
                                                     toast({
-                                                        title: 'You\'re approved!',
-                                                        description: 'Joining the room now...',
+                                                        title: t('approved'),
+                                                        description: t('joining'),
                                                     });
                                                     router.push(`/rooms/${room.id}`);
                                                 } else {
                                                     toast({
-                                                        title: 'Request sent!',
-                                                        description: 'The host will be notified of your request to join.',
+                                                        title: t('requestSent'),
+                                                        description: t('requestSentBody'),
                                                     });
                                                 }
                                                 // Real-time subscription will update the UI automatically
                                             } else {
                                                 toast({
-                                                    title: 'Could not send request',
-                                                    description: result.error || 'Please try again',
+                                                    title: t('requestFailed'),
+                                                    description: result.error || t('tryAgain'),
                                                     variant: 'destructive',
                                                 });
                                             }
                                         } catch (err) {
                                             toast({
-                                                title: 'Error',
-                                                description: 'Failed to send join request',
+                                                title: tc('error'),
+                                                description: t('joinRequestFailed'),
                                                 variant: 'destructive',
                                             });
                                         }

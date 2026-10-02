@@ -40,6 +40,15 @@ test.describe('member language', () => {
       await acceptConsents(page)
       await expect(page.getByRole('heading', { name: 'Asesor de carrera' })).toBeVisible({ timeout: 60_000 })
       await expect(page.getByRole('link', { name: 'Comunidad' }).first()).toBeVisible()
+      // Inside the pages too: Community and Live Rooms
+      await openAndSettle(page, '/community')
+      await acceptConsents(page)
+      await expect(page.getByRole('heading', { name: /Centro de la comunidad/ })).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByPlaceholder('Buscar publicaciones, autores, temas...')).toBeVisible()
+      await openAndSettle(page, '/rooms')
+      await acceptConsents(page)
+      await expect(page.getByRole('heading', { name: 'Salas en vivo' })).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByPlaceholder('Buscar salas...')).toBeVisible()
       // Translation preference is saved
       await openAndSettle(page, '/settings')
       await acceptConsents(page)

@@ -138,6 +138,7 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
   // Labels are looked up by their English text; anything not translated stays in English
   const tNav = useTranslations('nav.items');
   const tr = (label: string) => (tNav.has(label) ? tNav(label) : label);
+  const tAccount = useTranslations('account');
   const { hasPermission, isLoading } = usePermissions();
   const { user } = useUser();
   const { upgradesEnabled } = useSubscription();
@@ -222,11 +223,11 @@ export function DashboardNav({ userRole }: { userRole: string | null }) {
             <SidebarMenuButton
               asChild
               isActive={pathname === '/settings'}
-              tooltip="Settings"
+              tooltip={tAccount('settings')}
             >
               <Link href="/settings" className="flex items-center gap-3">
                 <Settings className="h-4 w-4" />
-                <span>Settings</span>
+                <span>{tAccount('settings')}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

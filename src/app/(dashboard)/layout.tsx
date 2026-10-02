@@ -59,6 +59,7 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
     const rtdb = useRTDB();
     const { user, isUserLoading } = useUser();
     const tHeader = useTranslations('header');
+    const tAccount = useTranslations('account');
     const { userRole, isRoleLoading } = useRole();
     const { cartItems } = useCart();
     const cartItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
@@ -142,8 +143,8 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
             console.error('Logout Error:', error);
             toast({
                 variant: 'destructive',
-                title: 'Logout Failed',
-                description: 'An error occurred while logging out. Please try again.',
+                title: tAccount('logoutFailed'),
+                description: tAccount('logoutFailedBody'),
             });
         }
     };
@@ -232,12 +233,12 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                                     size="md"
                                     showToggle={false}
                                 />
-                                <span className="sr-only">Toggle user menu</span>
+                                <span className="sr-only">{tAccount('userMenu')}</span>
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuLabel>
-                                <div className="font-medium">{user?.displayName || "My Account"}</div>
+                                <div className="font-medium">{user?.displayName || tAccount('myAccount')}</div>
                                 <div className="text-xs text-muted-foreground">{user?.email}</div>
                             </DropdownMenuLabel>
                             <DropdownMenuSeparator />
@@ -245,21 +246,21 @@ function DashboardMain({ children }: { children: React.ReactNode }) {
                             <DropdownMenuSeparator />
                             {!isPending && (
                                 <DropdownMenuItem asChild>
-                                    <Link href="/settings">Settings</Link>
+                                    <Link href="/settings">{tAccount('settings')}</Link>
                                 </DropdownMenuItem>
                             )}
-                            {!isPending && <DropdownMenuItem>Support</DropdownMenuItem>}
+                            {!isPending && <DropdownMenuItem>{tAccount('support')}</DropdownMenuItem>}
                             {!isPending && <DropdownMenuSeparator />}
                             {!isPending && (
                                 <DropdownMenuItem asChild>
                                     <Link href="/legal/platform-tos" className="flex items-center gap-2">
                                         <Scale className="h-3 w-3" />
-                                        Terms & Privacy
+                                        {tAccount('terms')}
                                     </Link>
                                 </DropdownMenuItem>
                             )}
                             {!isPending && <DropdownMenuSeparator />}
-                            <DropdownMenuItem onClick={handleLogout}>Logout</DropdownMenuItem>
+                            <DropdownMenuItem onClick={handleLogout}>{tAccount('logout')}</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </header>

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +52,7 @@ export function FloatingSupportMenu() {
     const totalUnreadCount = useTotalUnreadCount(user?.uid);
     const { hasPermission, isLoading } = usePermissions();
     const pathname = usePathname();
+    const t = useTranslations('support');
 
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isContactOpen, setIsContactOpen] = useState(false);
@@ -75,8 +77,8 @@ export function FloatingSupportMenu() {
     const { startTour } = useGuidedTour({
         onComplete: () => {
             toast({
-                title: '🎉 Tour Complete!',
-                description: 'You\'re all set to explore. Have fun!',
+                title: t('tourDone'),
+                description: t('tourDoneBody'),
             });
         },
     });
@@ -111,10 +113,10 @@ export function FloatingSupportMenu() {
     const menuItems: MenuItem[] = [
         {
             id: 'chat',
-            label: supportStatus?.isOnline ? 'Chat online' : 'Chat (Offline)',
+            label: supportStatus?.isOnline ? t('chatOnline') : t('chatOffline'),
             description: supportStatus?.isOnline
-                ? `${supportStatus.agentName || 'Support'} is available`
-                : 'Leave a message - we\'ll reply soon',
+                ? t('available', { name: supportStatus.agentName || t('supportName') })
+                : t('leaveMessage'),
             icon: <MessageSquare className="h-5 w-5" />,
             onClick: handleChatOnline,
             hidden: !canUseChatBox,
@@ -123,24 +125,24 @@ export function FloatingSupportMenu() {
         },
         {
             id: 'contact',
-            label: 'Contact Us',
-            description: 'Send us a message',
+            label: t('contact'),
+            description: t('contactBody'),
             icon: <Link2 className="h-5 w-5" />,
             onClick: handleContactUs,
             color: 'blue',
         },
         {
             id: 'tour',
-            label: 'Guided Tour',
-            description: 'Learn how to use the app',
+            label: t('tour'),
+            description: t('tourBody'),
             icon: <GraduationCap className="h-5 w-5" />,
             onClick: handleGuidedTour,
             color: 'purple',
         },
         {
             id: 'register',
-            label: user ? 'Dashboard' : 'Register',
-            description: user ? 'Go to your dashboard' : 'Create an account',
+            label: user ? t('dashboard') : t('register'),
+            description: user ? t('dashboardBody') : t('registerBody'),
             icon: <UserPlus className="h-5 w-5" />,
             onClick: handleRegister,
             color: 'orange',
@@ -278,7 +280,7 @@ export function FloatingSupportMenu() {
                             exit="exit"
                             className="flex flex-col items-end gap-2"
                             role="menu"
-                            aria-label="Support options"
+                            aria-label={t('options')}
                         >
                             {visibleMenuItems.map((item, index) => (
                                 <Tooltip key={item.id}>
@@ -376,7 +378,7 @@ export function FloatingSupportMenu() {
                                         "before:absolute before:inset-0 before:rounded-full before:bg-gradient-to-t before:from-white/0 before:to-white/20"
                                     )}
                                     onClick={() => setIsMenuOpen(!isMenuOpen)}
-                                    aria-label={isMenuOpen ? 'Close menu' : 'Open support menu'}
+                                    aria-label={isMenuOpen ? t('closeMenu') : t('openMenu')}
                                     aria-expanded={isMenuOpen}
                                     aria-haspopup="menu"
                                 >
@@ -395,7 +397,7 @@ export function FloatingSupportMenu() {
                                 </Button>
                             </TooltipTrigger>
                             <TooltipContent side="left">
-                                <p>{isMenuOpen ? 'Close menu' : 'Need help? Click here!'}</p>
+                                <p>{isMenuOpen ? t('closeMenu') : t('needHelp')}</p>
                             </TooltipContent>
                         </Tooltip>
                     </motion.div>

@@ -14,8 +14,9 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` todo · `[?]` waiting on the ow
 - [?] Owner: review the Spanish at Settings → Theme & Language → "Review Spanish translations"
 
 ## Phase 2: Main screens
-- [ ] Community feed, posts, comments · Live Rooms/Streams + Studio · Academy · Members · Profile
-- [ ] Login / sign-up / onboarding, consent dialogs, common errors and toasts
+- [x] Batch 1: Community (page, composer, post card, comments, post dialogs, report, bookmark, author card, topics, trending, Academy/Shop spotlights) · Live Rooms list + room cards + Start a Room · floating help menu · account menu + online status · side menu Settings. Shared words in `common`; dates in Spanish (`src/i18n/dates.ts`)
+- [ ] Batch 2: inside a room/stream (controls, chat, polls, board) · Live Streams + Studio + recap · Academy · Members · Profile
+- [ ] Batch 3: login / sign-up / onboarding, consent dialogs, remaining toasts
 
 ## Phase 3: Everything else
 - [ ] Admin screens · emails and notifications

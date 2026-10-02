@@ -2,6 +2,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import { useTranslations } from 'next-intl';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, orderBy, query, limit } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -100,6 +101,7 @@ function TrendingPostItem({ post, rank }: { post: TrendingPost; rank: number }) 
 }
 
 export function TrendingSidebar() {
+    const t = useTranslations('community.sidebar');
     const firestore = useFirestore();
     const { activeUsers, isLoading: isLoadingActiveUsers } = useActiveUsers(8);
     const [liveRooms, setLiveRooms] = useState<LiveRoom[]>([]);
@@ -189,7 +191,7 @@ export function TrendingSidebar() {
                         <div className="p-1.5 rounded-lg bg-gradient-to-br from-orange-500 to-red-500">
                             <Flame className="h-4 w-4 text-white" />
                         </div>
-                        Trending Now
+                        {t('trending')}
                     </CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -201,7 +203,7 @@ export function TrendingSidebar() {
                         </div>
                     ) : (
                         <div className="p-4 text-center text-sm text-muted-foreground">
-                            No trending posts yet
+                            {t('noTrending')}
                         </div>
                     )}
                 </CardContent>
@@ -214,7 +216,7 @@ export function TrendingSidebar() {
                         <div className="p-1.5 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500">
                             <Users className="h-4 w-4 text-white" />
                         </div>
-                        Active Now
+                        {t('active')}
                         {activeUsers.length > 0 && (
                             <Badge variant="secondary" className="ml-auto text-xs">
                                 {activeUsers.length}
@@ -254,7 +256,7 @@ export function TrendingSidebar() {
                         </div>
                     ) : (
                         <p className="text-sm text-muted-foreground text-center py-2">
-                            No one online right now
+                            {t('noneOnline')}
                         </p>
                     )}
                 </CardContent>
@@ -267,7 +269,7 @@ export function TrendingSidebar() {
                         <div className="p-1.5 rounded-lg bg-gradient-to-br from-violet-500 to-purple-600">
                             <Radio className="h-4 w-4 text-white" />
                         </div>
-                        Live Rooms
+                        {t('liveRooms')}
                         {liveRooms.length > 0 && (
                             <Badge variant="secondary" className="ml-auto text-xs bg-green-500/20 text-green-400">
                                 {liveRooms.length} Live
@@ -311,7 +313,7 @@ export function TrendingSidebar() {
                                         </p>
                                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                                             <Users className="h-3 w-3" />
-                                            <span>{(room.speakers?.length || 0) + (room.listeners?.length || 0)} in room</span>
+                                            <span>{t('inRoom', { count: (room.speakers?.length || 0) + (room.listeners?.length || 0) })}</span>
                                         </div>
                                     </div>
                                 </Link>
@@ -320,17 +322,17 @@ export function TrendingSidebar() {
                                 href="/rooms"
                                 className="block text-center text-xs text-primary hover:underline py-2"
                             >
-                                View all rooms →
+                                {t('viewAllRooms')}
                             </Link>
                         </div>
                     ) : (
                         <div className="text-center py-3">
-                            <p className="text-sm text-muted-foreground">No live rooms</p>
+                            <p className="text-sm text-muted-foreground">{t('noRooms')}</p>
                             <Link
                                 href="/rooms"
                                 className="text-xs text-primary hover:underline"
                             >
-                                Start a room
+                                {t('startRoom')}
                             </Link>
                         </div>
                     )}
@@ -346,7 +348,7 @@ export function TrendingSidebar() {
                         </div>
                         <div>
                             <p className="text-2xl font-bold">{posts?.length || 0}</p>
-                            <p className="text-xs text-muted-foreground">Recent Posts</p>
+                            <p className="text-xs text-muted-foreground">{t('recentPosts')}</p>
                         </div>
                     </div>
                 </CardContent>

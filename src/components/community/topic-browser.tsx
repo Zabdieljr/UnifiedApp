@@ -2,6 +2,7 @@
 'use client';
 
 import * as React from 'react';
+import { useTranslations } from 'next-intl';
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -106,6 +107,7 @@ function TopicPill({
 }
 
 export function TopicBrowser({ action }: { action?: React.ReactNode }) {
+  const t = useTranslations('community.topics');
   const router = useRouter();
   const searchParams = useSearchParams();
   const [topicTree, setTopicTree] = useState<Topic[]>([]);
@@ -188,7 +190,7 @@ export function TopicBrowser({ action }: { action?: React.ReactNode }) {
             )}
           >
             <Sparkles className="h-4 w-4" />
-            <span>All Topics</span>
+            <span>{t('all')}</span>
           </button>
 
           {/* Breadcrumb path */}
@@ -235,7 +237,7 @@ export function TopicBrowser({ action }: { action?: React.ReactNode }) {
                         "hover:scale-105 hover:border-primary/40 hover:bg-muted/50 active:scale-95"
                       )}>
                         <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                        +{overflowTopics.length} More
+                        {t('more', { count: overflowTopics.length })}
                       </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="min-w-[160px]">

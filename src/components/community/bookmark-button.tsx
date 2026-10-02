@@ -2,6 +2,7 @@
 'use client';
 
 import { useState, useOptimistic, startTransition } from 'react';
+import { useTranslations } from 'next-intl';
 import { useUser, useFirestore } from '@/firebase';
 import { doc, setDoc, deleteDoc, getDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,8 @@ export function BookmarkButton({
     variant = 'default',
     className
 }: BookmarkButtonProps) {
+    const t = useTranslations('community.bookmark');
+    const tc = useTranslations('common');
     const { user } = useUser();
     const firestore = useFirestore();
     const { toast } = useToast();
@@ -50,8 +53,8 @@ export function BookmarkButton({
         if (!user) {
             toast({
                 variant: 'destructive',
-                title: 'Sign in required',
-                description: 'Please sign in to bookmark posts.',
+                title: t('signIn'),
+                description: t('signInBody'),
             });
             return;
         }
@@ -59,8 +62,8 @@ export function BookmarkButton({
         // Check subscription access
         if (!canBookmark) {
             toast({
-                title: '⭐ Upgrade Required',
-                description: 'Upgrade your plan to save posts.',
+                title: t('upgrade'),
+                description: t('upgradeBody'),
                 action: (
                     <Link href="/pricing">
                         <Button size="sm" variant="outline" className="gap-1">
@@ -89,8 +92,8 @@ export function BookmarkButton({
                 await deleteDoc(bookmarkRef);
                 setBookmarked(false);
                 toast({
-                    title: '📚 Removed from bookmarks',
-                    description: 'Post removed from your saved items.',
+                    title: t('removed'),
+                    description: t('removedBody'),
                     duration: 2000,
                 });
             } else {
@@ -101,8 +104,8 @@ export function BookmarkButton({
                 });
                 setBookmarked(true);
                 toast({
-                    title: '🔖 Saved!',
-                    description: 'Post added to your bookmarks.',
+                    title: t('saved'),
+                    description: t('savedBody'),
                     duration: 2000,
                 });
             }
@@ -114,8 +117,8 @@ export function BookmarkButton({
             console.error('Bookmark error:', error);
             toast({
                 variant: 'destructive',
-                title: 'Error',
-                description: 'Failed to update bookmark. Please try again.',
+                title: tc('error'),
+                description: t('failed'),
             });
         } finally {
             setIsLoading(false);
@@ -150,7 +153,7 @@ export function BookmarkButton({
                         </button>
                     </TooltipTrigger>
                     <TooltipContent>
-                        {optimisticBookmarked ? 'Remove from bookmarks' : 'Save for later'}
+                        {optimisticBookmarked ? t('remove') : t('save')}
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
